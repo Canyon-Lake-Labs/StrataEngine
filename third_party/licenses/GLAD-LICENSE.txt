@@ -1,0 +1,4 @@
+glad generated loader
+SPDX-License-Identifier: (WTFPL OR CC0-1.0) AND Apache-2.0
+The generated files state their license in their header. See
+https://github.com/Dav1dde/glad for the generator and license texts.

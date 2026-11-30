@@ -1,13 +1,25 @@
-# Third-party licenses
-Licenses are summarized from each project's published terms. Copy each project's full license text and copyright line into distributions before release; verify against the vendored copies in `third_party/`.
+# Third-party licenses and notices
 
-| Component | License |
-|---|---|
-| GLFW | zlib/libpng |
-| Dear ImGui | MIT |
-| Lua 5.4 | MIT |
-| glad (generated loader) | Public domain / MIT per generator output |
-| stb (image, image_write, vorbis) | Public domain or MIT |
-| dr_libs | Public domain or MIT-0 |
-| nlohmann/json | MIT |
-| OpenAL (OpenAL Soft, dynamically loaded) | LGPL-2.0+ |
+Strata Engine includes the following third-party components. Canyon Lake Labs
+does not claim ownership of these components. Their original licenses and
+copyright notices are preserved; full texts are in `third_party/licenses/`.
+
+| Component | Version / source | License | Local notice |
+|---|---|---|---|
+| GLFW | 3.x, `third_party/glfw` | zlib/libpng | `third_party/licenses/GLFW-LICENSE.md` |
+| Dear ImGui | 1.93.1 docking, `third_party/imgui` | MIT | `third_party/licenses/IMGUI-LICENSE.txt` |
+| Lua | 5.4.7, `third_party/lua` | MIT | `third_party/licenses/LUA-COPYRIGHT.txt` |
+| glad | generated OpenGL loader, `third_party/glad` | WTFPL or CC0-1.0, plus Apache-2.0 for generator output | `third_party/licenses/GLAD-LICENSE.txt` |
+| stb_image / stb_image_write / stb_vorbis | `third_party/stb` | public domain or MIT | `third_party/licenses/STB-LICENSE.txt` |
+| dr_wav / dr_mp3 | `third_party/dr_libs` | public domain or MIT-0 | `third_party/licenses/DR_LIBS-LICENSE.txt` |
+| nlohmann/json | 3.12.0, single header | MIT | `third_party/licenses/NLOHMANN_JSON-LICENSE.txt` |
+| OpenAL Soft | system runtime, dynamically loaded | LGPL-2.0-or-later | distribution's `libopenal` copyright; not vendored |
+
+The project also uses the C++ standard library, OpenGL, X11 and the operating
+system's window/audio drivers. Those are system components, not bundled Strata
+code, and retain their own licenses.
+
+Before a public binary release, run a fresh license audit against the exact
+vendored commits and include the complete upstream license texts required by
+the distribution. This file is a truthful inventory, not a substitute for the
+upstream licenses.
