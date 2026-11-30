@@ -11,7 +11,7 @@ render identically without any installed font. To rebuild that file from a font:
 
     python3 Scripts/generate_branding.py --extract-glyphs /path/to/LiberationSans-Bold.ttf
 """
-import json, os, sys
+import json, os, sys, math
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "..", "Resources", "Branding")
@@ -27,14 +27,28 @@ TRIANGLES = [
     ((6, 42), (44, 42), (44, 25)),
 ]
 MARK_COLORS = (RED, BLUE)
-MARK_SCALE = 1.15  # slightly larger mark; the wordmark stays unchanged
-MARK_OFFSET_X = -4.0
+MARK_CANVAS = 84
+MARK_SCALE = 1.20
+MARK_ROTATE = 15.0
+MARK_SHIFT = 8.0
+
+def _mark_points(pts):
+    a = math.radians(MARK_ROTATE)
+    ca, sa = math.cos(a), math.sin(a)
+    out = []
+    for x, y in pts:
+        x0 = 32 + (x - 32) * MARK_SCALE
+        y0 = 32 + (y - 32) * MARK_SCALE
+        xr = 32 + (x0 - 32) * ca - (y0 - 32) * sa
+        yr = 32 + (x0 - 32) * sa + (y0 - 32) * ca
+        out.append((xr + MARK_SHIFT, yr + MARK_SHIFT))
+    return out
 
 def mark_shapes(colors=MARK_COLORS, cls=None, dx=0, dy=0, s=1.0):
     out = []
     for pts, c in zip(TRIANGLES, colors):
         a = f'class="{cls}"' if cls else f'fill="{c}"'
-        coords = " ".join(f"{(x*s*MARK_SCALE+dx+MARK_OFFSET_X*s):g},{(y*s*MARK_SCALE+dy):g}" for x, y in pts)
+        coords = " ".join(f"{(x*s+dx):g},{(y*s+dy):g}" for x, y in _mark_points(pts))
         out.append(f'<polygon {a} points="{coords}"/>')
     return "".join(out)
 
@@ -100,7 +114,7 @@ def text_path(s, x, baseline, cap, track=0.0, fill=None, cls=None):
 # --- layouts -------------------------------------------------------------------
 # Lockup on the mark's 64-unit grid: STRATA cap top aligns with the top triangle,
 # ENGINE baseline with the bottom triangle.
-STRATA_CAP, ENGINE_CAP, ENGINE_TRACK, TEXT_X = 33, 14, 0.16, 80
+STRATA_CAP, ENGINE_CAP, ENGINE_TRACK, TEXT_X = 33, 14, 0.16, 94
 
 def lockup(dx, dy, s, c_main=OFFWHITE, c_sub=OFFWHITE, colors=MARK_COLORS, cls_main=None, cls_sub=None, cls_mark=None):
     w_strata = text_width("STRATA", STRATA_CAP, 0.02)
@@ -123,15 +137,15 @@ def write(name, content):
 
 def main():
     os.makedirs(OUT, exist_ok=True)
-    write("strata-mark.svg", svg(64, 64, mark_shapes(), "Strata Engine mark"))
+    write("strata-mark.svg", svg(MARK_CANVAS, MARK_CANVAS, mark_shapes(), "Strata Engine mark"))
 
     body, w = lockup(0, 0, 1.0)
     W = int(w + 0.999)
-    write("strata-logo-horizontal.svg", svg(W, 64, body, "Strata Engine"))
+    write("strata-logo-horizontal.svg", svg(W, MARK_CANVAS, body, "Strata Engine"))
 
     style = ('<style>.i{fill:#202124}@media (prefers-color-scheme:dark){.i{fill:#E6E6E6}}</style>\n')
     body, _ = lockup(0, 0, 1.0, cls_main="i", cls_sub="i", cls_mark="i")
-    write("strata-logo-mono.svg", svg(W, 64, body, "Strata Engine (single colour)", style))
+    write("strata-logo-mono.svg", svg(W, MARK_CANVAS, body, "Strata Engine (single colour)", style))
 
     # banner 1280x320: logo at 2.5x, centred; byline below, left-aligned with the mark
     BW, BH, S = 1280, 320, 2.5

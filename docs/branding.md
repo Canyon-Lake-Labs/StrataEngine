@@ -28,7 +28,7 @@ license; the font file itself is not shipped here.
 ## Files
 | File | Use |
 |---|---|
-| `Resources/Branding/strata-mark.svg` | Mark only, 64x64 grid, transparent background |
+| `Resources/Branding/strata-mark.svg` | Mark only, 64x84 grid, transparent background |
 | `Resources/Branding/strata-logo-horizontal.svg` | Mark + STRATA / ENGINE, transparent background; the off-white text is meant for dark backgrounds |
 | `Resources/Branding/strata-logo-mono.svg` | One ink: `#202124`, switching to `#E6E6E6` under `prefers-color-scheme: dark` (renderers without media-query support show the dark ink, so place it on light backgrounds) |
 | `Resources/Branding/strata-banner.svg` | 1280x320 README banner: `#202124` field, logo, small "by Canyon Lake Labs" |
@@ -47,7 +47,7 @@ and falls back to a built-in copy of the same geometry if the file is missing.
 
 ## Minimum sizes and clear space
 - Mark: 16 px minimum on screen (32 px preferred). Horizontal logo: 120 px wide; below that use the mark alone.
-- Clear space: at least one triangle height (17 units of the 64 grid) on every side.
+- Clear space: at least one triangle height (20 units of the 84 grid) on every side.
 
 ## Do not use third-party marks
 This identity must not copy, trace, or approximate any third-party logo or trade dress, including

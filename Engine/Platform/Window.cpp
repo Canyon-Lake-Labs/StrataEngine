@@ -124,9 +124,9 @@ bool Window::Create(const WindowDesc& desc) {
             const int S = 32;
             pixels.assign(S * S, 0u);
             struct Tri { float ax, ay, bx, by, cx, cy; uint32_t c; };
-            const Tri tris[2] = {   // scaled 64-unit design grid; ABGR colours
-                {19, 5.75f, 62.7f, 5.75f, 19, 25.3f, 0xFF4D48E5u},
-                {2.9f, 48.3f, 46.6f, 48.3f, 46.6f, 28.75f, 0xFFED6F2Fu}};
+            const Tri tris[2] = {   // 84-unit design grid (1.2x, 15deg); ABGR colours
+                {34.48f, 4.98f, 78.52f, 16.78f, 29.20f, 24.68f, 0xFF4D48E5u},
+                {6.76f, 43.52f, 50.80f, 55.32f, 56.08f, 35.61f, 0xFFED6F2Fu}};
             auto inside = [](const Tri& t, float px, float py) {
                 auto edge = [](float ax, float ay, float bx, float by, float px, float py) {
                     return (px - ax) * (by - ay) - (py - ay) * (bx - ax);
@@ -138,7 +138,7 @@ bool Window::Create(const WindowDesc& desc) {
             };
             for (int y = 0; y < S; ++y) {
                 for (int x = 0; x < S; ++x) {
-                    float fx = (x + 0.5f) * 2.0f, fy = (y + 0.5f) * 2.0f;
+                    float fx = (x + 0.5f) * (84.0f / S), fy = (y + 0.5f) * (84.0f / S);
                     for (const Tri& t : tris)
                         if (inside(t, fx, fy)) pixels[y * S + x] = t.c;
                 }
