@@ -8,3 +8,15 @@ There is no native file dialog on Windows yet: type paths into the project manag
 
 ## Presets and CI
 `CMakePresets.json` defines `windows-msvc` (Visual Studio 2022) and `windows-mingw` (Ninja + MinGW-w64). `.github/workflows/build.yml` has a Windows MSVC compile job and an experimental MinGW cross-compile job. The MinGW cross-build was run locally with GCC 14 and produced `StrataEditor.exe`/`StrataPlayer.exe`; **MSVC, the Windows runtime (window, GL, audio, `run.bat`), and the CI workflow remain unverified.** CI at best proves compilation and unit tests, never the interactive runtime. Known Windows caveats: no native file dialog (Build > Export Standalone falls back to `<project>/Build/<name>`), and some unit tests use `/tmp` paths and will fail on Windows until made portable.
+
+## Portable Windows folder
+
+After a MinGW cross-build, run:
+
+```sh
+./Scripts/package-windows.sh
+```
+
+It creates `dist/windows/StrataEngine-0.1.0/` with the editor, player, required
+MinGW runtime DLLs, templates, resources, and licenses. This is a compile-level
+artifact; it has not been executed on Windows.
