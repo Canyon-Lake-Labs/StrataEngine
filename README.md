@@ -52,7 +52,11 @@ Templates: Empty, Basic 3D, First-Person Prototype, Third-Person Prototype, and 
 
 ## Docs
 
-[Architecture](ARCHITECTURE.md) · [Roadmap](ROADMAP.md) · [SDK plan](SDK.md) · [Branding](docs/branding.md) · [Changelog](CHANGELOG.md) · [Test results](docs/verification.md) · [Editor](docs/editor.md) · [Project format](docs/project.md) · [Scripting](docs/scripting.md) · [Runtime](docs/runtime.md)
+[Contributors](CONTRIBUTORS.md) · [Architecture](ARCHITECTURE.md) · [Roadmap](ROADMAP.md) · [SDK plan](SDK.md) · [Branding](docs/branding.md) · [Changelog](CHANGELOG.md) · [Test results](docs/verification.md) · [Editor](docs/editor.md) · [Project format](docs/project.md) · [Scripting](docs/scripting.md) · [Runtime](docs/runtime.md)
+
+## Contributors
+
+**Discovore** ([@discovore](https://github.com/discovore)) and Canyon Lake Labs. See [CONTRIBUTORS.md](CONTRIBUTORS.md).
 
 ## License
 
