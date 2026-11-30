@@ -1,0 +1,21 @@
+#!/bin/sh
+# SPDX-License-Identifier: LicenseRef-CLL-2.0
+# Package a portable Linux build from build-make/ (run after a successful build).
+set -eu
+ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+OUT="$ROOT/dist/linux/StrataEngine-0.1.0"
+rm -rf "$OUT"
+mkdir -p "$OUT"
+cp "$ROOT/build-make/StrataEditor" "$ROOT/build-make/StrataPlayer" "$OUT/"
+cp -a "$ROOT/Templates" "$ROOT/Resources" "$OUT/"
+cp "$ROOT/README.md" "$ROOT/LICENSE" "$ROOT/LICENSE-NOTICES.md" \
+   "$ROOT/THIRD-PARTY-LICENSES.md" "$ROOT/COPYRIGHT.md" "$OUT/"
+cp -a "$ROOT/docs" "$OUT/"
+cat > "$OUT/StrataEditor.sh" <<'SH'
+#!/bin/sh
+cd "$(dirname "$0")" || exit 1
+exec ./StrataEditor "$@"
+SH
+chmod +x "$OUT/StrataEditor.sh" "$OUT/StrataEditor" "$OUT/StrataPlayer"
+tar -C "$ROOT/dist/linux" -czf "$ROOT/dist/linux/StrataEngine-0.1.0-linux-x86_64.tar.gz" "StrataEngine-0.1.0"
+echo "Packaged: $ROOT/dist/linux/StrataEngine-0.1.0-linux-x86_64.tar.gz"
