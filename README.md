@@ -15,10 +15,17 @@ Status: Phase 1 (0.1.0). See [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md) for 
 
 ## Build (Linux)
 ```
-cmake -S . -B build-make -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=Debug
+cmake -S . -B build-make -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=Debug \
+  -DSTRATA_DEPS_DIR=/mnt/cll-storage-2/strata-deps/prefix \
+  -DCMAKE_LIBRARY_PATH='/mnt/cll-storage-2/strata-deps/shared-libs;/mnt/cll-storage-2/strata-deps/prefix/usr/lib/x86_64-linux-gnu' \
+  -DCMAKE_INCLUDE_PATH=/mnt/cll-storage-2/strata-deps/prefix/usr/include
 cmake --build build-make -j4
 ```
-Dependencies (GLFW, OpenAL, Lua, X11/GL dev packages) can be pointed at with `-DSTRATA_DEPS_DIR=...`. Details: [docs/build-linux.md](docs/build-linux.md), [docs/build-windows.md](docs/build-windows.md).
+The explicit dependency flags are required on this machine because the bundled X11
+development libraries are in `strata-deps` rather than `/usr`. On a normal
+desktop with `libx11-dev`/`libgl-dev`, omit them. Alternatively use
+`cmake --preset linux-debug` and `cmake --build --preset linux-debug`.
+Details: [docs/build-linux.md](docs/build-linux.md), [docs/build-windows.md](docs/build-windows.md).
 
 CMake presets are provided (`cmake --preset linux-debug`, etc.; see [CMakePresets.json](CMakePresets.json)). The `linux-debug` preset uses this machine's local dependency prefix; CI uses `linux-system`. **Windows presets and the Windows CI jobs have not been run by us; the Windows runtime is unverified.**
 
