@@ -117,8 +117,9 @@ void EditorApp::DrawInspector() {
                                  {"builtin:cube", "builtin:sphere", "builtin:cylinder", "builtin:plane"});
                 ed |= ColorVec3("Albedo", m->material.albedo);
                 ed |= ColorVec3("Emissive", m->material.emissive);
-                ed |= ImGui::SliderFloat("Specular", &m->material.specular, 0, 1);
-                ed |= ImGui::SliderFloat("Shininess", &m->material.shininess, 1, 256);
+                ed |= ImGui::SliderFloat("Metallic", &m->material.metallic, 0, 1);
+                ed |= ImGui::SliderFloat("Roughness", &m->material.roughness, 0, 1);
+                ed |= ImGui::SliderFloat("Shininess (legacy)", &m->material.shininess, 1, 256);
                 ed |= ImGui::DragFloat("UV Scale", &m->material.uvScale, 0.05f, 0.01f, 100.0f);
                 ed |= AssetField(*this, "Texture", m->material.texturePath, AssetKind::Texture, {"checker"});
                 ed |= ImGui::Checkbox("Cast Shadows", &m->castShadows);
@@ -154,6 +155,10 @@ void EditorApp::DrawInspector() {
                 ed |= ImGui::SliderFloat("Drag", &r->drag, 0, 5);
                 ed |= ImGui::SliderFloat("Restitution", &r->restitution, 0, 1);
                 ed |= ImGui::SliderFloat("Friction", &r->friction, 0, 2);
+                ed |= ImGui::DragFloat("Angular Drag", &r->angularDrag, 0.01f, 0, 10);
+                ed |= ImGui::Checkbox("Lock Rotation", &r->lockRotation);
+                ed |= DragVec3("Angular Velocity", r->angularVelocity, 0.5f);
+                ImGui::TextDisabled("Angular velocity is degrees/sec (tilt/roll/yaw).");
                 ed |= LayerMask("Collision Mask", r->collisionMask);
                 break;
             }
@@ -188,9 +193,135 @@ void EditorApp::DrawInspector() {
             case ComponentType::Script: {
                 auto* s = static_cast<ScriptComponent*>(c);
                 ed |= AssetField(*this, "Script", s->scriptPath, AssetKind::Script);
+                if (!s->scriptPath.empty()) {
+                    if (ImGui::Button("Edit Script")) OpenScriptEditor(AssetManager::Get().Resolve(s->scriptPath));
+                    ImGui::SameLine();
+                    ImGui::TextDisabled("Lua or GDScript (.gd)");
+                }
                 if (s->failed) ImGui::TextColored(ImVec4(1, 0.35f, 0.3f, 1), "Error: %s", s->lastError.c_str());
                 break;
             }
+            case ComponentType::Weapon: {
+                auto* w = static_cast<WeaponComponent*>(c);
+                ed |= ImGui::InputText("Name", &w->printName);
+                int kind = (int)w->kind;
+                if (ImGui::Combo("Behavior", &kind, "Hitscan\0Projectile\0Physics Gun\0Melee\0")) {
+                    w->kind = (WeaponKind)kind;
+                    ed = true;
+                }
+                ed |= ImGui::DragInt("Slot", &w->slot, 0.1f, 0, 9);
+                ed |= ImGui::Checkbox("Automatic", &w->automatic);
+                ed |= ImGui::DragFloat("Cycle Time", &w->cycleTime, 0.005f, 0.01f, 5.0f, "%.3f s");
+                ed |= ImGui::DragFloat("Damage", &w->damage, 0.5f, 0.0f, 10000.0f);
+                ed |= ImGui::DragFloat("Range", &w->range, 1.0f, 0.1f, 5000.0f);
+                ed |= ImGui::DragFloat("Spread", &w->spreadDeg, 0.01f, 0.0f, 45.0f, "%.2f deg");
+                ed |= ImGui::DragInt("Pellets", &w->pellets, 0.1f, 1, 64);
+                if (w->kind == WeaponKind::Projectile) {
+                    ed |= ImGui::DragFloat("Projectile Speed", &w->projectileSpeed, 0.5f, 0.1f, 500.0f);
+                    ed |= ImGui::DragFloat("Projectile Radius", &w->projectileRadius, 0.01f, 0.01f, 5.0f);
+                    ed |= ImGui::DragFloat("Projectile Gravity", &w->projectileGravity, 0.05f, 0.0f, 5.0f);
+                }
+                ed |= ImGui::DragFloat("Impulse", &w->impulse, 0.25f, 0.0f, 500.0f);
+                ed |= ImGui::DragInt("Clip Size", &w->clipSize, 0.2f, 1, 999);
+                ed |= ImGui::DragInt("Reserve Ammo", &w->reserveAmmo, 1.0f, 0, 99999);
+                ed |= ImGui::Checkbox("Infinite Ammo", &w->infiniteAmmo);
+                ed |= ImGui::DragFloat("Reload Time", &w->reloadTime, 0.05f, 0.0f, 20.0f);
+                ed |= ImGui::DragFloat("Recoil", &w->recoil, 0.05f, 0.0f, 20.0f);
+                if (ImGui::CollapsingHeader("Viewmodel")) {
+                    ed |= AssetField(*this, "Viewmodel", w->viewModelPath, AssetKind::Mesh,
+                                     {"builtin:viewmodel_rifle", "builtin:viewmodel_physgun"});
+                    ed |= AssetField(*this, "World Model", w->worldModelPath, AssetKind::Mesh,
+                                     {"builtin:cube", "builtin:cylinder"});
+                    ed |= DragVec3("VM Offset", w->viewModelOffset, 0.005f);
+                    ed |= DragVec3("VM Rotation", w->viewModelRotation, 0.5f);
+                    ed |= DragVec3("VM Scale", w->viewModelScale, 0.005f);
+                    ed |= ImGui::SliderFloat("VM FOV", &w->viewModelFov, 20, 90);
+                }
+                if (ImGui::CollapsingHeader("Modular Fire Animation")) {
+                    ed |= ImGui::Checkbox("Prebuilt Raise", &w->usePrebuiltFire);
+                    ed |= ImGui::Checkbox("Return To Normal", &w->returnToNormal);
+                    ed |= ImGui::DragFloat("Animation Speed", &w->animationSpeed, 0.01f, 0.05f, 10.0f);
+                    ed |= ImGui::DragFloat("Return Speed", &w->returnSpeed, 0.01f, 0.05f, 10.0f);
+                    ed |= ImGui::DragFloat("Return Duration", &w->returnDuration, 0.005f, 0.01f, 5.0f);
+                    if (w->usePrebuiltFire) {
+                        ed |= ImGui::DragFloat("Raise Distance", &w->prebuiltRaise, 0.01f, 0.0f, 2.0f);
+                        ed |= ImGui::DragFloat("Raise Duration", &w->prebuiltDuration, 0.005f, 0.01f, 5.0f);
+                    } else {
+                        ImGui::TextDisabled("Named parts, interpolated in order. near = early advance.");
+                        int removeStage = -1;
+                        for (int si = 0; si < (int)w->fireStages.size(); ++si) {
+                            auto& s = w->fireStages[(size_t)si];
+                            ImGui::PushID(si);
+                            bool open = ImGui::CollapsingHeader(s.name.c_str(), ImGuiTreeNodeFlags_DefaultOpen);
+                            if (open) {
+                                ed |= ImGui::InputText("Name", &s.name);
+                                ed |= DragVec3("Add Offset", s.offset, 0.005f);
+                                ed |= DragVec3("Add Rotation", s.rotation, 0.5f);
+                                ed |= DragVec3("Scale", s.scale, 0.005f);
+                                ed |= ImGui::DragFloat("Duration", &s.duration, 0.005f, 0.01f, 5.0f);
+                                ed |= ImGui::SliderFloat("Near", &s.nearT, 0.5f, 1.0f);
+                                if (ImGui::Button("Remove Part")) removeStage = si;
+                            }
+                            ImGui::PopID();
+                        }
+                        if (removeStage >= 0) {
+                            w->fireStages.erase(w->fireStages.begin() + removeStage);
+                            ed = true;
+                        }
+                        if (ImGui::Button("Add Animation Part")) {
+                            ViewmodelStage s;
+                            s.name = "animation" + std::to_string(w->fireStages.size() + 1);
+                            w->fireStages.push_back(s);
+                            ed = true;
+                        }
+                    }
+                }
+                if (ImGui::CollapsingHeader("Physics Gun / Alt Fire")) {
+                    ed |= ImGui::DragFloat("Grab Distance", &w->grabDistance, 0.1f, 0.5f, 100.0f);
+                    ed |= ImGui::DragFloat("Grab Force", &w->grabForce, 5.0f, 0.0f, 10000.0f);
+                    ed |= ImGui::DragFloat("Grab Damping", &w->grabDamping, 0.1f, 0.0f, 200.0f);
+                    ed |= ImGui::DragFloat("Grab Torque", &w->grabTorque, 0.5f, 0.0f, 2000.0f);
+                    ed |= ImGui::DragFloat("Throw Impulse", &w->throwImpulse, 0.25f, 0.0f, 500.0f);
+                    ed |= ImGui::Checkbox("Grab While Holding", &w->grabWhileHolding);
+                    ed |= ColorVec3("Beam Color", w->beamColor);
+                }
+                break;
+            }
+            case ComponentType::Menu: {
+                auto* m = static_cast<MenuComponent*>(c);
+                ed |= ImGui::Checkbox("Strata Default Menu", &m->useDefault);
+                ed |= ImGui::Checkbox("Open On Start", &m->startOpen);
+                ed |= ImGui::InputText("Title", &m->title);
+                ed |= ImGui::InputText("Subtitle", &m->subtitle);
+                ed |= AssetField(*this, "Menu Script", m->customScriptPath, AssetKind::Script);
+                ImGui::TextDisabled("Use the Script Editor for custom action code.");
+                if (!m->useDefault) {
+                    int remove = -1;
+                    for (int bi = 0; bi < (int)m->buttons.size(); ++bi) {
+                        auto& b = m->buttons[(size_t)bi];
+                        ImGui::PushID(bi);
+                        if (ImGui::CollapsingHeader(("Button " + std::to_string(bi + 1)).c_str())) {
+                            ed |= ImGui::InputText("Label", &b.label);
+                            ed |= ImGui::InputText("Action", &b.action);
+                            ed |= ImGui::InputText("Argument", &b.argument);
+                            ImGui::TextDisabled("resume, quit, restart, load_scene, run_script");
+                            if (ImGui::Button("Remove Button")) remove = bi;
+                        }
+                        ImGui::PopID();
+                    }
+                    if (remove >= 0) { m->buttons.erase(m->buttons.begin() + remove); ed = true; }
+                    if (ImGui::Button("Add Menu Button")) {
+                        MenuButton b;
+                        b.label = "New Button";
+                        b.action = "resume";
+                        m->buttons.push_back(b);
+                        ed = true;
+                    }
+                }
+                break;
+            }
+            case ComponentType::Count:
+                break;
             }
         }
         ImGui::PopID();
@@ -201,7 +332,7 @@ void EditorApp::DrawInspector() {
     ImGui::Separator();
     if (ImGui::Button("Add Component", ImVec2(-1, 0))) ImGui::OpenPopup("addcomp");
     if (ImGui::BeginPopup("addcomp")) {
-        for (int i = 0; i < 8; ++i) {
+        for (int i = 0; i < (int)ComponentType::Count; ++i) {
             auto t = (ComponentType)i;
             if (ImGui::MenuItem(ComponentTypeName(t), nullptr, false, !o->Get(t))) { o->Add(t); ed = true; }
         }

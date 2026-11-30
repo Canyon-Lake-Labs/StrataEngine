@@ -53,6 +53,22 @@
           "orthographic": false,
           "primary": true,
           "type": "Camera"
+        },
+        {
+          "type": "Weapon",
+          "enabled": true,
+          "printName": "Rifle",
+          "kind": 0,
+          "viewModel": "builtin:viewmodel_rifle"
+        },
+        {
+          "type": "Weapon",
+          "enabled": true,
+          "printName": "Physics Gun",
+          "kind": 2,
+          "slot": 2,
+          "viewModel": "builtin:viewmodel_physgun",
+          "infiniteAmmo": true
         }
       ],
       "id": "971d14900714d81e",
@@ -377,6 +393,22 @@
           "orthographic": false,
           "primary": true,
           "type": "Camera"
+        },
+        {
+          "type": "Weapon",
+          "enabled": true,
+          "printName": "Rifle",
+          "kind": 0,
+          "viewModel": "builtin:viewmodel_rifle"
+        },
+        {
+          "type": "Weapon",
+          "enabled": true,
+          "printName": "Physics Gun",
+          "kind": 2,
+          "slot": 2,
+          "viewModel": "builtin:viewmodel_physgun",
+          "infiniteAmmo": true
         }
       ],
       "id": "c9ad995b561e6cb8",
@@ -399,6 +431,39 @@
         1.4285714626312256
       ],
       "visible": true
+    },
+    {
+      "id": "2571c9c9cea5434c",
+      "name": "Game Menu",
+      "parent": "",
+      "active": true,
+      "visible": true,
+      "layer": 0,
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "components": [
+        {
+          "type": "Menu",
+          "enabled": true,
+          "useDefault": true,
+          "startOpen": true,
+          "title": "STRATA ENGINE",
+          "subtitle": "Canyon Lake Labs"
+        }
+      ]
     }
   ],
   "settings": {

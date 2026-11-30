@@ -132,6 +132,9 @@ void EditorApp::DrawMisc() {
             ch |= ImGui::ColorEdit3("Sky Top", &s.skyTop.x);
             ch |= ImGui::ColorEdit3("Sky Horizon", &s.skyHorizon.x);
             ch |= ImGui::ColorEdit3("Sky Ground", &s.skyGround.x);
+            ch |= ImGui::ColorEdit3("Fog Color", &s.fogColor.x);
+            ch |= ImGui::DragFloat("Fog Density", &s.fogDensity, 0.0001f, 0.0f, 0.05f, "%.4f");
+            ch |= ImGui::DragFloat("Environment", &s.environmentIntensity, 0.01f, 0.0f, 4.0f);
             if (ch) MarkEdited();
         }
         ImGui::End();
@@ -173,6 +176,7 @@ void EditorApp::Frame() {
         if (play == PlayState::Edit) CommitEdits(ImGui::IsMouseDown(0));
     }
     DrawConsole();
+    DrawScriptEditor();
     DrawMisc();
     if (showFps) {
         ImGui::SetNextWindowBgAlpha(0.5f);
@@ -204,11 +208,24 @@ int EditorApp::Run(int argc, char** argv) {
     std::string openPath;
     int autoQuitFrames = -1;
     bool autoPlay = false;
+    bool noShadows = false;
+    bool noBloom = false, noFxaa = false;
+    bool noViewModel = false;
+    bool startGameView = false;
+    int startupSlot = 1;
+    std::string scriptToOpen;
     std::string shotPath;
     for (int i = 1; i < argc; ++i) {
         std::string a = argv[i];
         if (a == "--frames" && i + 1 < argc) autoQuitFrames = std::atoi(argv[++i]);
         else if (a == "--play") autoPlay = true;
+        else if (a == "--no-shadows") noShadows = true;
+        else if (a == "--no-bloom") noBloom = true;
+        else if (a == "--no-fxaa") noFxaa = true;
+        else if (a == "--no-viewmodel") noViewModel = true;
+        else if (a == "--game-view") startGameView = true;
+        else if (a == "--slot" && i + 1 < argc) startupSlot = std::atoi(argv[++i]);
+        else if (a == "--script" && i + 1 < argc) scriptToOpen = argv[++i];
         else if (a == "--screenshot" && i + 1 < argc) shotPath = argv[++i];
         else if (a[0] != '-') openPath = a;
     }
@@ -234,13 +251,24 @@ int EditorApp::Run(int argc, char** argv) {
 
     if (!renderer.Initialize()) { STRATA_FATAL("Renderer initialisation failed"); return 1; }
     AssetManager::Get().SetGpuEnabled(true);
-    orbit.target = {0, 1, 0}; orbit.distance = 12; orbit.yawDeg = 35; orbit.pitchDeg = 28;
+    fly.position = {0, 3, 9};
+    fly.yawDeg = 0.0f;
+    fly.pitchDeg = -10.0f;
     NewScene();
+    if (noShadows) rs.shadows = false;
+    if (noBloom) rs.bloom = false;
+    if (noFxaa) rs.fxaa = false;
+    viewModelEnabled = !noViewModel;
     AudioSystem::Get().Initialize();
     Time::Initialize();
 
     if (!openPath.empty() && !OpenProject(openPath)) STRATA_ERROR("Could not open project '{}'", openPath);
-    if (autoPlay && inProject) Play();
+    if (!scriptToOpen.empty()) OpenScriptEditor(AssetManager::Get().Resolve(scriptToOpen));
+    if (startGameView) viewTab = ViewTab::Game;
+    if (autoPlay && inProject) {
+        Play();
+        runtime.Weapons().SetActiveSlot(startupSlot);
+    }
 
     int frame = 0;
     while (!window.ShouldClose() && !quit) {

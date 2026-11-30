@@ -196,6 +196,9 @@ Json Scene::ToJson() const {
     s["skyTop"] = strata::ToJson(settings.skyTop);
     s["skyHorizon"] = strata::ToJson(settings.skyHorizon);
     s["skyGround"] = strata::ToJson(settings.skyGround);
+    s["fogDensity"] = settings.fogDensity;
+    s["fogColor"] = strata::ToJson(settings.fogColor);
+    s["environmentIntensity"] = settings.environmentIntensity;
     j["settings"] = s;
     Json arr = Json::array();
     // Parents before children so loaders can rely on order if they wish.
@@ -229,6 +232,9 @@ bool Scene::FromJson(const Json& j, std::string* error) {
         settings.skyTop = GetVec3(s, "skyTop", settings.skyTop);
         settings.skyHorizon = GetVec3(s, "skyHorizon", settings.skyHorizon);
         settings.skyGround = GetVec3(s, "skyGround", settings.skyGround);
+        settings.fogDensity = GetOr(s, "fogDensity", settings.fogDensity);
+        settings.fogColor = GetVec3(s, "fogColor", settings.fogColor);
+        settings.environmentIntensity = GetOr(s, "environmentIntensity", settings.environmentIntensity);
     }
     if (!j.contains("objects") || !j["objects"].is_array()) return true;
     const Json& arr = j["objects"];

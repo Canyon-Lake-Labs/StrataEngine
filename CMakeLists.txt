@@ -153,6 +153,7 @@ if(STRATA_BUILD_TESTS)
     Tests/SceneTests.cpp
     Tests/PhysicsTests.cpp
     Tests/AssetTests.cpp
+    Tests/GDScriptTests.cpp
   )
   target_link_libraries(StrataTests PRIVATE strata_engine)
   target_include_directories(StrataTests PRIVATE Tests)

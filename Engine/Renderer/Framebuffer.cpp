@@ -17,11 +17,12 @@ void Framebuffer::Destroy() {
     m_fbo = m_color = m_depthRb = m_depthTex = 0;
 }
 
-void Framebuffer::Create(int w, int h, bool depthOnly) {
+void Framebuffer::Create(int w, int h, bool depthOnly, bool hdr) {
     Destroy();
     m_w = w < 1 ? 1 : w;
     m_h = h < 1 ? 1 : h;
     m_depthOnly = depthOnly;
+    m_hdr = hdr;
     glGenFramebuffers(1, &m_fbo);
     glBindFramebuffer(GL_FRAMEBUFFER, m_fbo);
     if (depthOnly) {
@@ -40,9 +41,14 @@ void Framebuffer::Create(int w, int h, bool depthOnly) {
     } else {
         glGenTextures(1, &m_color);
         glBindTexture(GL_TEXTURE_2D, m_color);
-        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, m_w, m_h, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+        if (m_hdr)
+            glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16F, m_w, m_h, 0, GL_RGBA, GL_FLOAT, nullptr);
+        else
+            glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, m_w, m_h, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
         glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, m_color, 0);
         glGenRenderbuffers(1, &m_depthRb);
         glBindRenderbuffer(GL_RENDERBUFFER, m_depthRb);
@@ -57,7 +63,7 @@ void Framebuffer::Create(int w, int h, bool depthOnly) {
 void Framebuffer::Resize(int w, int h) {
     if (w < 1 || h < 1) return;
     if (w == m_w && h == m_h && m_fbo) return;
-    Create(w, h, m_depthOnly);
+    Create(w, h, m_depthOnly, m_hdr);
 }
 
 void Framebuffer::Bind() const {

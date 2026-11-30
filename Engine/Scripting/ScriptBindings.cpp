@@ -62,6 +62,9 @@ int ObjGetScale(lua_State* L) { return RetVec3(L, Check(L, 1)->transform.scale);
 int ObjSetScale(lua_State* L) { Check(L, 1)->transform.scale = ArgVec3(L, 2); return 0; }
 int ObjForward(lua_State* L) { return RetVec3(L, Check(L, 1)->transform.Forward()); }
 int ObjTranslate(lua_State* L) { Check(L, 1)->transform.position += ArgVec3(L, 2); return 0; }
+int ObjRotateX(lua_State* L) { Check(L, 1)->transform.euler.x += (float)luaL_checknumber(L, 2); return 0; }
+int ObjRotateY(lua_State* L) { Check(L, 1)->transform.euler.y += (float)luaL_checknumber(L, 2); return 0; }
+int ObjRotateZ(lua_State* L) { Check(L, 1)->transform.euler.z += (float)luaL_checknumber(L, 2); return 0; }
 int ObjSetActive(lua_State* L) { Check(L, 1)->active = lua_toboolean(L, 2) != 0; return 0; }
 int ObjIsActive(lua_State* L) { lua_pushboolean(L, Check(L, 1)->active); return 1; }
 int ObjDestroy(lua_State* L) {
@@ -100,12 +103,26 @@ int ObjEq(lua_State* L) {
 }
 
 const luaL_Reg kMethods[] = {
-    {"getName", ObjName}, {"getPosition", ObjGetPos}, {"setPosition", ObjSetPos},
-    {"getWorldPosition", ObjGetWorldPos}, {"getRotation", ObjGetRot}, {"setRotation", ObjSetRot},
-    {"getScale", ObjGetScale}, {"setScale", ObjSetScale}, {"forward", ObjForward},
-    {"translate", ObjTranslate}, {"setActive", ObjSetActive}, {"isActive", ObjIsActive},
-    {"destroy", ObjDestroy}, {"getVelocity", ObjGetVel}, {"setVelocity", ObjSetVel},
-    {"addVelocity", ObjAddVel}, {"playAudio", ObjPlay}, {"stopAudio", ObjStop}, {nullptr, nullptr}};
+    {"getName", ObjName}, {"get_name", ObjName},
+    {"getPosition", ObjGetPos}, {"get_position", ObjGetPos},
+    {"setPosition", ObjSetPos}, {"set_position", ObjSetPos},
+    {"getWorldPosition", ObjGetWorldPos}, {"get_world_position", ObjGetWorldPos},
+    {"getRotation", ObjGetRot}, {"get_rotation", ObjGetRot},
+    {"setRotation", ObjSetRot}, {"set_rotation", ObjSetRot},
+    {"getScale", ObjGetScale}, {"get_scale", ObjGetScale},
+    {"setScale", ObjSetScale}, {"set_scale", ObjSetScale},
+    {"forward", ObjForward}, {"translate", ObjTranslate},
+    {"rotateX", ObjRotateX}, {"rotate_x", ObjRotateX},
+    {"rotateY", ObjRotateY}, {"rotate_y", ObjRotateY},
+    {"rotateZ", ObjRotateZ}, {"rotate_z", ObjRotateZ},
+    {"setActive", ObjSetActive}, {"set_active", ObjSetActive},
+    {"isActive", ObjIsActive}, {"is_active", ObjIsActive},
+    {"destroy", ObjDestroy},
+    {"getVelocity", ObjGetVel}, {"get_velocity", ObjGetVel},
+    {"setVelocity", ObjSetVel}, {"set_velocity", ObjSetVel},
+    {"addVelocity", ObjAddVel}, {"add_velocity", ObjAddVel},
+    {"playAudio", ObjPlay}, {"play_audio", ObjPlay},
+    {"stopAudio", ObjStop}, {"stop_audio", ObjStop}, {nullptr, nullptr}};
 
 // --- log / print
 int LogImpl(lua_State* L, bool err) {
@@ -135,6 +152,11 @@ Key KeyFromName(const std::string& name) {
             map.emplace(n, (Key)k);
         }
         map["escape"] = Key::Escape; map["shift"] = Key::LeftShift; map["ctrl"] = Key::LeftControl;
+        // Godot-style default actions map to keyboard keys for the GDScript subset.
+        map["ui_left"] = Key::A; map["ui_right"] = Key::D;
+        map["ui_up"] = Key::W; map["ui_down"] = Key::S;
+        map["ui_accept"] = Key::Space; map["ui_cancel"] = Key::Escape;
+        map["ui_select"] = Key::Space;
     }
     std::string n = name;
     std::transform(n.begin(), n.end(), n.begin(), [](unsigned char c) { return std::tolower(c); });
@@ -154,6 +176,14 @@ int InMouseDelta(lua_State* L) {
     lua_pushnumber(L, d.x); lua_pushnumber(L, d.y);
     return 2;
 }
+int InAxis(lua_State* L) {   // Input.axis("a", "d") -> -1..1
+    Key neg = CheckKey(L, 1), pos = CheckKey(L, 2);
+    float v = 0.0f;
+    if (Input::IsKeyDown(pos)) v += 1.0f;
+    if (Input::IsKeyDown(neg)) v -= 1.0f;
+    lua_pushnumber(L, v);
+    return 1;
+}
 
 // --- Time / Scene
 int TimeDelta(lua_State* L) { lua_pushnumber(L, Time::DeltaTime()); return 1; }
@@ -172,6 +202,40 @@ int SceneCreate(lua_State* L) {   // Scene.create(primitiveKind [, name])
     PushObject(L, o);
     return 1;
 }
+MenuComponent* FindMenu(lua_State* L) {
+    Scene* sc = Sys(L)->CurrentScene();
+    if (!sc) return nullptr;
+    for (auto& o : sc->Objects())
+        if (auto* m = o->Get<MenuComponent>()) return m;
+    return nullptr;
+}
+int MenuSetDefault(lua_State* L) {
+    if (auto* m = FindMenu(L)) m->useDefault = lua_toboolean(L, 1) != 0;
+    return 0;
+}
+int MenuSetTitle(lua_State* L) {
+    if (auto* m = FindMenu(L)) m->title = luaL_checkstring(L, 1);
+    return 0;
+}
+int MenuSetSubtitle(lua_State* L) {
+    if (auto* m = FindMenu(L)) m->subtitle = luaL_checkstring(L, 1);
+    return 0;
+}
+int MenuClear(lua_State* L) {
+    if (auto* m = FindMenu(L)) m->buttons.clear();
+    return 0;
+}
+int MenuAddButton(lua_State* L) {   // Menu.addButton(label, action [, argument])
+    if (auto* m = FindMenu(L)) {
+        MenuButton b;
+        b.label = luaL_checkstring(L, 1);
+        b.action = luaL_optstring(L, 2, "resume");
+        b.argument = luaL_optstring(L, 3, "");
+        m->buttons.push_back(b);
+    }
+    return 0;
+}
+
 int SceneRaycast(lua_State* L) {   // Scene.raycast(ox,oy,oz, dx,dy,dz [,maxDist]) -> object, distance | nil
     Scene* sc = Sys(L)->CurrentScene();
     PhysicsWorld* pw = Sys(L)->Physics();
@@ -223,12 +287,17 @@ void RegisterScriptApi(lua_State* L, ScriptSystem* sys) {
     lua_register(L, "logError", LuaError);
 
     const luaL_Reg input[] = {{"keyDown", InKeyDown}, {"keyPressed", InKeyPressed},
-                              {"mouseDown", InMouseDown}, {"mouseDelta", InMouseDelta}, {nullptr, nullptr}};
+                              {"mouseDown", InMouseDown}, {"mouseDelta", InMouseDelta},
+                              {"axis", InAxis}, {nullptr, nullptr}};
     SetFuncs(L, "Input", input);
     const luaL_Reg time[] = {{"delta", TimeDelta}, {"elapsed", TimeElapsed}, {nullptr, nullptr}};
     SetFuncs(L, "Time", time);
     const luaL_Reg scene[] = {{"find", SceneFind}, {"create", SceneCreate}, {"raycast", SceneRaycast}, {nullptr, nullptr}};
     SetFuncs(L, "Scene", scene);
+    const luaL_Reg menu[] = {{"setDefault", MenuSetDefault}, {"setTitle", MenuSetTitle},
+                             {"setSubtitle", MenuSetSubtitle}, {"clear", MenuClear},
+                             {"addButton", MenuAddButton}, {nullptr, nullptr}};
+    SetFuncs(L, "Menu", menu);
 }
 
 } // namespace strata

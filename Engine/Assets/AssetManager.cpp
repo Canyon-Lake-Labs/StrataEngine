@@ -39,6 +39,8 @@ Mesh* AssetManager::GetMesh(const std::string& ref) {
         else if (kind == "sphere") mesh.reset(Mesh::CreateSphere());
         else if (kind == "cylinder") mesh.reset(Mesh::CreateCylinder());
         else if (kind == "plane") mesh.reset(Mesh::CreatePlane());
+        else if (kind == "viewmodel_rifle") mesh.reset(Mesh::CreateViewmodelRifle());
+        else if (kind == "viewmodel_physgun") mesh.reset(Mesh::CreateViewmodelPhysgun());
         else if (!m_failed[ref]) { m_failed[ref] = true; STRATA_WARN("unknown builtin mesh '{}'", ref); }
     } else if (!ref.empty()) {
         std::vector<Vertex> v;

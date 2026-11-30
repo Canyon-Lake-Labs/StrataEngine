@@ -1,13 +1,77 @@
 # Editor
-Layout: toolbar (Save/Undo/Redo, Play/Pause/Step, Move/Rotate/Scale, Global/Local, Grid, Snap, camera mode), Hierarchy (left), Viewport (centre), Inspector (right), Project Browser (bottom), and the console.
 
-- Viewport: click to pick, gizmo to transform, orbit/pan/zoom with the mouse.
-- Console: toggle with `~`. Commands: help, clear, version, quit, status, scene_list, scene_load, scene_save, object_list, object_create, object_delete, show_fps, r_wireframe, r_vsync, editor_reload. Tab completes, Up/Down recalls history.
-- Play/Pause/Stop: Play snapshots the scene; Stop restores it.
-- Themes: Dark, Light, Industrial (Window menu).
-- Start screen: recent projects, open by path, create from template.
-- Flags: `--play`, `--frames N`, `--screenshot <png>`, `--export-templates <dir>`.
+The editor uses a Unity-style layout: toolbar, Hierarchy on the left, Scene/Game viewport in the centre, Inspector on the right, Project Browser along the bottom, and a console.
+
+## Scene Editor and Game View
+
+The viewport has two tabs:
+
+- **Scene Editor** — free-fly editor camera, selection, gizmos, colliders, lights and Block/Entity tools.
+- **Game View** — the camera in the scene, first-person viewmodel, weapon HUD and crosshair.
+
+Press **Play** and the viewport switches to Game View automatically. Press **Stop** and it returns to Scene Editor. You can click either tab at any time.
+
+## Scene camera
+
+The Scene camera is a Hammer-style free-fly camera, not an orbit camera.
+
+| Input | Action |
+| --- | --- |
+| Right mouse drag | Look |
+| W / A / S / D | Fly forward / left / back / right |
+| Q or C | Move down |
+| E or Space | Move up |
+| Shift | Boost speed |
+| Ctrl | Slow speed |
+| Mouse wheel | Change fly speed |
+| F | Focus the selected object |
+
+Top, Front and Right orthographic views are available in the viewport toolbar. The camera still moves with WASD in those views.
+
+## Tools
+
+- **Select** — click objects, use the move/rotate/scale gizmos.
+- **Block** — drag on the ground to create a block. Snap uses the toolbar grid size. Esc-style cancellation is not wired yet; release the mouse to finish.
+- **Entity** — choose an item in the palette and click a surface. The palette includes the rifle, physics gun, lights, camera, cube and sphere.
+
+Tool shortcuts: `1` Move, `2` Rotate, `3` Scale, `B` Block, `Shift+E` Entity, `Shift+S` Select.
+
+## Rendering controls
+
+The Scene menu controls shadows, sky, bloom, FXAA, fog, exposure and bloom strength. Scene Settings exposes ambient, sky, fog and environment intensity. Materials expose PBR metalness/roughness as well as the legacy specular values.
+
+## Weapons and viewmodels
+
+- Add a **Weapon** component through the Inspector or create a weapon from **GameObject > Weapons / Tools**.
+- The weapon inspector exposes hitscan/projectile/physics-gun behavior, magazine, damage, spread, impulse, reload, recoil and a separate viewmodel transform/FOV.
+- Viewmodels are rendered in Game View with a separate 54° (configurable) pass and a cleared depth buffer, the same idea as Source viewmodels.
+- Weapons placed on the camera or its parent are player weapons. Number keys `1`–`9` select by weapon slot. The Test Chamber has a rifle on slot 1 and a physics gun on slot 2.
+- The physics gun grabs a dynamic body with LMB, holds it with a spring, throws/pushes with RMB, and tilts the held body with mouse movement.
+- Rigidbodies have angular velocity (degrees/sec), angular drag and a rotation lock. Angular motion is integrated by the physics step, so props can pitch, roll and yaw.
+- **Modular Fire Animation** in a Weapon component replaces the built-in recoil path: add named parts such as `animation1`, `animation2`, set additive offsets/rotation/scale, duration and `Near`, then choose speed and return behavior. **Prebuilt Raise** is the simple no-stage option that raises the viewmodel from below the player back to its aim spot.
+
+## Game menu
+
+Create **GameObject > Game Menu**. The component can use the **Strata Default Menu** (Resume/Quit) or turn that off and build buttons in the Inspector. Each button has a label, action (`resume`, `quit`, `restart`, `load_scene`, `run_script`) and argument. The same menu renders in the editor Game View and in the standalone `StrataPlayer`. A menu script path can be opened in the Script Editor for custom action code.
+
+## Script editor
+
+Open a script by double-clicking it in the Project Browser or using **Edit Script** in the Inspector. **Assets > New GDScript...** and **New Lua Script...** create a starter file. The script editor can save, reload, and check the GDScript-to-Lua translation.
+
+## Console
+
+Toggle with `~`. Commands: help, clear, version, quit, status, scene_list, scene_load, scene_save, object_list, object_create, object_delete, show_fps, r_wireframe, r_vsync, editor_reload. Tab completes, Up/Down recalls history.
+
+## Launch flags
+
+`--play`, `--frames N`, `--screenshot <png>`, `--game-view`, `--slot N`, `--no-shadows`, `--no-bloom`, `--no-fxaa`, `--no-viewmodel`, and `--export-templates <dir>`.
 
 ## Templates
 
-The project manager exposes Empty, Basic 3D, First-Person Prototype, Third-Person Prototype, and Strata Test Chamber. Each is a scene with editable objects and its own scripts; the first-person and third-person templates use the Lua controller examples in `Assets/Scripts/`.
+Empty, Basic 3D, First-Person Prototype, Third-Person Prototype, Strata Test Chamber, and GDScript Starter.
+
+## Source/Hammer parity status
+
+Implemented: free-fly camera, grid snapping, Block/Entity tools, entity palette, scene/game tabs, PBR/HDR rendering, shadow maps, viewmodels, configurable weapons, physics gun, script editor.
+
+Not yet implemented: true BSP/CSG compilation, displacements, VisGroups, entity I/O graphs, FGD entity schemas, 2D viewport grid editing, model/material asset editors, lightmap baking, physics constraints, and a full Source-compatible entity system. This is a Source-inspired foundation, not a 1:1 Hammer clone.

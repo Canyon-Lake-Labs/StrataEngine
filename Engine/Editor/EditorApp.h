@@ -18,6 +18,8 @@ namespace strata {
 
 enum class PlayState { Edit, Playing, Paused };
 enum class GizmoTool { Move, Rotate, Scale };
+enum class EditorTool { Select, Block, Entity };
+enum class ViewTab { Scene, Game };
 enum class ThemeKind { Dark, Light, Industrial };
 
 struct ConsoleState {
@@ -46,9 +48,11 @@ public:
     Project project;
     Runtime runtime;
     Camera camera;
-    OrbitController orbit;
+    FlyCamera fly;
     RenderSettings rs;
     PlayState play = PlayState::Edit;
+    ViewTab viewTab = ViewTab::Scene;
+    bool viewModelEnabled = true;
     bool inProject = false;
     bool quit = false;
     bool showFps = false;
@@ -56,6 +60,9 @@ public:
 
     // --- Tools
     GizmoTool tool = GizmoTool::Move;
+    EditorTool editorTool = EditorTool::Select;
+    int viewMode = 0;              // 0 perspective, 1 top, 2 front, 3 right
+    int entityPalette = 0;
     bool localSpace = false;
     bool snapEnabled = false;
     float snapStep = 0.5f, angleStep = 15.0f;
@@ -65,6 +72,11 @@ public:
     // --- Panels
     bool showHierarchy = true, showInspector = true, showBrowser = true, showProjectSettings = false;
     bool showAbout = false, showPhysicsSettings = false, showStats = false;
+    bool showScriptEditor = false;
+    std::string scriptEditorPath;
+    std::string scriptEditorText;
+    std::string scriptEditorStatus;
+    bool scriptEditorDirty = false;
     ConsoleState console;
 
     // --- Undo/redo (scene snapshots)
@@ -88,6 +100,10 @@ public:
     void Undo();
     void Redo();
     GameObject* CreateObject(const std::string& kind);
+    GameObject* CreateObjectAt(const std::string& kind, const Vec3& position);
+    GameObject* CreateBlock(const Vec3& a, const Vec3& b);
+    Vec3 PlacementPoint() const;
+    void FocusSelection();
     void DeleteSelection();
     void DuplicateSelection();
     void ReselectAfterRestore(UUID primary);
@@ -96,6 +112,7 @@ public:
     // --- Build (EditorBuild.cpp)
     bool ExportStandaloneBuild(bool chooseFolder, std::string* exportedPlayer = nullptr);
     void BuildAndRun();
+    void CreateScriptAsset(bool gdscript);
     std::string lastExportDir;
 
     // --- Play mode (EditorScene.cpp)
@@ -112,6 +129,8 @@ public:
     void DrawHierarchy();              // EditorHierarchy.cpp
     void DrawInspector();              // EditorInspector.cpp
     void DrawBrowser();                // EditorBrowser.cpp
+    void DrawScriptEditor();           // EditorScriptEditor.cpp
+    void OpenScriptEditor(const fs::Path& path);
     void DrawConsole();                // EditorConsole.cpp
     void DrawProjectManager();         // EditorProjectManager.cpp
     void DrawMisc();                   // about / physics settings / stats

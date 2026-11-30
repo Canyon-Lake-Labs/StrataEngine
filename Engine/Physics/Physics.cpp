@@ -135,6 +135,19 @@ void PhysicsWorld::Step(Scene& scene, float dt) {
     m_stats.bodies = (int)bodies.size();
     m_stats.dynamicBodies = 0;
 
+    // Angular integration happens before bounds refresh so a tilting object's
+    // new AABB is used by this step.
+    for (auto& b : bodies) {
+        if (!b.rb || b.invMass == 0 || b.rb->lockRotation) {
+            if (b.rb) b.rb->angularVelocity = {};
+            continue;
+        }
+        Vec3& av = b.rb->angularVelocity;
+        b.obj->transform.euler += av * dt;
+        av = av * std::max(0.0f, 1.0f - b.rb->angularDrag * dt);
+        if (LengthSq(av) < 1e-5f) av = {};
+    }
+
     auto refresh = [&](Body& b) {
         AABB bb = ColliderBounds(*b.obj);
         b.center = bb.Center();

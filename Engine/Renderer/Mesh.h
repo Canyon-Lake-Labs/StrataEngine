@@ -43,6 +43,8 @@ public:
     static Mesh* CreateSphere(int segments = 32, int rings = 16);
     static Mesh* CreateCylinder(int segments = 32);
     static Mesh* CreatePlane(int subdivisions = 1);
+    static Mesh* CreateViewmodelRifle();
+    static Mesh* CreateViewmodelPhysgun();
 
 private:
     void Release();

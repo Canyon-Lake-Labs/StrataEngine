@@ -86,6 +86,25 @@ bool Mesh::Raycast(const Ray& r, float& tOut) const {
 
 // --- Primitive generators --------------------------------------------------
 
+namespace {
+void AppendBox(std::vector<Vertex>& verts, std::vector<uint32_t>& idx, const Vec3& center, const Vec3& half) {
+    struct Face { Vec3 n, u, v; };
+    const Face faces[6] = {
+        {{0, 0, 1}, {1, 0, 0}, {0, 1, 0}},   {{0, 0, -1}, {-1, 0, 0}, {0, 1, 0}},
+        {{1, 0, 0}, {0, 0, -1}, {0, 1, 0}},  {{-1, 0, 0}, {0, 0, 1}, {0, 1, 0}},
+        {{0, 1, 0}, {1, 0, 0}, {0, 0, -1}},  {{0, -1, 0}, {1, 0, 0}, {0, 0, 1}},
+    };
+    for (const auto& f : faces) {
+        uint32_t base = (uint32_t)verts.size();
+        const Vec2 uvs[4] = {{0, 0}, {1, 0}, {1, 1}, {0, 1}};
+        const float sx[4] = {-1, 1, 1, -1}, sy[4] = {-1, -1, 1, 1};
+        for (int k = 0; k < 4; ++k)
+            verts.push_back({center + (f.n + f.u * sx[k] + f.v * sy[k]) * half, f.n, uvs[k]});
+        idx.insert(idx.end(), {base, base + 1, base + 2, base, base + 2, base + 3});
+    }
+}
+} // namespace
+
 Mesh* Mesh::CreateCube() {
     struct Face { Vec3 n, u, v; };
     const Face faces[6] = {
@@ -181,6 +200,41 @@ Mesh* Mesh::CreatePlane(int sub) {
         }
     auto* m = new Mesh();
     m->name = "builtin:plane";
+    m->SetData(std::move(verts), std::move(idx));
+    return m;
+}
+
+Mesh* Mesh::CreateViewmodelRifle() {
+    std::vector<Vertex> verts;
+    std::vector<uint32_t> idx;
+    // Original low-poly first-person rifle. The muzzle points down -Z.
+    AppendBox(verts, idx, {0.0f, 0.0f, -0.02f}, {0.115f, 0.085f, 0.31f});   // receiver
+    AppendBox(verts, idx, {0.0f, 0.035f, -0.48f}, {0.035f, 0.035f, 0.30f}); // barrel
+    AppendBox(verts, idx, {0.0f, 0.045f, -0.79f}, {0.055f, 0.055f, 0.055f});// muzzle brake
+    AppendBox(verts, idx, {0.0f, -0.015f, 0.25f}, {0.075f, 0.065f, 0.16f}); // stock
+    AppendBox(verts, idx, {0.0f, -0.17f, 0.13f}, {0.048f, 0.12f, 0.055f}); // grip
+    AppendBox(verts, idx, {0.0f, -0.15f, -0.09f}, {0.052f, 0.12f, 0.075f});// magazine
+    AppendBox(verts, idx, {0.0f, 0.115f, 0.06f}, {0.022f, 0.035f, 0.07f}); // sight
+    AppendBox(verts, idx, {0.0f, 0.11f, -0.28f}, {0.018f, 0.028f, 0.035f});// front sight
+    auto* m = new Mesh();
+    m->name = "builtin:viewmodel_rifle";
+    m->SetData(std::move(verts), std::move(idx));
+    return m;
+}
+
+Mesh* Mesh::CreateViewmodelPhysgun() {
+    std::vector<Vertex> verts;
+    std::vector<uint32_t> idx;
+    // Original physics-gun silhouette: chunky body, two prongs and a handle.
+    AppendBox(verts, idx, {0.0f, 0.0f, -0.02f}, {0.14f, 0.125f, 0.34f});   // body
+    AppendBox(verts, idx, {0.0f, 0.01f, -0.40f}, {0.08f, 0.08f, 0.22f});   // emitter
+    AppendBox(verts, idx, {0.18f, 0.02f, -0.43f}, {0.035f, 0.065f, 0.23f}); // right prong
+    AppendBox(verts, idx, {-0.18f, 0.02f, -0.43f}, {0.035f, 0.065f, 0.23f});// left prong
+    AppendBox(verts, idx, {0.0f, 0.17f, -0.05f}, {0.04f, 0.04f, 0.24f});   // top rail
+    AppendBox(verts, idx, {0.0f, -0.20f, 0.13f}, {0.06f, 0.14f, 0.07f});    // grip
+    AppendBox(verts, idx, {0.0f, -0.02f, 0.31f}, {0.09f, 0.09f, 0.12f});    // energy cell
+    auto* m = new Mesh();
+    m->name = "builtin:viewmodel_physgun";
     m->SetData(std::move(verts), std::move(idx));
     return m;
 }

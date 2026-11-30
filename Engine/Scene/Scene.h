@@ -24,6 +24,9 @@ struct SceneSettings {
     Vec3 skyTop = {0.18f, 0.32f, 0.55f};
     Vec3 skyHorizon = {0.72f, 0.80f, 0.88f};
     Vec3 skyGround = {0.20f, 0.20f, 0.22f};
+    float fogDensity = 0.0015f;
+    Vec3 fogColor = {0.62f, 0.72f, 0.82f};
+    float environmentIntensity = 0.45f;
 };
 
 class Scene {

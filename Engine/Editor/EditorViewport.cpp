@@ -3,6 +3,8 @@
 // Strata Engine - Canyon Lake Labs
 // 3D viewport: scene render, orbit/pan/zoom camera, picking, transform gizmos.
 #include "Editor/EditorApp.h"
+#include "Core/Log.h"
+#include "Runtime/MenuUI.h"
 #include <imgui.h>
 #include <algorithm>
 #include <cmath>
@@ -23,6 +25,33 @@ struct GizmoDrag {
     float accum = 0.0f;
 };
 GizmoDrag g_drag;
+
+struct BlockDrag {
+    bool active = false;
+    Vec3 start;
+    Vec3 end;
+};
+BlockDrag g_block;
+
+float Snap(float v, float step);
+
+bool IntersectGround(const Ray& ray, Vec3& out) {
+    if (std::fabs(ray.direction.y) < 1e-5f) return false;
+    float t = -ray.origin.y / ray.direction.y;
+    if (t <= 0.0f) return false;
+    out = ray.At(t);
+    out.y = 0.0f;
+    return true;
+}
+
+Vec3 SnapPoint(Vec3 p, bool snap, float step) {
+    if (snap) {
+        p.x = Snap(p.x, step);
+        p.y = Snap(p.y, step);
+        p.z = Snap(p.z, step);
+    }
+    return p;
+}
 
 // Parameter along the line (p + t*a) closest to the ray.
 float ClosestOnAxis(const Ray& r, const Vec3& p, const Vec3& a) {
@@ -53,29 +82,121 @@ void EditorApp::DrawViewport() {
     ImGui::PopStyleVar();
     if (!open) { ImGui::End(); return; }
 
+    // Unity-style Scene/Game tabs. Play mode switches to Game automatically.
+    auto viewTabButton = [&](const char* label, ViewTab tab) {
+        bool active = viewTab == tab;
+        if (active) ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyle().Colors[ImGuiCol_ButtonActive]);
+        if (ImGui::Button(label)) viewTab = tab;
+        if (active) ImGui::PopStyleColor();
+    };
+    viewTabButton("Scene Editor", ViewTab::Scene);
+    ImGui::SameLine();
+    viewTabButton("Game View", ViewTab::Game);
+    ImGui::SameLine();
+    ImGui::TextDisabled(viewTab == ViewTab::Scene ? "editor camera  |  RMB look, WASD fly"
+                                                   : (play == PlayState::Edit ? "game camera preview" : "running"));
+    ImGui::Separator();
+
     ImVec2 size = ImGui::GetContentRegionAvail();
     ImVec2 origin = ImGui::GetCursorScreenPos();
     int w = std::max(16, (int)size.x), h = std::max(16, (int)size.y);
     if (viewFbo.Width() != w || viewFbo.Height() != h) viewFbo.Resize(w, h);
 
     bool playing = play != PlayState::Edit;
+    bool gameView = viewTab == ViewTab::Game;
+    bool sceneMode = !playing && !gameView;
     // --- camera selection
-    GameObject* gameCam = playing ? scene.FindPrimaryCamera() : nullptr;
+    GameObject* gameCam = gameView ? scene.FindPrimaryCamera() : nullptr;
     if (gameCam && gameCam->Get<CameraComponent>()) {
         auto* cc = gameCam->Get<CameraComponent>();
         camera.position = gameCam->transform.WorldPosition();
         camera.rotation = gameCam->transform.WorldRotation();
         camera.fovDeg = cc->fovDeg; camera.nearZ = cc->nearZ; camera.farZ = cc->farZ;
         camera.orthographic = cc->orthographic; camera.orthoSize = cc->orthoSize;
+    } else if (gameView) {
+        camera.position = {0, 5, 12};
+        camera.rotation = Quat::FromEuler({-18, 0, 0});
+        camera.fovDeg = 60.0f; camera.nearZ = 0.05f; camera.farZ = 1000.0f;
+        camera.orthographic = false;
     } else {
-        orbit.Apply(camera);
-        camera.fovDeg = 60.0f; camera.nearZ = 0.05f; camera.farZ = 600.0f;
-        camera.orthoSize = orbit.distance * 0.5f;
+        fly.Apply(camera);
+        camera.orthographic = viewMode != 0;
+        camera.orthoSize = fly.orthoSize;
+        camera.fovDeg = 70.0f; camera.nearZ = 0.05f; camera.farZ = 1000.0f;
     }
     camera.aspect = (float)w / (float)h;
 
+    ImGuiIO& io = ImGui::GetIO();
+    bool hovered = ImGui::IsWindowHovered(ImGuiHoveredFlags_ChildWindows);
+    ImVec2 mouse = io.MousePos;
+    float u = (mouse.x - origin.x) / (float)w, v = (mouse.y - origin.y) / (float)h;
+
+    // --- Hammer-style camera navigation and block/entity tools.
+    // RMB = look, WASD = fly, Q/E/Ctrl/Space = vertical, Shift = boost.
+    if (sceneMode && hovered && !io.WantTextInput) {
+        if (io.MouseDown[1] && !g_drag.active) fly.Look(io.MouseDelta.x, io.MouseDelta.y);
+        if (io.MouseWheel != 0.0f) fly.Zoom(io.MouseWheel, viewMode != 0);
+
+        float fwd = 0, side = 0, up = 0;
+        if (ImGui::IsKeyDown(ImGuiKey_W)) fwd += 1;
+        if (ImGui::IsKeyDown(ImGuiKey_S)) fwd -= 1;
+        if (ImGui::IsKeyDown(ImGuiKey_D)) side += 1;
+        if (ImGui::IsKeyDown(ImGuiKey_A)) side -= 1;
+        if ((ImGui::IsKeyDown(ImGuiKey_E) && !io.KeyShift) || ImGui::IsKeyDown(ImGuiKey_Space)) up += 1;
+        if (ImGui::IsKeyDown(ImGuiKey_Q) || ImGui::IsKeyDown(ImGuiKey_C)) up -= 1;
+        if (fwd || side || up) {
+            float dt = std::min(io.DeltaTime, 0.05f);
+            float mult = (io.KeyShift ? fly.boostMultiplier : 1.0f) * (io.KeyCtrl ? fly.slowMultiplier : 1.0f);
+            fly.speed *= mult;
+            fly.Move(fwd, side, up, dt, viewMode != 0);
+            fly.speed /= mult;
+        }
+        if (ImGui::IsKeyPressed(ImGuiKey_F, false)) FocusSelection();
+
+        Ray ray = camera.ScreenRay(Clamp(u, 0.0f, 1.0f), Clamp(v, 0.0f, 1.0f));
+        if (editorTool == EditorTool::Block) {
+            if (ImGui::IsMouseClicked(0) && !io.KeyAlt) {
+                Vec3 p;
+                if (IntersectGround(ray, p)) {
+                    g_block.active = true;
+                    g_block.start = SnapPoint(p, snapEnabled, snapStep);
+                    g_block.end = g_block.start;
+                }
+            }
+            if (g_block.active) {
+                Vec3 p;
+                if (IntersectGround(ray, p)) g_block.end = SnapPoint(p, snapEnabled, snapStep);
+                if (ImGui::IsMouseReleased(0)) {
+                    Vec3 a = g_block.start, b = g_block.end;
+                    if (std::fabs(a.x - b.x) < 0.05f) b.x += snapStep;
+                    if (std::fabs(a.z - b.z) < 0.05f) b.z += snapStep;
+                    b.y = std::max(1.0f, std::max(a.y, b.y));
+                    CreateBlock(a, b);
+                    g_block.active = false;
+                }
+            }
+        } else if (editorTool == EditorTool::Entity) {
+            if (ImGui::IsMouseClicked(0) && !io.KeyAlt) {
+                Vec3 p;
+                PickHit surface = SceneRenderer::Pick(scene, ray);
+                bool onSurface = surface.object && surface.distance > 0.0f;
+                if (onSurface) p = ray.At(surface.distance + 0.15f);
+                else if (!IntersectGround(ray, p)) p = Vec3(0);
+                static const char* kinds[] = {"weapon_rifle", "weapon_physgun", "light_point", "light_spot", "light_dir", "camera", "cube", "sphere"};
+                p = SnapPoint(p, snapEnabled, snapStep);
+                GameObject* o = CreateObjectAt(kinds[Clamp(entityPalette, 0, 7)], p);
+                if (o) o->transform.position = p;
+            }
+        }
+    }
+    if (g_block.active) {
+        Vec3 mn(std::min(g_block.start.x, g_block.end.x), 0.0f, std::min(g_block.start.z, g_block.end.z));
+        Vec3 mx(std::max(g_block.start.x, g_block.end.x), std::max(1.0f, std::max(g_block.start.y, g_block.end.y)), std::max(g_block.start.z, g_block.end.z));
+        renderer.AddWireBox(Mat4::Identity(), (mn + mx) * 0.5f, mx - mn, Vec3(1.0f, 0.75f, 0.2f));
+    }
+
     // --- debug overlays
-    if (rs.overlays) {
+    if (rs.overlays && sceneMode) {
         for (auto& up : scene.Objects()) {
             GameObject* o = up.get();
             if (!o->ActiveInHierarchy()) continue;
@@ -89,7 +210,7 @@ void EditorApp::DrawViewport() {
                 if (l->lightType == LightType::Point) { if (sel) renderer.AddWireSphere(p, l->range, col); renderer.AddWireSphere(p, 0.15f, col); }
                 else { renderer.AddLine(p, p + o->transform.Forward() * 1.5f, col); renderer.AddWireSphere(p, 0.15f, col); }
             }
-            if (!playing && o->Get<CameraComponent>()) {
+            if (sceneMode && o->Get<CameraComponent>()) {
                 Vec3 p = o->transform.WorldPosition(), f = o->transform.Forward();
                 renderer.AddLine(p, p + f * 1.2f, Vec3(0.8f, 0.8f, 0.9f));
                 renderer.AddWireSphere(p, 0.2f, Vec3(0.8f, 0.8f, 0.9f));
@@ -98,28 +219,31 @@ void EditorApp::DrawViewport() {
     }
 
     RenderSettings r = rs;
-    if (playing) { r.grid = false; r.outline = false; }
+    if (gameView) {
+        r.grid = false; r.outline = false; r.overlays = false;
+        Mesh* vmMesh = nullptr;
+        Mat4 vmModel;
+        Material vmMaterial;
+        float vmFov = 54.0f;
+        if (viewModelEnabled && runtime.Weapons().BuildViewModel(scene, camera, vmMesh, vmModel, vmMaterial, vmFov))
+            renderer.SetViewModel(vmMesh, vmModel, vmMaterial, vmFov);
+        else
+            renderer.ClearViewModel();
+        if (playing)
+            for (const auto& beam : runtime.Weapons().Beams())
+                renderer.AddLine(beam.a, beam.b, beam.color);
+    } else {
+        renderer.ClearViewModel();
+    }
     renderer.Render(scene, camera, viewFbo, r);
     Framebuffer::BindDefault(window.FramebufferWidth(), window.FramebufferHeight());
 
     ImGui::Image((ImTextureID)(intptr_t)viewFbo.ColorTexture(), ImVec2((float)w, (float)h), ImVec2(0, 1), ImVec2(1, 0));
-    bool hovered = ImGui::IsItemHovered();
-    ImGuiIO& io = ImGui::GetIO();
+    hovered = ImGui::IsItemHovered();
     ImDrawList* dl = ImGui::GetWindowDrawList();
-    ImVec2 mouse = io.MousePos;
-    float u = (mouse.x - origin.x) / (float)w, v = (mouse.y - origin.y) / (float)h;
-
-    // --- camera navigation (editor camera only)
-    if (!playing && hovered && !g_drag.active) {
-        if (io.MouseDown[1] || io.MouseDown[2]) {
-            if (io.MouseDown[2] || io.KeyShift) orbit.Pan(camera, io.MouseDelta.x, io.MouseDelta.y);
-            else orbit.Orbit(io.MouseDelta.x, io.MouseDelta.y);
-        }
-        if (io.MouseWheel != 0.0f) orbit.Zoom(io.MouseWheel);
-    }
 
     // --- gizmo
-    GameObject* sel = playing ? nullptr : scene.PrimarySelection();
+    GameObject* sel = sceneMode ? scene.PrimarySelection() : nullptr;
     bool gizmoHot = false;
     if (sel) {
         Vec3 pos = sel->transform.WorldPosition();
@@ -203,7 +327,7 @@ void EditorApp::DrawViewport() {
     }
 
     // --- picking
-    if (!playing && hovered && !gizmoHot && ImGui::IsMouseReleased(0) &&
+    if (sceneMode && editorTool == EditorTool::Select && hovered && !gizmoHot && ImGui::IsMouseReleased(0) &&
         std::abs(io.MouseDelta.x) + std::abs(io.MouseDelta.y) < 4.0f &&
         ImGui::GetMouseDragDelta(0).x * ImGui::GetMouseDragDelta(0).x + ImGui::GetMouseDragDelta(0).y * ImGui::GetMouseDragDelta(0).y < 16.0f) {
         PickHit hit = SceneRenderer::Pick(scene, camera.ScreenRay(u, v));
@@ -212,13 +336,43 @@ void EditorApp::DrawViewport() {
     }
 
     // --- overlays
+    if (gameView && playing) {
+        if (auto* weapon = runtime.Weapons().Active(scene); weapon && weapon->crosshair) {
+            ImVec2 c(origin.x + w * 0.5f, origin.y + h * 0.5f);
+            const ImVec2 cross[4][2] = {
+                {{c.x - 9, c.y}, {c.x - 2, c.y}}, {{c.x + 2, c.y}, {c.x + 9, c.y}},
+                {{c.x, c.y - 9}, {c.x, c.y - 2}}, {{c.x, c.y + 2}, {c.x, c.y + 9}}};
+            for (auto& l : cross) dl->AddLine(l[0], l[1], IM_COL32(15, 15, 20, 210), 4.0f);
+            for (auto& l : cross) dl->AddLine(l[0], l[1], IM_COL32(255, 255, 255, 235), 2.0f);
+            char hud[96];
+            if (weapon->infiniteAmmo) std::snprintf(hud, sizeof hud, "%s  [INF]", weapon->printName.c_str());
+            else std::snprintf(hud, sizeof hud, "%s  %d / %d", weapon->printName.c_str(), weapon->ammoInClip, weapon->reserveAmmo);
+            dl->AddText(ImVec2(origin.x + 14, origin.y + h - 28), IM_COL32(255, 255, 255, 220), hud);
+        }
+    }
     if (showFps) {
         char buf[64];
         std::snprintf(buf, sizeof buf, "%.0f fps  %d draws", fps, renderer.DrawCalls());
         dl->AddText(ImVec2(origin.x + 8, origin.y + 6), IM_COL32(255, 255, 255, 220), buf);
     }
-    if (playing)
+    if (gameView)
         dl->AddRect(origin, ImVec2(origin.x + w, origin.y + h), IM_COL32(255, 180, 60, 200), 0, 0, 3.0f);
+
+    if (gameView && runtime.MenuOpen()) {
+        MenuAction action;
+        DrawGameMenu(runtime, scene, action);
+        if (action.quit) quit = true;
+        if (action.restart) { Stop(); Play(); }
+        if (!action.scene.empty()) {
+            Stop();
+            if (OpenScene(action.scene)) Play();
+        }
+        if (!action.script.empty()) {
+            std::string runError;
+            if (!runtime.RunScriptFile(action.script, &runError))
+                STRATA_ERROR("Menu script '{}': {}", action.script, runError);
+        }
+    }
     ImGui::End();
 }
 

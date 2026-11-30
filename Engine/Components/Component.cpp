@@ -7,12 +7,16 @@
 namespace strata {
 
 static const char* kNames[] = {"MeshRenderer", "Camera",      "Light",  "Rigidbody",
-                               "BoxCollider",  "SphereCollider", "AudioSource", "Script"};
+                               "BoxCollider",  "SphereCollider", "AudioSource", "Script",
+                               "Weapon", "Menu"};
 
-const char* ComponentTypeName(ComponentType t) { return kNames[(int)t]; }
+const char* ComponentTypeName(ComponentType t) {
+    int i = (int)t;
+    return (i >= 0 && i < (int)ComponentType::Count) ? kNames[i] : "Unknown";
+}
 
 bool ComponentTypeFromName(const std::string& name, ComponentType& out) {
-    for (int i = 0; i < 8; ++i)
+    for (int i = 0; i < (int)ComponentType::Count; ++i)
         if (name == kNames[i]) { out = (ComponentType)i; return true; }
     return false;
 }
@@ -27,6 +31,9 @@ std::unique_ptr<Component> CreateComponent(ComponentType t) {
     case ComponentType::SphereCollider: return std::make_unique<SphereCollider>();
     case ComponentType::AudioSource: return std::make_unique<AudioSource>();
     case ComponentType::Script: return std::make_unique<ScriptComponent>();
+    case ComponentType::Weapon: return std::make_unique<WeaponComponent>();
+    case ComponentType::Menu: return std::make_unique<MenuComponent>();
+    case ComponentType::Count: break;
     }
     return nullptr;
 }
@@ -54,6 +61,20 @@ std::unique_ptr<Component> ScriptComponent::Clone() const {
     c->lastError.clear();
     return c;
 }
+std::unique_ptr<Component> MenuComponent::Clone() const {
+    return std::make_unique<MenuComponent>(*this);
+}
+std::unique_ptr<Component> WeaponComponent::Clone() const {
+    auto c = std::make_unique<WeaponComponent>(*this);
+    c->cooldown = 0;
+    c->runtimeKick = 0;
+    c->reloading = false;
+    c->reloadTimer = 0;
+    c->ammoInClip = defaultClip;
+    c->grabbed = UUID();
+    c->grabbing = false;
+    return c;
+}
 
 // --- MeshRenderer -----------------------------------------------------------
 Json MeshRenderer::ToJson() const {
@@ -65,6 +86,8 @@ Json MeshRenderer::ToJson() const {
     j["emissive"] = strata::ToJson(material.emissive);
     j["specular"] = material.specular;
     j["shininess"] = material.shininess;
+    j["metallic"] = material.metallic;
+    j["roughness"] = material.roughness;
     j["uvScale"] = material.uvScale;
     j["texture"] = material.texturePath;
     return j;
@@ -77,6 +100,8 @@ void MeshRenderer::FromJson(const Json& j) {
     material.emissive = GetVec3(j, "emissive", material.emissive);
     material.specular = GetOr(j, "specular", 0.3f);
     material.shininess = GetOr(j, "shininess", 32.0f);
+    material.metallic = GetOr(j, "metallic", 0.0f);
+    material.roughness = GetOr(j, "roughness", 0.6f);
     material.uvScale = GetOr(j, "uvScale", 1.0f);
     material.texturePath = GetOr<std::string>(j, "texture", "");
 }
@@ -112,7 +137,9 @@ void LightComponent::FromJson(const Json& j) {
 // --- Rigidbody --------------------------------------------------------------
 Json Rigidbody::ToJson() const {
     return Json{{"mass", mass}, {"static", isStatic}, {"useGravity", useGravity}, {"drag", drag},
-                {"restitution", restitution}, {"friction", friction}, {"mask", collisionMask}};
+                {"restitution", restitution}, {"friction", friction}, {"angularDrag", angularDrag},
+                {"lockRotation", lockRotation}, {"angularVelocity", strata::ToJson(angularVelocity)},
+                {"mask", collisionMask}};
 }
 void Rigidbody::FromJson(const Json& j) {
     mass = GetOr(j, "mass", 1.0f);
@@ -121,6 +148,9 @@ void Rigidbody::FromJson(const Json& j) {
     drag = GetOr(j, "drag", 0.05f);
     restitution = GetOr(j, "restitution", 0.3f);
     friction = GetOr(j, "friction", 0.4f);
+    angularDrag = GetOr(j, "angularDrag", 0.15f);
+    lockRotation = GetOr(j, "lockRotation", false);
+    angularVelocity = GetVec3(j, "angularVelocity", Vec3());
     collisionMask = GetOr<uint32_t>(j, "mask", 0xFFFFFFFFu);
 }
 
@@ -162,5 +192,121 @@ void AudioSource::FromJson(const Json& j) {
 // --- Script -----------------------------------------------------------------
 Json ScriptComponent::ToJson() const { return Json{{"script", scriptPath}}; }
 void ScriptComponent::FromJson(const Json& j) { scriptPath = GetOr<std::string>(j, "script", ""); }
+
+// --- Weapon -----------------------------------------------------------------
+Json WeaponComponent::ToJson() const {
+    return Json{
+        {"printName", printName}, {"kind", (int)kind}, {"viewModel", viewModelPath},
+        {"worldModel", worldModelPath}, {"slot", slot}, {"automatic", automatic},
+        {"cycleTime", cycleTime}, {"damage", damage}, {"range", range},
+        {"spread", spreadDeg}, {"pellets", pellets}, {"projectileSpeed", projectileSpeed},
+        {"projectileRadius", projectileRadius}, {"projectileGravity", projectileGravity},
+        {"impulse", impulse}, {"clipSize", clipSize}, {"defaultClip", defaultClip},
+        {"reserveAmmo", reserveAmmo}, {"infiniteAmmo", infiniteAmmo},
+        {"reloadTime", reloadTime}, {"recoil", recoil}, {"viewKick", viewKick},
+        {"vmOffset", strata::ToJson(viewModelOffset)}, {"vmRotation", strata::ToJson(viewModelRotation)},
+        {"vmScale", strata::ToJson(viewModelScale)}, {"vmFov", viewModelFov},
+        {"prebuiltFire", usePrebuiltFire}, {"returnToNormal", returnToNormal},
+        {"animationSpeed", animationSpeed}, {"returnSpeed", returnSpeed},
+        {"returnDuration", returnDuration}, {"prebuiltRaise", prebuiltRaise},
+        {"prebuiltDuration", prebuiltDuration},
+        {"fireStages", [&] {
+            Json arr = Json::array();
+            for (const auto& s : fireStages) {
+                arr.push_back(Json{{"name", s.name}, {"offset", strata::ToJson(s.offset)},
+                                   {"rotation", strata::ToJson(s.rotation)}, {"scale", strata::ToJson(s.scale)},
+                                   {"duration", s.duration}, {"nearT", s.nearT}});
+            }
+            return arr;
+        }()},
+        {"muzzle", strata::ToJson(muzzleOffset)}, {"grabDistance", grabDistance},
+        {"grabForce", grabForce}, {"grabDamping", grabDamping}, {"grabTorque", grabTorque},
+        {"throwImpulse", throwImpulse},
+        {"grabWhileHolding", grabWhileHolding}, {"beamColor", strata::ToJson(beamColor)},
+        {"crosshair", crosshair}};
+}
+void WeaponComponent::FromJson(const Json& j) {
+    printName = GetOr<std::string>(j, "printName", "Rifle");
+    kind = (WeaponKind)Clamp(GetOr(j, "kind", 0), 0, 3);
+    viewModelPath = GetOr<std::string>(j, "viewModel", "builtin:viewmodel_rifle");
+    worldModelPath = GetOr<std::string>(j, "worldModel", "");
+    slot = GetOr(j, "slot", 1);
+    automatic = GetOr(j, "automatic", true);
+    cycleTime = GetOr(j, "cycleTime", 0.11f);
+    damage = GetOr(j, "damage", 12.0f);
+    range = GetOr(j, "range", 120.0f);
+    spreadDeg = GetOr(j, "spread", 0.35f);
+    pellets = GetOr(j, "pellets", 1);
+    projectileSpeed = GetOr(j, "projectileSpeed", 35.0f);
+    projectileRadius = GetOr(j, "projectileRadius", 0.12f);
+    projectileGravity = GetOr(j, "projectileGravity", 1.0f);
+    impulse = GetOr(j, "impulse", 9.0f);
+    clipSize = GetOr(j, "clipSize", 30);
+    defaultClip = GetOr(j, "defaultClip", clipSize);
+    reserveAmmo = GetOr(j, "reserveAmmo", 90);
+    infiniteAmmo = GetOr(j, "infiniteAmmo", false);
+    reloadTime = GetOr(j, "reloadTime", 1.8f);
+    recoil = GetOr(j, "recoil", 1.4f);
+    viewKick = GetOr(j, "viewKick", 0.035f);
+    viewModelOffset = GetVec3(j, "vmOffset", viewModelOffset);
+    viewModelRotation = GetVec3(j, "vmRotation", viewModelRotation);
+    viewModelScale = GetVec3(j, "vmScale", viewModelScale);
+    viewModelFov = GetOr(j, "vmFov", 54.0f);
+    usePrebuiltFire = GetOr(j, "prebuiltFire", true);
+    returnToNormal = GetOr(j, "returnToNormal", true);
+    animationSpeed = GetOr(j, "animationSpeed", 1.0f);
+    returnSpeed = GetOr(j, "returnSpeed", 1.0f);
+    returnDuration = GetOr(j, "returnDuration", 0.10f);
+    prebuiltRaise = GetOr(j, "prebuiltRaise", 0.24f);
+    prebuiltDuration = GetOr(j, "prebuiltDuration", 0.12f);
+    fireStages.clear();
+    if (j.contains("fireStages") && j["fireStages"].is_array()) {
+        for (const auto& sj : j["fireStages"]) {
+            ViewmodelStage s;
+            s.name = GetOr<std::string>(sj, "name", "animation1");
+            s.offset = GetVec3(sj, "offset");
+            s.rotation = GetVec3(sj, "rotation");
+            s.scale = GetVec3(sj, "scale", Vec3(1, 1, 1));
+            s.duration = GetOr(sj, "duration", 0.08f);
+            s.nearT = GetOr(sj, "nearT", 0.98f);
+            fireStages.push_back(s);
+        }
+    }
+    muzzleOffset = GetVec3(j, "muzzle", muzzleOffset);
+    grabDistance = GetOr(j, "grabDistance", 9.0f);
+    grabForce = GetOr(j, "grabForce", 1100.0f);
+    grabDamping = GetOr(j, "grabDamping", 22.0f);
+    grabTorque = GetOr(j, "grabTorque", 75.0f);
+    throwImpulse = GetOr(j, "throwImpulse", 14.0f);
+    grabWhileHolding = GetOr(j, "grabWhileHolding", true);
+    beamColor = GetVec3(j, "beamColor", beamColor);
+    crosshair = GetOr(j, "crosshair", true);
+    ammoInClip = defaultClip;
+}
+
+// --- Menu -------------------------------------------------------------------
+Json MenuComponent::ToJson() const {
+    Json arr = Json::array();
+    for (const auto& b : buttons) arr.push_back(Json{{"label", b.label}, {"action", b.action}, {"argument", b.argument}});
+    return Json{{"useDefault", useDefault}, {"startOpen", startOpen}, {"title", title},
+                {"subtitle", subtitle}, {"customScript", customScriptPath}, {"buttons", arr}};
+}
+void MenuComponent::FromJson(const Json& j) {
+    useDefault = GetOr(j, "useDefault", true);
+    startOpen = GetOr(j, "startOpen", true);
+    title = GetOr<std::string>(j, "title", "STRATA ENGINE");
+    subtitle = GetOr<std::string>(j, "subtitle", "Canyon Lake Labs");
+    customScriptPath = GetOr<std::string>(j, "customScript", "");
+    buttons.clear();
+    if (j.contains("buttons") && j["buttons"].is_array()) {
+        for (const auto& bj : j["buttons"]) {
+            MenuButton b;
+            b.label = GetOr<std::string>(bj, "label", "Button");
+            b.action = GetOr<std::string>(bj, "action", "resume");
+            b.argument = GetOr<std::string>(bj, "argument", "");
+            buttons.push_back(b);
+        }
+    }
+}
 
 } // namespace strata

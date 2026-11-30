@@ -30,12 +30,16 @@ void main(){
 
 inline const char* kLitFS = R"GLSL(#version 330 core
 #define MAX_LIGHTS 8
+#define PI 3.14159265359
 in vec3 vWorld; in vec3 vNormal; in vec2 vUV; in vec4 vLightPos;
 out vec4 FragColor;
 uniform vec3 uAlbedo; uniform vec3 uEmissive;
 uniform float uSpecular; uniform float uShininess; uniform float uUVScale;
+uniform float uMetallic; uniform float uRoughness;
 uniform sampler2D uTex; uniform int uUseTex;
 uniform vec3 uAmbient; uniform vec3 uCamPos;
+uniform vec3 uSkyTop; uniform vec3 uSkyHorizon; uniform vec3 uSkyGround;
+uniform vec3 uFogColor; uniform float uFogDensity; uniform float uEnvIntensity;
 uniform int uLightCount;
 uniform int uLightType[MAX_LIGHTS];   // 0 dir, 1 point, 2 spot
 uniform vec3 uLightPos[MAX_LIGHTS];
@@ -46,49 +50,90 @@ uniform float uLightSpotCos[MAX_LIGHTS];
 uniform int uShadowLight;             // index of shadow-casting light or -1
 uniform sampler2D uShadowMap; uniform int uReceiveShadow;
 uniform float uFlat;                  // 1 => unlit wireframe color
+
 float shadowFactor(vec3 n, vec3 l){
     if(uShadowLight<0 || uReceiveShadow==0) return 1.0;
     vec3 p = vLightPos.xyz / vLightPos.w * 0.5 + 0.5;
-    if(p.z>1.0) return 1.0;
-    float bias = max(0.0015*(1.0-dot(n,l)), 0.0004);
+    if(p.z>1.0 || p.x<0.0 || p.x>1.0 || p.y<0.0 || p.y>1.0) return 1.0;
+    float bias = max(0.0012*(1.0-dot(n,l)), 0.00035);
     vec2 texel = 1.0/vec2(textureSize(uShadowMap,0));
     float s=0.0;
-    for(int x=-1;x<=1;x++) for(int y=-1;y<=1;y++){
+    for(int x=-2;x<=2;x++) for(int y=-2;y<=2;y++){
         float d = texture(uShadowMap, p.xy + vec2(x,y)*texel).r;
         s += (p.z - bias) > d ? 0.0 : 1.0;
     }
-    return s/9.0;
+    return s/25.0;
 }
+float D_GGX(float NoH, float a){
+    float a2 = a*a;
+    float d = NoH*NoH*(a2-1.0)+1.0;
+    return a2/(PI*d*d+1e-7);
+}
+float V_SmithGGX(float NoV, float NoL, float a){
+    float a2 = a*a;
+    float gv = NoL*sqrt(NoV*NoV*(1.0-a2)+a2);
+    float gl = NoV*sqrt(NoL*NoL*(1.0-a2)+a2);
+    return 0.5/(gv+gl+1e-6);
+}
+vec3 F_Schlick(vec3 f0, float u){ return f0 + (1.0-f0)*pow(1.0-u,5.0); }
+
 void main(){
     vec3 base = uAlbedo;
     if(uUseTex==1) base *= texture(uTex, vUV*uUVScale).rgb;
     if(uFlat>0.5){ FragColor = vec4(base,1.0); return; }
     vec3 n = normalize(vNormal);
     if(!gl_FrontFacing) n = -n;
-    vec3 v = normalize(uCamPos - vWorld);
-    vec3 col = base * uAmbient;
+    float metallic = clamp(uMetallic, 0.0, 1.0);
+    float rough = clamp(uRoughness, 0.045, 1.0);
+    float a = rough*rough;
+    vec3 vd = uCamPos - vWorld;
+    vec3 v = dot(vd,vd) > 1e-8 ? normalize(vd) : n;
+    vec3 f0 = mix(vec3(0.04), base, metallic);
+    vec3 diffuseColor = base * (1.0 - metallic);
+
+    // Cheap ambient environment, using the same sky gradient as the sky pass.
+    float up = clamp(n.y*0.5+0.5, 0.0, 1.0);
+    vec3 env = mix(uSkyGround, mix(uSkyHorizon, uSkyTop, smoothstep(0.45,1.0,up)), smoothstep(0.0,0.8,up));
+    vec3 col = diffuseColor * uAmbient * (0.75 + 0.25*n.y) + f0 * env * uEnvIntensity;
+
     for(int i=0;i<MAX_LIGHTS;i++){
         if(i>=uLightCount) break;
         vec3 l; float att=1.0;
         if(uLightType[i]==0){ l = normalize(-uLightDir[i]); }
         else {
-            vec3 d = uLightPos[i]-vWorld; float dist=length(d); l = d/max(dist,1e-4);
+            vec3 d = uLightPos[i]-vWorld; float dist=length(d);
+            l = dist > 1e-5 ? d/dist : n;
             float r = max(uLightRange[i],0.01);
             att = clamp(1.0-(dist*dist)/(r*r),0.0,1.0); att*=att;
             if(uLightType[i]==2){
-                float c = dot(-l, normalize(uLightDir[i]));
+                vec3 sd = normalize(uLightDir[i]);
+                float c = dot(-l, sd);
                 att *= smoothstep(uLightSpotCos[i], mix(uLightSpotCos[i],1.0,0.15), c);
             }
         }
         float ndl = max(dot(n,l),0.0);
         float sh = (i==uShadowLight) ? shadowFactor(n,l) : 1.0;
-        vec3 h = normalize(l+v);
-        float spec = ndl>0.0 ? pow(max(dot(n,h),0.0), uShininess)*uSpecular : 0.0;
-        col += (base*ndl + vec3(spec)) * uLightColor[i] * att * sh;
+        vec3 hv = l+v;
+        float hl = length(hv);
+        vec3 h = hl > 1e-5 ? hv/hl : n;
+        float ndv = max(dot(n,v),0.001);
+        float ndh = max(dot(n,h),0.0);
+        float vdh = max(dot(v,h),0.0);
+        vec3 F = F_Schlick(f0, vdh);
+        float D = D_GGX(ndh, a);
+        float V = V_SmithGGX(ndv, max(ndl,0.001), a);
+        vec3 spec = F * D * V;
+        vec3 kd = (1.0 - F) * (1.0 - metallic);
+        col += (kd * diffuseColor / PI + spec) * uLightColor[i] * ndl * att * sh;
     }
     col += uEmissive;
-    col = pow(col, vec3(1.0/2.2));
-    FragColor = vec4(col,1.0);
+
+    float dist = length(uCamPos - vWorld);
+    float fog = 1.0 - exp(-max(uFogDensity,0.0)*dist);
+    col = mix(col, uFogColor, clamp(fog,0.0,1.0));
+    if (!(col.r == col.r) || !(col.g == col.g) || !(col.b == col.b))
+        col = diffuseColor * uAmbient;
+    FragColor = vec4(max(col, vec3(0.0)),1.0);
 }
 )GLSL";
 
@@ -113,13 +158,17 @@ inline const char* kSkyFS = R"GLSL(#version 330 core
 in vec2 vNdc; out vec4 FragColor;
 uniform mat4 uInvViewProj; uniform vec3 uCamPos;
 uniform vec3 uTop; uniform vec3 uHorizon; uniform vec3 uGround;
+uniform vec3 uSunDir; uniform vec3 uSunColor;
 void main(){
     vec4 a = uInvViewProj*vec4(vNdc,-1.0,1.0);
     vec4 b = uInvViewProj*vec4(vNdc, 1.0,1.0);
     vec3 d = normalize(b.xyz/b.w - a.xyz/a.w);
-    vec3 c = d.y>0.0 ? mix(uHorizon,uTop,pow(clamp(d.y,0.0,1.0),0.55))
-                     : mix(uHorizon,uGround,pow(clamp(-d.y,0.0,1.0),0.4));
-    FragColor = vec4(pow(c,vec3(1.0/2.2)),1.0);
+    float y = clamp(d.y, -1.0, 1.0);
+    vec3 c = y>0.0 ? mix(uHorizon,uTop,pow(y,0.55)) : mix(uHorizon,uGround,pow(-y,0.4));
+    float sun = pow(max(dot(d, normalize(uSunDir)),0.0), 480.0);
+    float halo = pow(max(dot(d, normalize(uSunDir)),0.0), 12.0);
+    c += uSunColor * (sun*6.0 + halo*0.08);
+    FragColor = vec4(c,1.0);
 }
 )GLSL";
 
@@ -145,10 +194,10 @@ void main(){
     float minor = lineAt(vWorld.xz,1.0);
     float major = lineAt(vWorld.xz,10.0);
     float fade = 1.0-clamp(length(vWorld.xz-uCamPos.xz)/uFade,0.0,1.0);
-    vec3 col = vec3(0.55); float alpha = (minor*0.22 + major*0.35)*fade;
+    vec3 col = vec3(0.55); float alpha = (minor*0.18 + major*0.32)*fade;
     vec2 w = fwidth(vWorld.xz)*1.2;
-    if(abs(vWorld.x)<w.x){ col=vec3(0.35,0.55,1.0); alpha=max(alpha,0.9*fade); }   // Z axis
-    if(abs(vWorld.z)<w.y){ col=vec3(1.0,0.35,0.35); alpha=max(alpha,0.9*fade); }  // X axis
+    if(abs(vWorld.x)<w.x){ col=vec3(0.35,0.55,1.0); alpha=max(alpha,0.9*fade); }
+    if(abs(vWorld.z)<w.y){ col=vec3(1.0,0.35,0.35); alpha=max(alpha,0.9*fade); }
     if(alpha<0.01) discard;
     FragColor = vec4(col,alpha);
 }
@@ -177,6 +226,74 @@ void main(){ vCol=aCol; gl_Position=uViewProj*vec4(aPos,1.0); }
 inline const char* kLineFS = R"GLSL(#version 330 core
 in vec3 vCol; out vec4 FragColor;
 void main(){ FragColor = vec4(vCol,1.0); }
+)GLSL";
+
+// --- HDR post chain ---------------------------------------------------------
+inline const char* kFullscreenVS = R"GLSL(#version 330 core
+out vec2 vUV;
+void main(){
+    vec2 p = vec2((gl_VertexID<<1)&2, gl_VertexID&2);
+    vUV = p;
+    gl_Position = vec4(p*2.0-1.0, 0.0, 1.0);
+}
+)GLSL";
+
+inline const char* kBrightFS = R"GLSL(#version 330 core
+in vec2 vUV; out vec4 FragColor;
+uniform sampler2D uScene; uniform float uThreshold;
+void main(){
+    vec3 c = texture(uScene, vUV).rgb;
+    float l = dot(c, vec3(0.2126,0.7152,0.0722));
+    float keep = smoothstep(uThreshold, uThreshold+0.55, l);
+    FragColor = vec4(c*keep, 1.0);
+}
+)GLSL";
+
+inline const char* kBlurFS = R"GLSL(#version 330 core
+in vec2 vUV; out vec4 FragColor;
+uniform sampler2D uTex; uniform vec2 uDir;
+void main(){
+    vec3 c = texture(uTex, vUV).rgb * 0.227027;
+    c += texture(uTex, vUV + uDir*1.384615).rgb * 0.316216;
+    c += texture(uTex, vUV - uDir*1.384615).rgb * 0.316216;
+    c += texture(uTex, vUV + uDir*3.230769).rgb * 0.070270;
+    c += texture(uTex, vUV - uDir*3.230769).rgb * 0.070270;
+    FragColor = vec4(c,1.0);
+}
+)GLSL";
+
+inline const char* kPostFS = R"GLSL(#version 330 core
+in vec2 vUV; out vec4 FragColor;
+uniform sampler2D uScene; uniform sampler2D uBloom;
+uniform vec2 uTexel;
+uniform float uExposure; uniform float uBloomStrength;
+uniform float uFXAA; uniform float uVignette;
+float luma(vec3 c){ return dot(c, vec3(0.2126,0.7152,0.0722)); }
+vec3 aces(vec3 x){
+    return clamp((x*(2.51*x+0.03))/(x*(2.43*x+0.59)+0.14), 0.0, 1.0);
+}
+void main(){
+    vec3 c = texture(uScene, vUV).rgb;
+    if(uFXAA > 0.5){
+        vec3 n = texture(uScene, vUV + vec2(0.0, uTexel.y)).rgb;
+        vec3 s = texture(uScene, vUV - vec2(0.0, uTexel.y)).rgb;
+        vec3 e = texture(uScene, vUV + vec2(uTexel.x, 0.0)).rgb;
+        vec3 w = texture(uScene, vUV - vec2(uTexel.x, 0.0)).rgb;
+        float lc = luma(c), ln = luma(n), ls = luma(s), le = luma(e), lw = luma(w);
+        float mn = min(lc, min(min(ln,ls), min(le,lw)));
+        float mx = max(lc, max(max(ln,ls), max(le,lw)));
+        if(mx-mn > 0.12){
+            vec3 avg = (n+s+e+w)*0.25;
+            c = mix(c, avg, clamp((mx-mn)*0.6, 0.0, 0.55));
+        }
+    }
+    c += texture(uBloom, vUV).rgb * uBloomStrength;
+    c = aces(c * uExposure);
+    c = pow(c, vec3(1.0/2.2));
+    float vig = smoothstep(0.95, 0.35, length(vUV-0.5));
+    c *= mix(1.0, vig, uVignette);
+    FragColor = vec4(c,1.0);
+}
 )GLSL";
 
 } // namespace strata::shaders

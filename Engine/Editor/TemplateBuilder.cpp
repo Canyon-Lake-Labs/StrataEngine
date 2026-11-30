@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-CLL-Derivative-AfterLicense-1.0
 // Copyright (c) 2026 Canyon Lake Labs
 // Strata Engine - Canyon Lake Labs
-// Project templates: "Empty" and "Strata Test Chamber". Scripts are original Lua.
+// Project templates. Scripts are original Lua and GDScript-style examples.
 #include "Editor/EditorApp.h"
 #include "Core/Log.h"
 
@@ -20,6 +20,21 @@ function update(self, dt)
   local rx, ry, rz = self:getRotation()
   self:setRotation(rx, ry + speed * dt, rz)
 end
+)";
+
+const char* kGDScriptDemo = R"(extends Node
+
+@export var speed: float = 45.0
+
+func _ready():
+    print("GDScript ready: " + self.get_name())
+
+func _process(delta):
+    self.rotate_y(speed * delta)
+
+func _physics_process(delta):
+    # Add movement or force code here.
+    pass
 )";
 
 const char* kBobLua = R"(-- bob.lua : moves the object up and down with a sine wave (kinematic motion).
@@ -192,6 +207,20 @@ void BuildFirstPerson(Scene& s) {
     // Parent the camera to the player so it inherits movement. Keep a local eye offset.
     s.SetParent(cam, player);
     cam->transform.position = {0, 1.5f, 0};
+    auto* weapon = cam->Add<WeaponComponent>();
+    weapon->printName = "Rifle";
+    weapon->viewModelPath = "builtin:viewmodel_rifle";
+    weapon->kind = WeaponKind::Hitscan;
+    auto* physgun = cam->Add<WeaponComponent>();
+    physgun->printName = "Physics Gun";
+    physgun->slot = 2;
+    physgun->kind = WeaponKind::PhysicsGun;
+    physgun->viewModelPath = "builtin:viewmodel_physgun";
+    physgun->infiniteAmmo = true;
+    auto* menuObj = s.CreateObject("Game Menu");
+    auto* menu = menuObj->Add<MenuComponent>();
+    menu->title = "STRATA ENGINE";
+    menu->subtitle = "Canyon Lake Labs";
     s.ClearSelection();
 }
 
@@ -207,6 +236,17 @@ void BuildThirdPerson(Scene& s) {
     s.ClearSelection();
 }
 
+void BuildGDScriptStarter(Scene& s) {
+    BuildBasic3D(s);
+    s.name = "GDScript Starter";
+    auto* cube = s.CreatePrimitive("cube", "Spinning Cube");
+    cube->transform.position = {0, 1.2f, 0};
+    cube->transform.scale = {1.2f, 1.2f, 1.2f};
+    SetColor(cube, 0.85f, 0.35f, 0.18f);
+    AddScript(cube, "Assets/Scripts/spin.gd");
+    s.ClearSelection();
+}
+
 const std::vector<TemplateInfo>& ProjectTemplates() {
     static const std::vector<TemplateInfo> t = {
         {"empty", "Empty Project", "A sun, a camera and a floor. Nothing else."},
@@ -215,6 +255,8 @@ const std::vector<TemplateInfo>& ProjectTemplates() {
         {"third_person", "Third-Person Prototype", "A physics player with a following third-person camera."},
         {"test_chamber", "Strata Test Chamber",
          "A walled room with primitives, lights, a camera, physics objects and Lua scripts."},
+        {"gdscript", "GDScript Starter",
+         "A spinning cube using a Godot-style GDScript attached to the object."},
     };
     return t;
 }
@@ -236,6 +278,15 @@ void BuildTestChamber(Scene& s) {
     cam->Add<CameraComponent>();
     cam->transform.position = {0, 4.5f, 11};
     cam->transform.euler = {-14, 0, 0};
+    auto* demoWeapon = cam->Add<WeaponComponent>();
+    demoWeapon->printName = "Rifle";
+    demoWeapon->viewModelPath = "builtin:viewmodel_rifle";
+    auto* demoPhysgun = cam->Add<WeaponComponent>();
+    demoPhysgun->printName = "Physics Gun";
+    demoPhysgun->slot = 2;
+    demoPhysgun->kind = WeaponKind::PhysicsGun;
+    demoPhysgun->viewModelPath = "builtin:viewmodel_physgun";
+    demoPhysgun->infiniteAmmo = true;
 
     // Room: floor + three walls (open front so the camera sees in).
     auto* floor = s.CreatePrimitive("plane", "Floor");
@@ -317,6 +368,12 @@ bool PopulateTemplate(const std::string& id, const Project& project, std::string
         BuildFirstPerson(scene);
     } else if (id == "third_person") {
         BuildThirdPerson(scene);
+    } else if (id == "gdscript") {
+        BuildGDScriptStarter(scene);
+        if (!fs::WriteText(project.AssetsDir() / "Scripts" / "spin.gd", kGDScriptDemo)) {
+            if (error) *error = "cannot write spin.gd";
+            return false;
+        }
     } else if (id == "test_chamber") {
         BuildTestChamber(scene);
         const fs::Path dir = project.AssetsDir() / "Scripts";

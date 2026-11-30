@@ -53,6 +53,22 @@
           "orthographic": false,
           "primary": true,
           "type": "Camera"
+        },
+        {
+          "type": "Weapon",
+          "enabled": true,
+          "printName": "Rifle",
+          "kind": 0,
+          "viewModel": "builtin:viewmodel_rifle"
+        },
+        {
+          "type": "Weapon",
+          "enabled": true,
+          "printName": "Physics Gun",
+          "kind": 2,
+          "slot": 2,
+          "viewModel": "builtin:viewmodel_physgun",
+          "infiniteAmmo": true
         }
       ],
       "id": "9f94f142869714a8",

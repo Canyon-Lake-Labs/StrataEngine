@@ -26,7 +26,8 @@ TEST(assets_obj_rejects_empty) {
 
 TEST(assets_builtin_meshes) {
     auto& am = AssetManager::Get();
-    for (const char* k : {"builtin:cube", "builtin:sphere", "builtin:cylinder", "builtin:plane"}) {
+    for (const char* k : {"builtin:cube", "builtin:sphere", "builtin:cylinder", "builtin:plane",
+                          "builtin:viewmodel_rifle", "builtin:viewmodel_physgun"}) {
         Mesh* m = am.GetMesh(k);
         CHECK(m != nullptr && !m->Indices().empty());
     }
@@ -35,6 +36,21 @@ TEST(assets_builtin_meshes) {
 TEST(assets_missing_mesh_falls_back) {
     Mesh* m = AssetManager::Get().GetMesh("does/not/exist.obj");
     CHECK(m != nullptr);
+}
+
+TEST(menu_script_builds_custom_shell) {
+    Scene s;
+    auto* obj = s.CreateObject("Game Menu");
+    auto* menu = obj->Add<MenuComponent>();
+    ScriptSystem sys;
+    sys.Start(s);
+    std::string err;
+    CHECK(sys.RunString("Menu.setDefault(false)\nMenu.setTitle('CUSTOM')\nMenu.clear()\nMenu.addButton('Resume','resume')\nMenu.addButton('Quit','quit')", &err));
+    CHECK(!menu->useDefault);
+    CHECK(menu->title == "CUSTOM");
+    CHECK(menu->buttons.size() == 2);
+    CHECK(menu->buttons[0].action == "resume");
+    CHECK(menu->buttons[1].label == "Quit");
 }
 
 TEST(assets_project_create_load) {
@@ -53,6 +69,8 @@ TEST(assets_project_create_load) {
 TEST(assets_classify) {
     CHECK(ClassifyAsset("a/b.strscene") == AssetKind::Scene);
     CHECK(ClassifyAsset("x.lua") == AssetKind::Script);
+    CHECK(ClassifyAsset("x.gd") == AssetKind::Script);
+    CHECK(ClassifyAsset("x.gds") == AssetKind::Script);
     CHECK(ClassifyAsset("x.obj") == AssetKind::Mesh);
 }
 
@@ -60,6 +78,7 @@ TEST(scripting_runs_and_reports_errors) {
     ScriptSystem sys;
     std::string err;
     CHECK(sys.RunString("x = 1 + 2", &err));
+    CHECK(sys.RunString("s = 'a' + 'b'", &err));   // GDScript-style string +
     CHECK(!sys.RunString("error('boom')", &err));
     CHECK(err.find("boom") != std::string::npos);
     CHECK(!sys.RunString("os.exit()", &err));   // os is removed

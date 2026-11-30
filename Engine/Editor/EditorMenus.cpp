@@ -20,13 +20,15 @@ void EditorApp::HandleShortcuts() {
     if (ctrl && ImGui::IsKeyPressed(ImGuiKey_D, false) && editing) DuplicateSelection();
     if (ctrl && ImGui::IsKeyPressed(ImGuiKey_P, false)) { if (editing) Play(); else Stop(); }
     if (ImGui::IsKeyPressed(ImGuiKey_Delete, false) && editing && !ImGui::IsAnyItemActive()) DeleteSelection();
-    if (!ctrl && !io.MouseDown[1]) {
-        if (ImGui::IsKeyPressed(ImGuiKey_W, false)) tool = GizmoTool::Move;
-        if (ImGui::IsKeyPressed(ImGuiKey_E, false)) tool = GizmoTool::Rotate;
-        if (ImGui::IsKeyPressed(ImGuiKey_R, false)) tool = GizmoTool::Scale;
-        if (ImGui::IsKeyPressed(ImGuiKey_F, false)) {
-            if (auto* o = scene.PrimarySelection()) orbit.target = o->transform.WorldPosition();
-        }
+    if (editing && !ctrl && !io.MouseDown[1]) {
+        // Hammer-style tool keys. Move/Rotate/Scale deliberately avoid WASD.
+        if (ImGui::IsKeyPressed(ImGuiKey_1, false)) tool = GizmoTool::Move;
+        if (ImGui::IsKeyPressed(ImGuiKey_2, false)) tool = GizmoTool::Rotate;
+        if (ImGui::IsKeyPressed(ImGuiKey_3, false)) tool = GizmoTool::Scale;
+        if (shift && ImGui::IsKeyPressed(ImGuiKey_S, false)) editorTool = EditorTool::Select;
+        if (ImGui::IsKeyPressed(ImGuiKey_B, false)) editorTool = EditorTool::Block;
+        if (shift && ImGui::IsKeyPressed(ImGuiKey_E, false)) editorTool = EditorTool::Entity;
+        if (ImGui::IsKeyPressed(ImGuiKey_F, false)) FocusSelection();
     }
     if (ImGui::IsKeyPressed(ImGuiKey_GraveAccent, false)) {
         console.open = !console.open;
@@ -65,6 +67,9 @@ void EditorApp::DrawMenuBar() {
             }
         }
         if (ImGui::MenuItem("Reload Scripts", nullptr, false, inProject)) ExecCommand("editor_reload");
+        ImGui::Separator();
+        if (ImGui::MenuItem("New GDScript...", nullptr, false, inProject)) CreateScriptAsset(true);
+        if (ImGui::MenuItem("New Lua Script...", nullptr, false, inProject)) CreateScriptAsset(false);
         ImGui::EndMenu();
     }
     if (ImGui::BeginMenu("GameObject")) {
@@ -84,11 +89,17 @@ void EditorApp::DrawMenuBar() {
             ImGui::EndMenu();
         }
         if (ImGui::MenuItem("Camera", nullptr, false, e)) CreateObject("camera");
+        if (ImGui::BeginMenu("Weapons / Tools", e)) {
+            if (ImGui::MenuItem("Rifle")) CreateObject("weapon_rifle");
+            if (ImGui::MenuItem("Physics Gun")) CreateObject("weapon_physgun");
+            ImGui::EndMenu();
+        }
+        if (ImGui::MenuItem("Game Menu", nullptr, false, e)) CreateObject("game_menu");
         ImGui::EndMenu();
     }
     if (ImGui::BeginMenu("Component")) {
         GameObject* sel = scene.PrimarySelection();
-        for (int i = 0; i < 8; ++i) {
+        for (int i = 0; i < (int)ComponentType::Count; ++i) {
             auto t = (ComponentType)i;
             if (ImGui::MenuItem(ComponentTypeName(t), nullptr, false, sel && editing && !sel->Get(t))) {
                 sel->Add(t);
@@ -101,6 +112,13 @@ void EditorApp::DrawMenuBar() {
         ImGui::MenuItem("Physics Settings", nullptr, &showPhysicsSettings);
         ImGui::MenuItem("Shadows", nullptr, &rs.shadows);
         ImGui::MenuItem("Sky", nullptr, &rs.sky);
+        ImGui::MenuItem("Bloom", nullptr, &rs.bloom);
+        ImGui::MenuItem("FXAA", nullptr, &rs.fxaa);
+        ImGui::MenuItem("Fog", nullptr, &rs.fog);
+        ImGui::SetNextItemWidth(100);
+        ImGui::DragFloat("Exposure", &rs.exposure, 0.01f, 0.1f, 4.0f, "%.2f");
+        ImGui::SetNextItemWidth(100);
+        ImGui::DragFloat("Bloom Strength", &rs.bloomStrength, 0.01f, 0.0f, 2.0f, "%.2f");
         ImGui::EndMenu();
     }
     if (ImGui::BeginMenu("Window")) {
@@ -108,6 +126,7 @@ void EditorApp::DrawMenuBar() {
         ImGui::MenuItem("Inspector", nullptr, &showInspector);
         ImGui::MenuItem("Project Browser", nullptr, &showBrowser);
         if (ImGui::MenuItem("Console", "`", console.open)) console.open = !console.open;
+        ImGui::MenuItem("Script Editor", nullptr, &showScriptEditor);
         ImGui::MenuItem("Stats", nullptr, &showStats);
         ImGui::EndMenu();
     }
@@ -184,16 +203,34 @@ void EditorApp::DrawToolbar() {
     ImGui::EndDisabled();
     ImGui::SameLine(); ImGui::TextDisabled("|"); ImGui::SameLine();
 
-    auto toolBtn = [&](const char* label, GizmoTool t) {
+    auto toolBtn = [&](const char* label, EditorTool t) {
+        bool on = editorTool == t;
+        if (on) ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyle().Colors[ImGuiCol_ButtonActive]);
+        if (ImGui::Button(label)) editorTool = t;
+        if (on) ImGui::PopStyleColor();
+        ImGui::SameLine();
+    };
+    toolBtn("Select", EditorTool::Select);
+    toolBtn("Block", EditorTool::Block);
+    toolBtn("Entity", EditorTool::Entity);
+    if (editorTool == EditorTool::Entity) {
+        const char* entities[] = {"Rifle", "Physics Gun", "Point Light", "Spot Light", "Sun", "Camera", "Cube", "Sphere"};
+        ImGui::SetNextItemWidth(125);
+        ImGui::Combo("##entity", &entityPalette, entities, 8);
+        ImGui::SameLine();
+    }
+    ImGui::TextDisabled("|"); ImGui::SameLine();
+
+    auto gizmoBtn = [&](const char* label, GizmoTool t) {
         bool on = tool == t;
         if (on) ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyle().Colors[ImGuiCol_ButtonActive]);
         if (ImGui::Button(label)) tool = t;
         if (on) ImGui::PopStyleColor();
         ImGui::SameLine();
     };
-    toolBtn("Move", GizmoTool::Move);
-    toolBtn("Rotate", GizmoTool::Rotate);
-    toolBtn("Scale", GizmoTool::Scale);
+    gizmoBtn("Move", GizmoTool::Move);
+    gizmoBtn("Rotate", GizmoTool::Rotate);
+    gizmoBtn("Scale", GizmoTool::Scale);
     if (ImGui::Button(localSpace ? "Local" : "Global")) localSpace = !localSpace;
     ImGui::SameLine(); ImGui::TextDisabled("|"); ImGui::SameLine();
 
@@ -210,12 +247,9 @@ void EditorApp::DrawToolbar() {
 
     ImGui::SetNextItemWidth(110);
     const char* views[] = {"Perspective", "Top", "Front", "Right"};
-    static int view = 0;
-    if (ImGui::Combo("##view", &view, views, 4)) {
-        camera.orthographic = view != 0;
-        if (view == 1) { orbit.pitchDeg = 89.0f; orbit.yawDeg = 0; }
-        if (view == 2) { orbit.pitchDeg = 0; orbit.yawDeg = 0; }
-        if (view == 3) { orbit.pitchDeg = 0; orbit.yawDeg = 90; }
+    if (ImGui::Combo("##view", &viewMode, views, 4)) {
+        camera.orthographic = viewMode != 0;
+        fly.SetView(viewMode);
     }
     if (play != PlayState::Edit) {
         ImGui::SameLine();

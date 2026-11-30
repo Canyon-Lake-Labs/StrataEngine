@@ -86,6 +86,23 @@ TEST(physics_trigger_event_no_push) {
     CHECK(a->transform.position.y < -2.0);
 }
 
+TEST(physics_angular_tilt_and_lock) {
+    Scene s;
+    s.settings.floorEnabled = false;
+    auto* box = s.CreatePrimitive("cube", "TiltBox");
+    auto* rb = box->Add<Rigidbody>();
+    rb->angularDrag = 0.0f;
+    rb->angularVelocity = Vec3(0, 90, 0);
+    PhysicsWorld w;
+    for (int i = 0; i < 60; ++i) w.Step(s, s.settings.fixedTimestep);
+    CHECK_NEAR(box->transform.euler.y, 90.0, 0.1);
+
+    rb->lockRotation = true;
+    rb->angularVelocity = Vec3(0, 90, 0);
+    for (int i = 0; i < 60; ++i) w.Step(s, s.settings.fixedTimestep);
+    CHECK_NEAR(box->transform.euler.y, 90.0, 0.1);
+}
+
 TEST(physics_raycast) {
     Scene s;
     auto* b = s.CreatePrimitive("cube", "Target");

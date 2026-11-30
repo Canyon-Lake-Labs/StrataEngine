@@ -65,7 +65,7 @@ AssetKind ClassifyAsset(const fs::Path& p) {
     if (e == "obj") return AssetKind::Mesh;
     if (e == "png" || e == "jpg" || e == "jpeg" || e == "tga" || e == "bmp") return AssetKind::Texture;
     if (e == "wav" || e == "mp3" || e == "ogg") return AssetKind::Audio;
-    if (e == "lua") return AssetKind::Script;
+    if (e == "lua" || e == "gd" || e == "gds") return AssetKind::Script;
     return AssetKind::Unknown;
 }
 

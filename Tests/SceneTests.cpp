@@ -40,6 +40,20 @@ TEST(scene_json_roundtrip) {
     rb->mass = 3.5f; rb->restitution = 0.9f;
     auto* child = a.CreateObject("Kid", o);
     child->Add<LightComponent>()->intensity = 2.5f;
+    auto* weapon = child->Add<WeaponComponent>();
+    weapon->kind = WeaponKind::PhysicsGun;
+    weapon->printName = "Physics Gun";
+    weapon->grabDistance = 14.0f;
+    weapon->viewModelPath = "builtin:viewmodel_physgun";
+    weapon->usePrebuiltFire = false;
+    ViewmodelStage s1;
+    s1.name = "animation1"; s1.offset = Vec3(0.0f, -0.04f, 0.02f);
+    ViewmodelStage s2;
+    s2.name = "animation2"; s2.offset = Vec3(0.0f, 0.0f, -0.06f);
+    weapon->fireStages = {s1, s2};
+    auto* menu = child->Add<MenuComponent>();
+    menu->useDefault = false;
+    menu->buttons.push_back({"Continue", "resume", ""});
     a.settings.gravity = Vec3(0, -3, 0);
 
     Scene b;
@@ -56,6 +70,17 @@ TEST(scene_json_roundtrip) {
     auto* k2 = b.Find("Kid");
     CHECK(k2 && k2->transform.parent == o2);
     CHECK(k2 && k2->Get<LightComponent>() && std::fabs(k2->Get<LightComponent>()->intensity - 2.5f) < 1e-6);
+    auto* w2 = k2 ? k2->Get<WeaponComponent>() : nullptr;
+    CHECK(w2 && w2->kind == WeaponKind::PhysicsGun);
+    CHECK(w2 && w2->printName == "Physics Gun");
+    CHECK(w2 && std::fabs(w2->grabDistance - 14.0f) < 1e-6);
+    CHECK(w2 && !w2->usePrebuiltFire);
+    CHECK(w2 && w2->fireStages.size() == 2);
+    CHECK(w2 && w2->fireStages[0].name == "animation1");
+    CHECK(w2 && w2->fireStages[1].name == "animation2");
+    auto* m2 = k2 ? k2->Get<MenuComponent>() : nullptr;
+    CHECK(m2 && !m2->useDefault);
+    CHECK(m2 && m2->buttons.size() == 1 && m2->buttons[0].label == "Continue");
     CHECK_NEAR(b.settings.gravity.y, -3, 1e-6);
 }
 

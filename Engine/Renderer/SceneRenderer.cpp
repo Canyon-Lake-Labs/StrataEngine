@@ -52,7 +52,10 @@ bool SceneRenderer::Initialize() {
               m_sky.Compile(shaders::kSkyVS, shaders::kSkyFS, "sky") &&
               m_grid.Compile(shaders::kGridVS, shaders::kGridFS, "grid") &&
               m_outline.Compile(shaders::kOutlineVS, shaders::kOutlineFS, "outline") &&
-              m_line.Compile(shaders::kLineVS, shaders::kLineFS, "line");
+              m_line.Compile(shaders::kLineVS, shaders::kLineFS, "line") &&
+              m_bright.Compile(shaders::kFullscreenVS, shaders::kBrightFS, "bright") &&
+              m_blur.Compile(shaders::kFullscreenVS, shaders::kBlurFS, "blur") &&
+              m_post.Compile(shaders::kFullscreenVS, shaders::kPostFS, "post");
     if (!ok) { STRATA_ERROR("SceneRenderer: shader compilation failed"); return false; }
     m_shadow.Create(kShadowRes, kShadowRes, true);
     glGenVertexArrays(1, &m_emptyVao);
@@ -72,6 +75,9 @@ bool SceneRenderer::Initialize() {
 void SceneRenderer::Shutdown() {
     if (!m_ready) return;
     m_shadow.Destroy();
+    m_hdr.Destroy();
+    m_bloomA.Destroy();
+    m_bloomB.Destroy();
     glDeleteVertexArrays(1, &m_emptyVao);
     glDeleteVertexArrays(1, &m_lineVao);
     glDeleteBuffers(1, &m_lineVbo);
@@ -103,6 +109,14 @@ void SceneRenderer::AddWireSphere(const Vec3& c, float r, const Vec3& color) {
             };
             AddLine(pt(a0), pt(a1), color);
         }
+}
+
+void SceneRenderer::SetViewModel(Mesh* mesh, const Mat4& model, const Material& material, float fov) {
+    m_viewmodel.mesh = mesh;
+    m_viewmodel.model = model;
+    m_viewmodel.material = material;
+    m_viewmodel.fov = fov;
+    m_viewmodel.active = mesh && mesh->Uploaded();
 }
 
 void SceneRenderer::ShadowPass(Scene& scene, const Vec3& lightDir, Mat4& lightVP) {
@@ -143,7 +157,7 @@ void SceneRenderer::ShadowPass(Scene& scene, const Vec3& lightDir, Mat4& lightVP
     glDisable(GL_POLYGON_OFFSET_FILL);
 }
 
-void SceneRenderer::DrawSky(const Camera& cam, Scene& scene) {
+void SceneRenderer::DrawSky(const Camera& cam, Scene& scene, const Vec3& sunDir, const Vec3& sunColor) {
     glDisable(GL_DEPTH_TEST);
     glDepthMask(GL_FALSE);
     m_sky.Bind();
@@ -152,6 +166,8 @@ void SceneRenderer::DrawSky(const Camera& cam, Scene& scene) {
     m_sky.SetVec3("uTop", scene.settings.skyTop);
     m_sky.SetVec3("uHorizon", scene.settings.skyHorizon);
     m_sky.SetVec3("uGround", scene.settings.skyGround);
+    m_sky.SetVec3("uSunDir", sunDir);
+    m_sky.SetVec3("uSunColor", sunColor);
     glBindVertexArray(m_emptyVao);
     glDrawArrays(GL_TRIANGLES, 0, 3);
     glBindVertexArray(0);
@@ -189,6 +205,123 @@ void SceneRenderer::FlushLines(const Camera& cam) {
     m_lines.clear();
 }
 
+void SceneRenderer::DrawViewModel(const Camera& cam, Scene& scene) {
+    if (!m_viewmodel.active || !m_viewmodel.mesh) return;
+    Camera vm = cam;
+    vm.orthographic = false;
+    vm.fovDeg = m_viewmodel.fov;
+    vm.nearZ = 0.01f;
+    vm.farZ = 10.0f;
+
+    glClear(GL_DEPTH_BUFFER_BIT);
+    glEnable(GL_DEPTH_TEST);
+    glDepthMask(GL_TRUE);
+    glDisable(GL_CULL_FACE);
+    m_lit.Bind();
+    m_lit.SetMat4("uViewProj", vm.ViewProjection());
+    m_lit.SetMat4("uLightVP", Mat4::Identity());
+    m_lit.SetMat4("uModel", m_viewmodel.model);
+    SetMat3(m_lit, "uNormalMat", m_viewmodel.model.NormalMatrix());
+    m_lit.SetVec3("uCamPos", vm.position);
+    m_lit.SetVec3("uAmbient", scene.settings.ambient * 1.2f);
+    m_lit.SetVec3("uSkyTop", scene.settings.skyTop);
+    m_lit.SetVec3("uSkyHorizon", scene.settings.skyHorizon);
+    m_lit.SetVec3("uSkyGround", scene.settings.skyGround);
+    m_lit.SetVec3("uFogColor", scene.settings.fogColor);
+    m_lit.SetFloat("uFogDensity", 0.0f);
+    m_lit.SetFloat("uEnvIntensity", scene.settings.environmentIntensity);
+    // A fixed three-quarter light keeps the viewmodel readable without making
+    // it depend on where the player is standing in the world.
+    m_lit.SetInt("uLightCount", 1);
+    m_lit.SetInt("uLightType[0]", 0);
+    m_lit.SetVec3("uLightDir[0]", Vec3(-0.3f, -0.55f, -0.78f));
+    m_lit.SetVec3("uLightColor[0]", Vec3(2.2f, 2.0f, 1.8f));
+    m_lit.SetInt("uShadowLight", -1);
+    m_lit.SetInt("uReceiveShadow", 0);
+    m_lit.SetFloat("uFlat", 0.0f);
+    const Material& m = m_viewmodel.material;
+    m_lit.SetVec3("uAlbedo", m.albedo);
+    m_lit.SetVec3("uEmissive", m.emissive);
+    m_lit.SetFloat("uMetallic", m.metallic);
+    m_lit.SetFloat("uRoughness", m.roughness);
+    m_lit.SetFloat("uUVScale", m.uvScale);
+    m_lit.SetInt("uUseTex", 0);
+    Texture* tex = m.texturePath.empty() ? nullptr : AssetManager::Get().GetTexture(m.texturePath);
+    if (tex && tex->Id()) {
+        tex->Bind(0);
+        m_lit.SetInt("uTex", 0);
+        m_lit.SetInt("uUseTex", 1);
+    }
+    m_viewmodel.mesh->Draw();
+    ++m_drawCalls;
+    glEnable(GL_CULL_FACE);
+}
+
+void SceneRenderer::PostProcess(Framebuffer& target, const RenderSettings& rs) {
+    int w = target.Width(), h = target.Height();
+    if (w < 1 || h < 1) return;
+    int bw = std::max(1, w / 2), bh = std::max(1, h / 2);
+    if (m_hdr.Width() != w || m_hdr.Height() != h) m_hdr.Create(w, h, false, true);
+    if (m_bloomA.Width() != bw || m_bloomA.Height() != bh) {
+        m_bloomA.Create(bw, bh, false, true);
+        m_bloomB.Create(bw, bh, false, true);
+    }
+
+    glDisable(GL_DEPTH_TEST);
+    glDepthMask(GL_FALSE);
+    glDisable(GL_BLEND);
+    glDisable(GL_CULL_FACE);
+
+    // Bright pass -> half-resolution bloom.
+    m_bloomA.Bind();
+    m_bright.Bind();
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, m_hdr.ColorTexture());
+    m_bright.SetInt("uScene", 0);
+    m_bright.SetFloat("uThreshold", 0.85f);
+    glBindVertexArray(m_emptyVao);
+    glDrawArrays(GL_TRIANGLES, 0, 3);
+
+    m_bloomB.Bind();
+    m_blur.Bind();
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, m_bloomA.ColorTexture());
+    m_blur.SetInt("uTex", 0);
+    m_blur.SetVec2("uDir", {1.0f / (float)bw, 0.0f});
+    glDrawArrays(GL_TRIANGLES, 0, 3);
+
+    m_bloomA.Bind();
+    m_blur.Bind();
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, m_bloomB.ColorTexture());
+    m_blur.SetInt("uTex", 0);
+    m_blur.SetVec2("uDir", {0.0f, 1.0f / (float)bh});
+    glDrawArrays(GL_TRIANGLES, 0, 3);
+    glBindVertexArray(0);
+
+    // Composite to the final LDR target.
+    target.Bind();
+    m_post.Bind();
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, m_hdr.ColorTexture());
+    glActiveTexture(GL_TEXTURE1);
+    glBindTexture(GL_TEXTURE_2D, m_bloomA.ColorTexture());
+    m_post.SetInt("uScene", 0);
+    m_post.SetInt("uBloom", 1);
+    m_post.SetVec2("uTexel", {1.0f / (float)w, 1.0f / (float)h});
+    m_post.SetFloat("uExposure", rs.exposure);
+    m_post.SetFloat("uBloomStrength", rs.bloom ? rs.bloomStrength : 0.0f);
+    m_post.SetFloat("uFXAA", rs.fxaa ? 1.0f : 0.0f);
+    m_post.SetFloat("uVignette", 0.16f);
+    glBindVertexArray(m_emptyVao);
+    glDrawArrays(GL_TRIANGLES, 0, 3);
+    glBindVertexArray(0);
+    glActiveTexture(GL_TEXTURE0);
+    glEnable(GL_DEPTH_TEST);
+    glDepthMask(GL_TRUE);
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+}
+
 void SceneRenderer::Render(Scene& scene, const Camera& cam, Framebuffer& target, const RenderSettings& rs) {
     if (!m_ready) return;
     m_drawCalls = 0;
@@ -215,6 +348,15 @@ void SceneRenderer::Render(Scene& scene, const Camera& cam, Framebuffer& target,
     for (size_t i = 0; i < lights.size(); ++i)
         if (lights[i].type == 0 && (shadowIdx < 0 || (lights[i].shadow && !lights[(size_t)shadowIdx].shadow))) shadowIdx = (int)i;
 
+    Vec3 sunDir = Vec3(0, 1, 0), sunColor = Vec3(1.0f, 0.96f, 0.88f);
+    for (const auto& l : lights) {
+        if (l.type == 0) {
+            sunDir = SafeNormalize(-l.dir, Vec3(0, 1, 0));
+            sunColor = l.color;
+            break;
+        }
+    }
+
     Mat4 lightVP;
     bool haveShadow = rs.shadows && shadowIdx >= 0;
     glEnable(GL_DEPTH_TEST);
@@ -224,11 +366,13 @@ void SceneRenderer::Render(Scene& scene, const Camera& cam, Framebuffer& target,
     glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
     if (haveShadow) ShadowPass(scene, lights[(size_t)shadowIdx].dir, lightVP);
 
-    target.Bind();
-    glClearColor(0.1f, 0.1f, 0.12f, 1.0f);
+    int targetW = target.Width(), targetH = target.Height();
+    if (m_hdr.Width() != targetW || m_hdr.Height() != targetH) m_hdr.Create(targetW, targetH, false, true);
+    m_hdr.Bind();
+    glClearColor(0.04f, 0.045f, 0.055f, 1.0f);
     glDepthMask(GL_TRUE);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
-    if (rs.sky && !rs.wireframe) DrawSky(cam, scene);
+    if (rs.sky && !rs.wireframe) DrawSky(cam, scene, sunDir, sunColor);
 
     // Lit pass.
     Mat4 vp = cam.ViewProjection();
@@ -237,6 +381,12 @@ void SceneRenderer::Render(Scene& scene, const Camera& cam, Framebuffer& target,
     m_lit.SetMat4("uLightVP", lightVP);
     m_lit.SetVec3("uCamPos", cam.position);
     m_lit.SetVec3("uAmbient", scene.settings.ambient);
+    m_lit.SetVec3("uSkyTop", scene.settings.skyTop);
+    m_lit.SetVec3("uSkyHorizon", scene.settings.skyHorizon);
+    m_lit.SetVec3("uSkyGround", scene.settings.skyGround);
+    m_lit.SetVec3("uFogColor", scene.settings.fogColor);
+    m_lit.SetFloat("uFogDensity", rs.fog ? scene.settings.fogDensity : 0.0f);
+    m_lit.SetFloat("uEnvIntensity", scene.settings.environmentIntensity);
     m_lit.SetInt("uLightCount", (int)lights.size());
     m_lit.SetInt("uShadowLight", haveShadow ? shadowIdx : -1);
     for (size_t i = 0; i < lights.size(); ++i) {
@@ -265,6 +415,8 @@ void SceneRenderer::Render(Scene& scene, const Camera& cam, Framebuffer& target,
         m_lit.SetVec3("uEmissive", m.emissive);
         m_lit.SetFloat("uSpecular", m.specular);
         m_lit.SetFloat("uShininess", m.shininess);
+        m_lit.SetFloat("uMetallic", rs.wireframe ? 0.0f : m.metallic);
+        m_lit.SetFloat("uRoughness", rs.wireframe ? 1.0f : m.roughness);
         m_lit.SetFloat("uUVScale", m.uvScale);
         m_lit.SetInt("uReceiveShadow", d.mr->receiveShadows ? 1 : 0);
         Texture* tex = m.texturePath.empty() ? nullptr : AssetManager::Get().GetTexture(m.texturePath);
@@ -299,7 +451,9 @@ void SceneRenderer::Render(Scene& scene, const Camera& cam, Framebuffer& target,
     glDisable(GL_CULL_FACE);
     if (rs.overlays) FlushLines(cam); else m_lines.clear();
     glEnable(GL_CULL_FACE);
-    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+
+    DrawViewModel(cam, scene);
+    PostProcess(target, rs);
 }
 
 PickHit SceneRenderer::Pick(Scene& scene, const Ray& ray) {

@@ -100,7 +100,8 @@ bool EditorApp::OpenProject(const std::string& projFile) {
     else
         NewScene();
     SelectFirstRootIfNone();
-    orbit = OrbitController();
+    fly = FlyCamera();
+    fly.position = {0, 3, 9};
     window.SetTitle("Strata Editor - " + project.name);
     STRATA_INFO("Opened project '{}'", project.name);
     m_pmError.clear();
@@ -121,9 +122,53 @@ bool EditorApp::CreateProject(const std::string& parentDir, const std::string& n
 void EditorApp::CloseProject() {
     if (play != PlayState::Edit) Stop();
     inProject = false;
+    viewTab = ViewTab::Scene;
     scene.Clear();
     AssetManager::Get().SetRoot(fs::Path());
     window.SetTitle("Strata Editor");
+}
+
+void EditorApp::CreateScriptAsset(bool gdscript) {
+    if (!inProject) { STRATA_WARN("Open a project before creating a script"); return; }
+    std::string path = NativeDialog(true, false, gdscript ? "New GDScript" : "New Lua script");
+    if (path.empty()) {
+        if (NativeDialogAvailable()) return;   // user cancelled the picker
+        fs::Path dir = project.AssetsDir() / "Scripts";
+        fs::CreateDirectories(dir);
+        std::string base = gdscript ? "new_script" : "new_script";
+        std::string ext = gdscript ? ".gd" : ".lua";
+        path = (dir / (base + ext)).string();
+        for (int i = 1; fs::Exists(path); ++i)
+            path = (dir / (base + "_" + std::to_string(i) + ext)).string();
+    }
+    if (fs::Extension(path).empty()) path += gdscript ? ".gd" : ".lua";
+    fs::CreateDirectories(fs::Path(path).parent_path());
+    const char* gd =
+        "extends Node\n\n"
+        "@export var speed: float = 45.0\n\n"
+        "func _ready():\n"
+        "    print(\"Ready: \" + self.get_name())\n\n"
+        "func _process(delta):\n"
+        "    self.rotate_y(speed * delta)\n\n"
+        "func _physics_process(delta):\n"
+        "    # Put movement or physics here.\n"
+        "    pass\n";
+    const char* lua =
+        "-- Attach this Script component to an object.\n"
+        "local speed = 45.0\n\n"
+        "function init(self)\n"
+        "  log(\"Ready: \" .. self:getName())\n"
+        "end\n\n"
+        "function update(self, dt)\n"
+        "  local rx, ry, rz = self:getRotation()\n"
+        "  self:setRotation(rx, ry + speed * dt, rz)\n"
+        "end\n";
+    if (!fs::WriteText(path, gdscript ? gd : lua)) {
+        STRATA_ERROR("Could not create script '{}'", path);
+        return;
+    }
+    STRATA_INFO("Created {} script '{}'", gdscript ? "GDScript" : "Lua", path);
+    OpenScriptEditor(fs::Path(path));
 }
 
 void EditorApp::SelectFirstRootIfNone() {
@@ -175,14 +220,52 @@ void EditorApp::Redo() {
     sceneModified = true;
 }
 
+Vec3 EditorApp::PlacementPoint() const {
+    // Hammer-style "create at the view center" fallback. The Block/Entity tools
+    // use an exact surface point instead.
+    return fly.position + fly.Forward() * 8.0f;
+}
+
+GameObject* EditorApp::CreateObjectAt(const std::string& kind, const Vec3& position) {
+    GameObject* o = CreateObject(kind);
+    if (o) o->transform.position = position;
+    return o;
+}
+
+GameObject* EditorApp::CreateBlock(const Vec3& a, const Vec3& b) {
+    Vec3 mn(std::min(a.x, b.x), std::min(a.y, b.y), std::min(a.z, b.z));
+    Vec3 mx(std::max(a.x, b.x), std::max(a.y, b.y), std::max(a.z, b.z));
+    Vec3 size = Max(mx - mn, Vec3(0.05f));
+    auto* o = scene.CreatePrimitive("cube", scene.UniqueName("Block"));
+    o->transform.position = (mn + mx) * 0.5f;
+    o->transform.scale = size;
+    if (auto* box = o->Get<BoxCollider>()) box->size = {1, 1, 1};
+    if (auto* rb = o->Add<Rigidbody>()) rb->isStatic = true;
+    if (auto* mr = o->Get<MeshRenderer>()) {
+        mr->material.albedo = {0.52f, 0.54f, 0.58f};
+        mr->material.roughness = 0.82f;
+    }
+    scene.Select(o);
+    MarkEdited();
+    return o;
+}
+
+void EditorApp::FocusSelection() {
+    if (auto* o = scene.PrimarySelection()) {
+        Vec3 p = o->transform.WorldPosition();
+        float d = std::max(2.5f, Length(o->transform.WorldScale()) * 1.8f);
+        fly.Focus(p, d);
+    }
+}
+
 GameObject* EditorApp::CreateObject(const std::string& kind) {
     GameObject* o = nullptr;
-    GameObject* parent = nullptr;
-    if (kind == "empty") o = scene.CreateObject(scene.UniqueName("GameObject"), parent);
+    Vec3 base = PlacementPoint();
+    if (kind == "empty") o = scene.CreateObject(scene.UniqueName("GameObject"));
     else if (kind == "cube" || kind == "sphere" || kind == "cylinder" || kind == "plane") {
         o = scene.CreatePrimitive(kind);
-        o->transform.position = orbit.target;
-        o->transform.position.y = std::max(0.5f, orbit.target.y);
+        o->transform.position = base;
+        o->transform.position.y = std::max(0.5f, base.y);
         if (kind == "plane") { o->transform.position.y = 0.0f; o->transform.scale = {5, 1, 5}; }
     } else if (kind == "light_point" || kind == "light_spot" || kind == "light_dir") {
         bool dir = kind == "light_dir", spot = kind == "light_spot";
@@ -190,13 +273,40 @@ GameObject* EditorApp::CreateObject(const std::string& kind) {
         auto* l = o->Add<LightComponent>();
         l->lightType = dir ? LightType::Directional : spot ? LightType::Spot : LightType::Point;
         l->castShadows = dir;
-        o->transform.position = orbit.target + Vec3(0, 3, 0);
+        o->transform.position = base + Vec3(0, 3, 0);
         if (dir || spot) o->transform.euler = {-60, -30, 0};
     } else if (kind == "camera") {
         o = scene.CreateObject(scene.UniqueName("Camera"));
         o->Add<CameraComponent>()->primary = false;
         o->transform.position = camera.position;
         o->transform.euler = camera.rotation.ToEulerDegrees();
+    } else if (kind == "game_menu") {
+        o = scene.CreateObject(scene.UniqueName("Game Menu"));
+        auto* menu = o->Add<MenuComponent>();
+        menu->title = "STRATA ENGINE";
+        menu->subtitle = "Canyon Lake Labs";
+        o->transform.position = base;
+    } else if (kind == "weapon_rifle" || kind == "weapon_physgun") {
+        bool phys = kind == "weapon_physgun";
+        o = scene.CreateObject(scene.UniqueName(phys ? "Physics Gun" : "Rifle"));
+        auto* w = o->Add<WeaponComponent>();
+        w->kind = phys ? WeaponKind::PhysicsGun : WeaponKind::Hitscan;
+        w->printName = phys ? "Physics Gun" : "Rifle";
+        w->viewModelPath = phys ? "builtin:viewmodel_physgun" : "builtin:viewmodel_rifle";
+        w->automatic = !phys;
+        w->cycleTime = phys ? 0.18f : 0.11f;
+        w->infiniteAmmo = phys;
+        w->usePrebuiltFire = !phys;
+        w->grabDistance = 9.0f;
+        w->viewModelOffset = phys ? Vec3(0.22f, -0.22f, 0.60f) : Vec3(0.20f, -0.20f, 0.55f);
+        w->viewModelScale = phys ? Vec3(0.18f) : Vec3(0.16f);
+                o->transform.position = base;
+        auto* mr = o->Add<MeshRenderer>();
+        mr->meshPath = "builtin:cube";
+        mr->material.albedo = phys ? Vec3(0.18f, 0.5f, 0.7f) : Vec3(0.22f, 0.24f, 0.27f);
+        mr->material.metallic = 0.7f;
+        mr->material.roughness = 0.35f;
+        o->transform.scale = {0.28f, 0.16f, 0.8f};
     } else {
         return nullptr;
     }
@@ -233,6 +343,7 @@ void EditorApp::Play() {
     runtime.Start(scene);
     runtime.SetPaused(false);
     play = PlayState::Playing;
+    viewTab = ViewTab::Game;
     STRATA_INFO("Play mode started");
 }
 
@@ -255,6 +366,7 @@ void EditorApp::Stop() {
     ReselectAfterRestore(id);
     playSnapshot.clear();
     play = PlayState::Edit;
+    viewTab = ViewTab::Scene;
     committed = scene.Snapshot();
     editDirty = false;
     STRATA_INFO("Play mode stopped; scene restored");

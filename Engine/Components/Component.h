@@ -4,9 +4,11 @@
 #pragma once
 
 #include "Core/Json.h"
+#include "Core/UUID.h"
 #include "Renderer/Material.h"
 #include <memory>
 #include <string>
+#include <vector>
 
 namespace strata {
 
@@ -14,7 +16,8 @@ class GameObject;
 class Mesh;
 
 enum class ComponentType {
-    MeshRenderer, Camera, Light, Rigidbody, BoxCollider, SphereCollider, AudioSource, Script
+    MeshRenderer, Camera, Light, Rigidbody, BoxCollider, SphereCollider, AudioSource, Script,
+    Weapon, Menu, Count
 };
 
 class Component {
@@ -94,10 +97,15 @@ public:
     float drag = 0.05f;
     float restitution = 0.3f;
     float friction = 0.4f;
+    float angularDrag = 0.15f;
+    bool lockRotation = false;
     uint32_t collisionMask = 0xFFFFFFFFu;   // layers this body collides with
 
-    // Runtime state (not serialized).
+    // Runtime state. angularVelocity is in degrees per second; tilt is applied
+    // by the physics step so objects can roll/pitch/yaw instead of only moving
+    // vertically. The initial value is serialized so tilted props survive save.
     Vec3 velocity;
+    Vec3 angularVelocity;
 };
 
 class BoxCollider : public Component {
@@ -153,10 +161,118 @@ public:
     void FromJson(const Json& j) override;
     std::unique_ptr<Component> Clone() const override;
 
-    std::string scriptPath;   // project-relative .lua path
+    std::string scriptPath;   // project-relative .lua, .gd or .gds path
     int runtimeEnvRef = -1;   // Lua registry ref (runtime only)
     bool failed = false;
     std::string lastError;
+};
+
+enum class WeaponKind { Hitscan = 0, Projectile = 1, PhysicsGun = 2, Melee = 3 };
+
+// A named viewmodel animation stage. Stages are interpolated in order, so a
+// weapon can move through "animation1", "animation2", ... instead of snapping.
+struct ViewmodelStage {
+    std::string name = "animation1";
+    Vec3 offset;                     // additive to the base viewmodel offset
+    Vec3 rotation;                   // additive Euler degrees
+    Vec3 scale = {1, 1, 1};          // multiplied with the base scale
+    float duration = 0.08f;          // seconds at animationSpeed
+    float nearT = 0.98f;             // advance when this fraction of the move is reached
+};
+
+// Source-style weapon data: the editor fields mirror the useful parts of a
+// Source weapon script (viewmodel, world model, clip, cycle time, spread,
+// impulse) and add the physics-gun controls used by Garry's Mod-style tools.
+class WeaponComponent : public Component {
+public:
+    ComponentType Type() const override { return ComponentType::Weapon; }
+    const char* TypeName() const override { return "Weapon"; }
+    Json ToJson() const override;
+    void FromJson(const Json& j) override;
+    std::unique_ptr<Component> Clone() const override;
+
+    std::string printName = "Rifle";
+    WeaponKind kind = WeaponKind::Hitscan;
+    std::string viewModelPath = "builtin:viewmodel_rifle";
+    std::string worldModelPath;
+    int slot = 1;
+    bool automatic = true;
+    float cycleTime = 0.11f;       // seconds between shots
+    float damage = 12.0f;
+    float range = 120.0f;
+    float spreadDeg = 0.35f;
+    int pellets = 1;
+    float projectileSpeed = 35.0f;
+    float projectileRadius = 0.12f;
+    float projectileGravity = 1.0f;
+    float impulse = 9.0f;
+    int clipSize = 30;
+    int defaultClip = 30;
+    int reserveAmmo = 90;
+    bool infiniteAmmo = false;
+    float reloadTime = 1.8f;
+    float recoil = 1.4f;
+    float viewKick = 0.035f;
+    Vec3 viewModelOffset = {0.20f, -0.20f, 0.55f};
+    Vec3 viewModelRotation = {0.0f, 0.0f, 0.0f};
+    Vec3 viewModelScale = {0.16f, 0.16f, 0.16f};
+    float viewModelFov = 54.0f;
+
+    // Modular fire animation. If usePrebuiltFire is true (or no stages exist),
+    // the viewmodel raises from below the player and returns; otherwise it
+    // interpolates through the named stages.
+    bool usePrebuiltFire = true;
+    bool returnToNormal = true;
+    float animationSpeed = 1.0f;
+    float returnSpeed = 1.0f;
+    float returnDuration = 0.10f;
+    float prebuiltRaise = 0.24f;
+    float prebuiltDuration = 0.12f;
+    std::vector<ViewmodelStage> fireStages;
+
+    Vec3 muzzleOffset = {0.0f, 0.02f, -0.52f};
+    float grabDistance = 9.0f;
+    float grabForce = 1100.0f;
+    float grabDamping = 22.0f;
+    float grabTorque = 75.0f;
+    float throwImpulse = 14.0f;
+    bool grabWhileHolding = true;
+    Vec3 beamColor = {0.25f, 0.75f, 1.0f};
+    bool crosshair = true;
+
+    // Runtime-only state. Not serialized.
+    float cooldown = 0.0f;
+    float runtimeKick = 0.0f;
+    bool reloading = false;
+    float reloadTimer = 0.0f;
+    int ammoInClip = 30;
+    UUID grabbed;
+    bool grabbing = false;
+};
+
+struct MenuButton {
+    std::string label = "Resume";
+    std::string action = "resume";   // resume | quit | restart | load_scene | run_script
+    std::string argument;            // scene path or script path
+};
+
+// Data-driven game menu. `useDefault` gives the Strata Engine default shell;
+// turning it off lets the menu be built in the Inspector. A custom script can
+// still be opened/edited in the Script Editor for action logic.
+class MenuComponent : public Component {
+public:
+    ComponentType Type() const override { return ComponentType::Menu; }
+    const char* TypeName() const override { return "Menu"; }
+    Json ToJson() const override;
+    void FromJson(const Json& j) override;
+    std::unique_ptr<Component> Clone() const override;
+
+    bool useDefault = true;
+    bool startOpen = true;
+    std::string title = "STRATA ENGINE";
+    std::string subtitle = "Canyon Lake Labs";
+    std::string customScriptPath;
+    std::vector<MenuButton> buttons;
 };
 
 } // namespace strata

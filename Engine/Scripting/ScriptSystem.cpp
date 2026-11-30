@@ -6,8 +6,12 @@
 #include "Components/Component.h"
 #include "Core/FileSystem.h"
 #include "Core/Log.h"
+#include "Core/Math.h"
 #include "Scene/Scene.h"
+#include "Scripting/GDScript.h"
 #include "Scripting/ScriptBindings.h"
+#include <algorithm>
+#include <cctype>
 
 extern "C" {
 #include "lauxlib.h"
@@ -16,6 +20,25 @@ extern "C" {
 }
 
 namespace strata {
+
+namespace {
+std::string Lower(std::string s) {
+    for (char& c : s) c = (char)std::tolower((unsigned char)c);
+    return s;
+}
+
+// GDScript uses `+` for string concatenation. The Lua backend uses `..`, but
+// this metatable lets the translated subset keep the natural GDScript spelling.
+int StringAdd(lua_State* L) {
+    size_t a = 0, b = 0;
+    const char* sa = luaL_checklstring(L, 1, &a);
+    const char* sb = luaL_checklstring(L, 2, &b);
+    std::string out(sa, a);
+    out.append(sb, b);
+    lua_pushlstring(L, out.data(), out.size());
+    return 1;
+}
+} // namespace
 
 ScriptSystem::ScriptSystem() { Reset(); }
 ScriptSystem::~ScriptSystem() { if (L) lua_close(L); }
@@ -31,6 +54,22 @@ void ScriptSystem::Reset() {
     lua_pushnil(L); lua_setglobal(L, "loadfile");
     lua_pushnil(L); lua_setglobal(L, "package");
     lua_pushnil(L); lua_setglobal(L, "require");
+    // GDScript-style constants used by the translator.
+    lua_getglobal(L, "math");
+    lua_pushnumber(L, (lua_Number)TAU);
+    lua_setfield(L, -2, "tau");
+    lua_pop(L, 1);
+    lua_getglobal(L, "tostring");
+    lua_setglobal(L, "str");
+    lua_getglobal(L, "tonumber");
+    lua_setglobal(L, "float");
+    lua_pushliteral(L, "");
+    if (lua_getmetatable(L, -1)) {
+        lua_pushcfunction(L, StringAdd);
+        lua_setfield(L, -2, "__add");
+        lua_pop(L, 1);
+    }
+    lua_pop(L, 1);
     RegisterScriptApi(L, this);
 }
 
@@ -64,6 +103,13 @@ bool ScriptSystem::LoadScript(GameObject& obj) {
     fs::Path path = AssetManager::Get().Resolve(sc->scriptPath);
     if (!fs::IsFile(path)) return fail("script not found: " + sc->scriptPath);
     std::string code = fs::ReadText(path);
+    std::string ext = Lower(fs::Extension(path));
+    if (ext == "gd" || ext == "gds") {
+        std::string translateError;
+        code = GDScriptToLua(code, &translateError);
+        if (!translateError.empty()) return fail("GDScript: " + translateError);
+        Report(obj.name + ": translated GDScript " + sc->scriptPath, false);
+    }
 
     if (luaL_loadbuffer(L, code.data(), code.size(), ("@" + sc->scriptPath).c_str()) != LUA_OK) {
         std::string e = lua_tostring(L, -1); lua_pop(L, 1);

@@ -43,7 +43,66 @@ struct Camera {
     }
 };
 
-// Orbit camera used by the editor viewport.
+// Free-fly editor camera: right mouse looks, WASD moves, Q/E (or Space/Ctrl)
+// moves vertically. This replaces the old orbit camera as the editor default.
+struct FlyCamera {
+    Vec3 position = {0, 3, 9};
+    float yawDeg = 0.0f;       // turn around Y
+    float pitchDeg = -10.0f;   // positive looks up
+    float speed = 8.0f;
+    float minSpeed = 0.5f;
+    float maxSpeed = 80.0f;
+    float lookSensitivity = 0.16f;
+    float boostMultiplier = 3.5f;
+    float slowMultiplier = 0.25f;
+    float orthoSize = 8.0f;
+
+    Quat Rotation() const { return Quat::FromEuler({pitchDeg, yawDeg, 0.0f}); }
+    Vec3 Forward() const { return Rotation().Forward(); }
+    Vec3 Right() const { return Rotation().Right(); }
+    Vec3 Up() const { return Rotation().Up(); }
+
+    void Look(float dx, float dy) {
+        yawDeg -= dx * lookSensitivity;
+        pitchDeg = Clamp(pitchDeg - dy * lookSensitivity, -89.5f, 89.5f);
+        if (yawDeg > 360.0f || yawDeg < -360.0f) yawDeg = std::fmod(yawDeg, 360.0f);
+    }
+
+    void Move(float forward, float right, float up, float dt, bool planar = false) {
+        Vec3 f = planar ? Vec3(-std::sin(Radians(yawDeg)), 0, -std::cos(Radians(yawDeg))) : Forward();
+        Vec3 r = planar ? Vec3(std::cos(Radians(yawDeg)), 0, -std::sin(Radians(yawDeg))) : Right();
+        Vec3 u = planar ? Vec3(0, 1, 0) : Up();
+        Vec3 d = f * forward + r * right + u * up;
+        if (LengthSq(d) > 1e-6f) position += Normalize(d) * (speed * dt);
+    }
+
+    void Zoom(float amount, bool orthographic) {
+        if (orthographic) orthoSize = Clamp(orthoSize * std::pow(0.9f, amount), 0.25f, 400.0f);
+        else speed = Clamp(speed * std::pow(1.12f, amount), minSpeed, maxSpeed);
+    }
+
+    void Focus(const Vec3& target, float distance = 8.0f) {
+        Vec3 d = Normalize(target - position);
+        if (LengthSq(d) <= 1e-6f) d = Forward();
+        pitchDeg = Degrees(std::asin(Clamp(d.y, -1.0f, 1.0f)));
+        yawDeg = Degrees(std::atan2(-d.x, -d.z));
+        position = target - Rotation().Forward() * std::max(distance, 0.25f);
+    }
+
+    void SetView(int view) {
+        if (view == 1) { pitchDeg = -89.5f; yawDeg = 0.0f; }
+        else if (view == 2) { pitchDeg = 0.0f; yawDeg = 0.0f; }
+        else if (view == 3) { pitchDeg = 0.0f; yawDeg = 90.0f; }
+        else { pitchDeg = -10.0f; yawDeg = 0.0f; }
+    }
+
+    void Apply(Camera& cam) const {
+        cam.position = position;
+        cam.rotation = Rotation();
+    }
+};
+
+// Orbit camera retained for optional tools and compatibility.
 struct OrbitController {
     Vec3 target = {0, 1, 0};
     float distance = 10.0f;

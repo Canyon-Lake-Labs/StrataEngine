@@ -3,12 +3,19 @@
 ## Working
 
 - Linux build and the editor.
-- `StrataTests`: 30 tests, 0 failed.
-- Scene view with lit meshes, shadows, sky, grid, picking and transform gizmos.
-- Hierarchy, Inspector, Project Browser and console.
-- Scene save/load, undo/redo, snapshots, and Play/Pause/Step/Stop.
-- Lua object scripts and collision callbacks.
-- Project templates: Empty, Basic 3D, First-Person Prototype, Third-Person Prototype, and Strata Test Chamber.
+- `StrataTests`: 37 tests, 0 failed.
+- Scene Editor and Game View tabs; Play switches to Game View and Stop returns to Scene Editor.
+- Free-fly Scene camera (RMB look, WASD, Q/E vertical, Shift boost) and Hammer-style Block/Entity tools.
+- HDR forward renderer with PBR/GGX materials, ACES tonemapping, bloom, FXAA, fog, sun/sky shading and shadow maps.
+- PBR material controls in the Inspector.
+- Source-style separate viewmodel pass with configurable FOV/transform.
+- Configurable hitscan, projectile and physics-gun weapons with slots and a first-person HUD.
+- Modular named viewmodel animation stages with interpolation, near thresholds, speed/return controls and a prebuilt raise option.
+- Rigid-body angular velocity, tilt/yaw/roll integration and rotation locking.
+- Data-driven game menu with a Strata default shell, custom buttons/actions, and standalone Game View overlay.
+- Built-in Lua and GDScript-style script editor, starter file creation, and translation check.
+- Lua object scripts, GDScript-to-Lua scripts, and collision callbacks.
+- Project templates: Empty, Basic 3D, First-Person Prototype, Third-Person Prototype, Strata Test Chamber, and GDScript Starter.
 - Standalone project export, including `run.sh`/`run.bat`.
 - Windows MinGW-w64 cross-compile. The editor and player link as PE32+ binaries.
 
@@ -22,4 +29,5 @@
 - Display `:0` hits an X MIT-SHM `BadValue`; `:1` works. It appeared once on `:1`.
 - Physics is a simple solver, not a production physics engine.
 - Imports cover built-in meshes and OBJ. FBX, glTF, GLB, thumbnails and dependency tracking are not implemented.
-- Brush/CSG editing and light baking are not implemented. Primitive world building works.
+- Brush/CSG editing, displacements, VisGroups, entity I/O graphs, FGD schemas, 2D grid viewports, light baking and Source-compatible BSP compilation are not implemented. Primitive world building and a Hammer-inspired toolset work.
+- GDScript is a translated common subset, not a full Godot-compatible VM.

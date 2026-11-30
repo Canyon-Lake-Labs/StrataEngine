@@ -4,6 +4,7 @@
 #pragma once
 
 #include "Physics/Physics.h"
+#include "Runtime/WeaponSystem.h"
 #include "Scene/Scene.h"
 #include "Scripting/ScriptSystem.h"
 #include <string>
@@ -28,6 +29,12 @@ public:
 
     PhysicsWorld& Physics() { return m_physics; }
     ScriptSystem& Scripts() { return m_scripts; }
+    WeaponSystem& Weapons() { return m_weapons; }
+    const WeaponSystem& Weapons() const { return m_weapons; }
+    bool MenuOpen() const { return m_menuOpen; }
+    void SetMenuOpen(bool open) { m_menuOpen = open; }
+    MenuComponent* Menu() { return m_menu; }
+    bool RunScriptFile(const std::string& path, std::string* error = nullptr);
     Scene* CurrentScene() const { return m_scene; }
 
 private:
@@ -36,6 +43,9 @@ private:
     Scene* m_scene = nullptr;
     PhysicsWorld m_physics;
     ScriptSystem m_scripts;
+    WeaponSystem m_weapons;
+    MenuComponent* m_menu = nullptr;
+    bool m_menuOpen = false;
     bool m_paused = false;
 };
 
