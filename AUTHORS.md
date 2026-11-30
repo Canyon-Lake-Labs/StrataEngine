@@ -1,4 +1,4 @@
-# Authors
+# Authors and contributors
 
 - **Discovore** — contributor. GitHub: [@discovore](https://github.com/discovore)
 - **Canyon Lake Labs** — Strata Engine development and maintenance.
