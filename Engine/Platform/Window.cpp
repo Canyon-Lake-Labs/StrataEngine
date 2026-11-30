@@ -4,11 +4,14 @@
 #include "Platform/Window.h"
 #include "Platform/Input.h"
 #include "Core/Log.h"
+#include "Core/FileSystem.h"
 
 #include <glad/gl.h>
 #include <GLFW/glfw3.h>
 #include <vector>
 #include <cstring>
+#include <cmath>
+#include "third_party/stb/stb_image.h"
 
 namespace strata {
 
@@ -96,21 +99,47 @@ bool Window::Create(const WindowDesc& desc) {
 
     Input::Attach(this);
 
-    // Generate an original Strata window icon (orange strata bands) at runtime.
+    // Window icon: Resources/Branding/strata-icon-32.png when present (editor build copies
+    // Resources next to the binary); otherwise a runtime fallback with the same geometry.
     {
-        const int S = 32;
-        std::vector<uint32_t> pixels(S * S, 0xFF212124u);
-        for (int y = 0; y < S; ++y) {
-            for (int x = 0; x < S; ++x) {
-                float fx = (x + 0.5f) / S, fy = (y + 0.5f) / S;
-                int band = (int)(fy * 7);
-                if (fx > 0.18f && fx < 0.82f && (band == 2 || band == 4 || band == 6)) {
-                    pixels[y * S + x] = 0xFFE87942u;
+        int iw = 0, ih = 0, ic = 0;
+        unsigned char* png = nullptr;
+        const fs::Path exeDir = fs::ExecutableDirectory();
+        const fs::Path candidates[] = {
+            exeDir / "Resources/Branding/strata-icon-32.png",
+            fs::Path("Resources/Branding/strata-icon-32.png"),
+        };
+        for (const auto& c : candidates) {
+            if (!fs::IsFile(c)) continue;
+            png = stbi_load(c.string().c_str(), &iw, &ih, &ic, 4);
+            if (png) break;
+        }
+        std::vector<uint32_t> pixels;
+        GLFWimage img{};
+        if (png) {
+            img = GLFWimage{iw, ih, png};
+        } else {
+            // Mirrors Resources/Branding/strata-mark.svg: four strata slabs split by a
+            // slanted fault, left block slipped down, on the dark tile.
+            const int S = 32;
+            pixels.assign(S * S, 0xFF202124u);
+            const uint32_t cols[4] = {0xFFA6BFCDu, 0xFF3C68B8u, 0xFF4279E8u, 0xFF665E5Au};  // ABGR: sand, copper, orange, steel
+            for (int y = 0; y < S; ++y) {
+                for (int x = 0; x < S; ++x) {
+                    float fx = (x + 0.5f) * 2.0f, fy = (y + 0.5f) * 2.0f;   // 64-unit design grid
+                    if (fx < 8 || fx > 56) continue;
+                    float fault = 36.0f - 6.0f * (fy - 12.0f) / 41.0f;
+                    float yy = fy - (fx < fault ? 4.0f : 0.0f);
+                    int idx = (int)((yy - 12.0f) / 11.0f);
+                    if (yy >= 12.0f && idx >= 0 && idx < 4 && std::fmod(yy - 12.0f, 11.0f) < 8.0f)
+                        pixels[y * S + x] = cols[idx];
                 }
             }
+            img = GLFWimage{S, S, (unsigned char*)pixels.data()};
         }
-        GLFWimage img{S, S, (unsigned char*)pixels.data()};
         glfwSetWindowIcon(m_window, 1, &img);
+        if (png) stbi_image_free(png);
+        STRATA_INFO("Window icon: {}", png ? "Resources/Branding/strata-icon-32.png" : "built-in fallback");
     }
 
     STRATA_INFO("Window created: {}x{} (framebuffer {}x{}, scale {:.2f})", m_width, m_height, m_fbWidth, m_fbHeight, m_contentScale);

@@ -1,5 +1,9 @@
 # Strata Engine
 
+![Strata Engine by Canyon Lake Labs](Resources/Branding/strata-banner.svg)
+
+*Original Canyon Lake Labs identity: stacked, fault-cut strata slabs. Branding only; it says nothing about feature completeness. See [docs/branding.md](docs/branding.md).*
+
 Strata Engine is a native C++20 game engine and editor by Canyon Lake Labs. It uses OpenGL 3.3, Dear ImGui (docking), Lua 5.4 scripting, a built-in physics solver and OpenAL audio. It is not a web app.
 
 Status: Phase 1 (0.1.0). See [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md) for what works and what does not.
@@ -41,7 +45,7 @@ Editor: **Build > Export Standalone...** (or **Build & Run**). Headless: `Strata
 Templates: **Empty**, **Basic 3D**, **First-Person Prototype**, **Third-Person Prototype**, and **Strata Test Chamber**. Open `Templates/test_chamber/test_chamber.strataproj` directly or create one from the editor start screen.
 
 ## Docs
-[ARCHITECTURE](ARCHITECTURE.md) · [ROADMAP](ROADMAP.md) · [CHANGELOG](CHANGELOG.md) · [verification](docs/verification.md) · [editor](docs/editor.md) · [project format](docs/project.md) · [scripting](docs/scripting.md) · [runtime](docs/runtime.md)
+[ARCHITECTURE](ARCHITECTURE.md) · [ROADMAP](ROADMAP.md) · [SDK (planned)](SDK.md) · [branding](docs/branding.md) · [CHANGELOG](CHANGELOG.md) · [verification](docs/verification.md) · [editor](docs/editor.md) · [project format](docs/project.md) · [scripting](docs/scripting.md) · [runtime](docs/runtime.md)
 
 ## License
 Original code is under CLL Derivative-AfterLicense 1.0; the project-specific license is [LICENSE](LICENSE), with scope in [NOTICE.md](NOTICE.md) and ownership in [COPYRIGHT.md](COPYRIGHT.md). Third-party components keep their own licenses: [THIRD-PARTY-LICENSES.md](THIRD-PARTY-LICENSES.md), [LICENSE-NOTICES.md](LICENSE-NOTICES.md).
