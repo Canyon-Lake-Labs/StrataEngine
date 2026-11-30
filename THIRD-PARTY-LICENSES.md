@@ -14,6 +14,7 @@ copyright notices are preserved; full texts are in `third_party/licenses/`.
 | dr_wav / dr_mp3 | `third_party/dr_libs` | public domain or MIT-0 | `third_party/licenses/DR_LIBS-LICENSE.txt` |
 | nlohmann/json | 3.12.0, single header | MIT | `third_party/licenses/NLOHMANN_JSON-LICENSE.txt` |
 | OpenAL Soft | system runtime, dynamically loaded | LGPL-2.0-or-later | distribution's `libopenal` copyright; not vendored |
+| MinGW-w64 runtime DLLs | `dist/windows` (GCC 14 cross-build) | GCC Runtime Library Exception / winpthreads terms | `third_party/licenses/MINGW-RUNTIME.txt` |
 
 The project also uses the C++ standard library, OpenGL, X11 and the operating
 system's window/audio drivers. Those are system components, not bundled Strata

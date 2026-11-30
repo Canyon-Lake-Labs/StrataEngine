@@ -1,0 +1,14 @@
+MinGW-w64 runtime libraries
+===========================
+
+The Windows cross-build in dist/windows includes:
+- libgcc_s_seh-1.dll
+- libstdc++-6.dll
+- libwinpthread-1.dll
+
+These are generated from GCC and MinGW-w64 runtime sources. libgcc and
+libstdc++ are distributed under the GNU licenses with the GCC Runtime Library
+Exception; libwinpthread is distributed under the mingw-w64 winpthreads terms.
+They are runtime dependencies, not part of the CLL-licensed Strata source.
+See https://gcc.gnu.org/onlinedocs/libstdc++/manual/license.html and
+https://www.mingw-w64.org/ for the applicable texts and notices.
