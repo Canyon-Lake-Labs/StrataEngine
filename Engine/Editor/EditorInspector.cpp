@@ -46,6 +46,31 @@ bool AssetField(EditorApp& app, const char* label, std::string& ref, AssetKind k
     return changed;
 }
 
+bool VisgroupField(std::vector<std::string>& groups) {
+    std::string text;
+    for (size_t i = 0; i < groups.size(); ++i) {
+        if (i) text += ", ";
+        text += groups[i];
+    }
+    bool changed = ImGui::InputText("VisGroups", &text);
+    if (changed) {
+        groups.clear();
+        std::string part;
+        for (char c : text) {
+            if (c == ',') {
+                size_t a = part.find_first_not_of(" \t");
+                size_t b = part.find_last_not_of(" \t");
+                if (a != std::string::npos) groups.push_back(part.substr(a, b - a + 1));
+                part.clear();
+            } else part += c;
+        }
+        size_t a = part.find_first_not_of(" \t");
+        size_t b = part.find_last_not_of(" \t");
+        if (a != std::string::npos) groups.push_back(part.substr(a, b - a + 1));
+    }
+    return changed;
+}
+
 bool LayerMask(const char* label, uint32_t& mask) {
     bool changed = false;
     ImGui::PushID(label);
@@ -90,6 +115,7 @@ void EditorApp::DrawInspector() {
     ImGui::SameLine();
     ImGui::SetNextItemWidth(90);
     ed |= ImGui::SliderInt("Layer", &o->layer, 0, 31);
+    ed |= VisgroupField(o->visgroups);
     ImGui::TextDisabled("id %016llx", (unsigned long long)o->id.Value());
     if (ImGui::IsItemClicked()) ed = false;
 
@@ -318,6 +344,34 @@ void EditorApp::DrawInspector() {
                         ed = true;
                     }
                 }
+                break;
+            }
+            case ComponentType::EntityIO: {
+                auto* io = static_cast<EntityIOComponent*>(c);
+                ed |= ImGui::InputText("Target Name", &io->targetName);
+                ed |= ImGui::Checkbox("Trigger On Touch", &io->trigger);
+                ed |= ImGui::Checkbox("Fire Once", &io->fireOnce);
+                int remove = -1;
+                for (int oi = 0; oi < (int)io->outputs.size(); ++oi) {
+                    auto& out = io->outputs[(size_t)oi];
+                    ImGui::PushID(oi);
+                    if (ImGui::CollapsingHeader(("Output " + std::to_string(oi + 1)).c_str())) {
+                        ed |= ImGui::InputText("Event", &out.event);
+                        ed |= ImGui::InputText("Target", &out.target);
+                        ed |= ImGui::InputText("Input", &out.input);
+                        ed |= ImGui::InputText("Parameter", &out.parameter);
+                        ed |= ImGui::DragFloat("Delay", &out.delay, 0.01f, 0.0f, 30.0f);
+                        ed |= ImGui::Checkbox("Once", &out.once);
+                        if (ImGui::Button("Remove Output")) remove = oi;
+                    }
+                    ImGui::PopID();
+                }
+                if (remove >= 0) { io->outputs.erase(io->outputs.begin() + remove); ed = true; }
+                if (ImGui::Button("Add Output")) {
+                    io->outputs.push_back({});
+                    ed = true;
+                }
+                ImGui::TextDisabled("Inputs: Enable, Disable, Kill, TurnOn, TurnOff, SetPosition, SetVelocity, AddVelocity, SetAngularVelocity");
                 break;
             }
             case ComponentType::Count:

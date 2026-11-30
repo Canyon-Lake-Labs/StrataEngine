@@ -6,6 +6,9 @@
 #include "Audio/AudioSystem.h"
 #include "Core/Log.h"
 #include "Core/Time.h"
+#include "Map/Csg.h"
+#include "Map/Vmf.h"
+#include "Physics/Physics.h"
 #include <algorithm>
 
 namespace strata {
@@ -126,6 +129,20 @@ void EditorApp::CloseProject() {
     scene.Clear();
     AssetManager::Get().SetRoot(fs::Path());
     window.SetTitle("Strata Editor");
+}
+
+void EditorApp::ImportVmf() {
+    if (play != PlayState::Edit) { STRATA_WARN("Stop play mode before importing a VMF"); return; }
+    std::string path = NativeDialog(false, false, "Import VMF");
+    if (path.empty()) return;
+    std::string error;
+    if (!ImportVmfFile(path, scene, &error)) {
+        STRATA_ERROR("VMF import failed: {}", error);
+        return;
+    }
+    MarkEdited();
+    ResetHistory();
+    STRATA_INFO("Imported VMF '{}'", path);
 }
 
 void EditorApp::CreateScriptAsset(bool gdscript) {
@@ -250,6 +267,46 @@ GameObject* EditorApp::CreateBlock(const Vec3& a, const Vec3& b) {
     return o;
 }
 
+void EditorApp::CarveSelection() {
+    if (play != PlayState::Edit) return;
+    auto ids = scene.Selection();
+    if (ids.size() < 2) {
+        STRATA_WARN("Carve needs a selected cutter and at least one target (select two or more objects)");
+        return;
+    }
+    GameObject* cutter = scene.PrimarySelection();
+    if (!cutter) return;
+    AABB cb = PhysicsWorld::ColliderBounds(*cutter);
+    if (!cb.Valid()) { STRATA_WARN("Cutter '{}' has no collider", cutter->name); return; }
+
+    std::vector<GameObject*> targets;
+    for (UUID id : ids) {
+        if (auto* o = scene.FindById(id); o && o != cutter) targets.push_back(o);
+    }
+    int carved = 0;
+    for (GameObject* target : targets) {
+        AABB tb = PhysicsWorld::ColliderBounds(*target);
+        if (!tb.Valid()) continue;
+        auto pieces = csg::SubtractBox(tb, cb);
+        if (pieces.size() == 1 && pieces[0].min == tb.min && pieces[0].max == tb.max) continue;
+        Material sourceMaterial;
+        if (auto* mr = target->Get<MeshRenderer>()) sourceMaterial = mr->material;
+        std::string name = target->name;
+        scene.Destroy(target);
+        for (size_t i = 0; i < pieces.size(); ++i) {
+            auto* o = scene.CreatePrimitive("cube", scene.UniqueName(name + " Piece " + std::to_string(i + 1)));
+            o->transform.position = pieces[i].Center();
+            o->transform.scale = pieces[i].Size();
+            if (auto* mr = o->Get<MeshRenderer>()) mr->material = sourceMaterial;
+            if (auto* rb = o->Add<Rigidbody>()) rb->isStatic = true;
+            ++carved;
+        }
+    }
+    scene.ClearSelection();
+    MarkEdited();
+    STRATA_INFO("Carved {} resulting piece(s)", carved);
+}
+
 void EditorApp::FocusSelection() {
     if (auto* o = scene.PrimarySelection()) {
         Vec3 p = o->transform.WorldPosition();
@@ -280,6 +337,13 @@ GameObject* EditorApp::CreateObject(const std::string& kind) {
         o->Add<CameraComponent>()->primary = false;
         o->transform.position = camera.position;
         o->transform.euler = camera.rotation.ToEulerDegrees();
+    } else if (kind == "entity_io") {
+        o = scene.CreateObject(scene.UniqueName("Entity I/O"));
+        auto* io = o->Add<EntityIOComponent>();
+        io->targetName = o->name;
+        auto* box = o->Add<BoxCollider>();
+        box->isTrigger = true;
+        o->transform.position = base;
     } else if (kind == "game_menu") {
         o = scene.CreateObject(scene.UniqueName("Game Menu"));
         auto* menu = o->Add<MenuComponent>();

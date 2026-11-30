@@ -3,7 +3,7 @@
 ## Working
 
 - Linux build and the editor.
-- `StrataTests`: 37 tests, 0 failed.
+- `StrataTests`: 42 tests, 0 failed.
 - Scene Editor and Game View tabs; Play switches to Game View and Stop returns to Scene Editor.
 - Free-fly Scene camera (RMB look, WASD, Q/E vertical, Shift boost) and Hammer-style Block/Entity tools.
 - HDR forward renderer with PBR/GGX materials, ACES tonemapping, bloom, FXAA, fog, sun/sky shading and shadow maps.
@@ -16,6 +16,7 @@
 - Built-in Lua and GDScript-style script editor, starter file creation, and translation check.
 - Lua object scripts, GDScript-to-Lua scripts, and collision callbacks.
 - Project templates: Empty, Basic 3D, First-Person Prototype, Third-Person Prototype, Strata Test Chamber, and GDScript Starter.
+- VMF brush/entity import, axis-aligned CSG carve, visgroups, entity I/O triggers/outputs, and orthographic construction grids.
 - Standalone project export, including `run.sh`/`run.bat`.
 - Windows MinGW-w64 cross-compile. The editor and player link as PE32+ binaries.
 
@@ -29,5 +30,5 @@
 - Display `:0` hits an X MIT-SHM `BadValue`; `:1` works. It appeared once on `:1`.
 - Physics is a simple solver, not a production physics engine.
 - Imports cover built-in meshes and OBJ. FBX, glTF, GLB, thumbnails and dependency tracking are not implemented.
-- Brush/CSG editing, displacements, VisGroups, entity I/O graphs, FGD schemas, 2D grid viewports, light baking and Source-compatible BSP compilation are not implemented. Primitive world building and a Hammer-inspired toolset work.
+- VMF import is brush-bounds/point-entity level; full BSP/VVIS/VRAD, general polygon CSG, displacements, FGD tool schemas, full entity I/O graphs, and lightmap baking are still not implemented. Axis-aligned CSG carve, visgroups, basic entity I/O, and orthographic grids are implemented.
 - GDScript is a translated common subset, not a full Godot-compatible VM.

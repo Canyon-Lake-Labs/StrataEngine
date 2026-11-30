@@ -44,6 +44,43 @@ bool IntersectGround(const Ray& ray, Vec3& out) {
     return true;
 }
 
+bool IntersectPlane(const Ray& ray, const Vec3& p, const Vec3& n, Vec3& out) {
+    float denom = Dot(ray.direction, n);
+    if (std::fabs(denom) < 1e-5f) return false;
+    float t = Dot(p - ray.origin, n) / denom;
+    if (t <= 0.0f) return false;
+    out = ray.At(t);
+    return true;
+}
+
+bool ViewPlanePoint(const Ray& ray, int viewMode, const FlyCamera& fly, Vec3& out) {
+    if (viewMode == 1) return IntersectPlane(ray, {0, 0, 0}, {0, 1, 0}, out) && (out.y = 0.0f, true);
+    if (viewMode == 2) return IntersectPlane(ray, {0, 0, fly.position.z}, {0, 0, 1}, out);
+    if (viewMode == 3) return IntersectPlane(ray, {fly.position.x, 0, 0}, {1, 0, 0}, out);
+    return IntersectGround(ray, out);
+}
+
+void ComputeBlockBounds(const Vec3& a, const Vec3& b, int viewMode, float step, Vec3& mn, Vec3& mx) {
+    mn = Min(a, b);
+    mx = Max(a, b);
+    if (viewMode == 0) {
+        mx.y = std::max(1.0f, mx.y);
+    } else if (viewMode == 1) {   // top: X/Z are the rectangle, Y is thickness
+        mn.y = 0.0f;
+        mx.y = std::max(1.0f, step * 4.0f);
+    } else if (viewMode == 2) {   // front: X/Y are the rectangle, Z is thickness
+        float z = (a.z + b.z) * 0.5f;
+        float depth = std::max(0.5f, step * 4.0f);
+        mn.z = z - depth * 0.5f;
+        mx.z = z + depth * 0.5f;
+    } else {                      // right: Y/Z are the rectangle, X is thickness
+        float x = (a.x + b.x) * 0.5f;
+        float depth = std::max(0.5f, step * 4.0f);
+        mn.x = x - depth * 0.5f;
+        mx.x = x + depth * 0.5f;
+    }
+}
+
 Vec3 SnapPoint(Vec3 p, bool snap, float step) {
     if (snap) {
         p.x = Snap(p.x, step);
@@ -157,7 +194,7 @@ void EditorApp::DrawViewport() {
         if (editorTool == EditorTool::Block) {
             if (ImGui::IsMouseClicked(0) && !io.KeyAlt) {
                 Vec3 p;
-                if (IntersectGround(ray, p)) {
+                if (ViewPlanePoint(ray, viewMode, fly, p)) {
                     g_block.active = true;
                     g_block.start = SnapPoint(p, snapEnabled, snapStep);
                     g_block.end = g_block.start;
@@ -165,23 +202,28 @@ void EditorApp::DrawViewport() {
             }
             if (g_block.active) {
                 Vec3 p;
-                if (IntersectGround(ray, p)) g_block.end = SnapPoint(p, snapEnabled, snapStep);
+                if (ViewPlanePoint(ray, viewMode, fly, p)) g_block.end = SnapPoint(p, snapEnabled, snapStep);
                 if (ImGui::IsMouseReleased(0)) {
-                    Vec3 a = g_block.start, b = g_block.end;
-                    if (std::fabs(a.x - b.x) < 0.05f) b.x += snapStep;
-                    if (std::fabs(a.z - b.z) < 0.05f) b.z += snapStep;
-                    b.y = std::max(1.0f, std::max(a.y, b.y));
-                    CreateBlock(a, b);
+                    Vec3 mn, mx;
+                    ComputeBlockBounds(g_block.start, g_block.end, viewMode, snapStep, mn, mx);
+                    if (mx.x - mn.x < 0.05f) mx.x = mn.x + snapStep;
+                    if (mx.z - mn.z < 0.05f) mx.z = mn.z + snapStep;
+                    if (mx.y - mn.y < 0.05f) mx.y = mn.y + snapStep;
+                    CreateBlock(mn, mx);
                     g_block.active = false;
                 }
             }
         } else if (editorTool == EditorTool::Entity) {
             if (ImGui::IsMouseClicked(0) && !io.KeyAlt) {
                 Vec3 p;
-                PickHit surface = SceneRenderer::Pick(scene, ray);
-                bool onSurface = surface.object && surface.distance > 0.0f;
-                if (onSurface) p = ray.At(surface.distance + 0.15f);
-                else if (!IntersectGround(ray, p)) p = Vec3(0);
+                if (viewMode != 0) {
+                    if (!ViewPlanePoint(ray, viewMode, fly, p)) p = Vec3(0);
+                } else {
+                    PickHit surface = SceneRenderer::Pick(scene, ray);
+                    bool onSurface = surface.object && surface.distance > 0.0f;
+                    if (onSurface) p = ray.At(surface.distance + 0.15f);
+                    else if (!IntersectGround(ray, p)) p = Vec3(0);
+                }
                 static const char* kinds[] = {"weapon_rifle", "weapon_physgun", "light_point", "light_spot", "light_dir", "camera", "cube", "sphere"};
                 p = SnapPoint(p, snapEnabled, snapStep);
                 GameObject* o = CreateObjectAt(kinds[Clamp(entityPalette, 0, 7)], p);
@@ -190,8 +232,8 @@ void EditorApp::DrawViewport() {
         }
     }
     if (g_block.active) {
-        Vec3 mn(std::min(g_block.start.x, g_block.end.x), 0.0f, std::min(g_block.start.z, g_block.end.z));
-        Vec3 mx(std::max(g_block.start.x, g_block.end.x), std::max(1.0f, std::max(g_block.start.y, g_block.end.y)), std::max(g_block.start.z, g_block.end.z));
+        Vec3 mn, mx;
+        ComputeBlockBounds(g_block.start, g_block.end, viewMode, snapStep, mn, mx);
         renderer.AddWireBox(Mat4::Identity(), (mn + mx) * 0.5f, mx - mn, Vec3(1.0f, 0.75f, 0.2f));
     }
 
@@ -219,6 +261,37 @@ void EditorApp::DrawViewport() {
     }
 
     RenderSettings r = rs;
+    if (sceneMode && viewMode != 0) {
+        // The perspective renderer still uses one grid plane. Orthographic
+        // Hammer-style views get an explicit construction grid on their plane.
+        r.grid = false;
+        const float extent = 40.0f;
+        const float step = std::max(0.25f, snapStep);
+        int count = (int)(extent / step);
+        Vec3 c = fly.position;
+        if (viewMode == 1) {
+            for (int i = -count; i <= count; ++i) {
+                float x = std::round(c.x / step) * step + i * step;
+                float z = std::round(c.z / step) * step;
+                renderer.AddLine({x, 0, z - extent}, {x, 0, z + extent}, i % 5 == 0 ? Vec3(0.36, 0.39, 0.44) : Vec3(0.20, 0.22, 0.26));
+                renderer.AddLine({x - extent, 0, z + i * step}, {x + extent, 0, z + i * step}, i % 5 == 0 ? Vec3(0.36, 0.39, 0.44) : Vec3(0.20, 0.22, 0.26));
+            }
+        } else if (viewMode == 2) {
+            for (int i = -count; i <= count; ++i) {
+                float x = std::round(c.x / step) * step + i * step;
+                float y = std::round(c.y / step) * step;
+                renderer.AddLine({x, y - extent, c.z}, {x, y + extent, c.z}, i % 5 == 0 ? Vec3(0.36, 0.39, 0.44) : Vec3(0.20, 0.22, 0.26));
+                renderer.AddLine({x - extent, y + i * step, c.z}, {x + extent, y + i * step, c.z}, i % 5 == 0 ? Vec3(0.36, 0.39, 0.44) : Vec3(0.20, 0.22, 0.26));
+            }
+        } else {
+            for (int i = -count; i <= count; ++i) {
+                float z = std::round(c.z / step) * step + i * step;
+                float y = std::round(c.y / step) * step;
+                renderer.AddLine({c.x, y - extent, z}, {c.x, y + extent, z}, i % 5 == 0 ? Vec3(0.36, 0.39, 0.44) : Vec3(0.20, 0.22, 0.26));
+                renderer.AddLine({c.x, y + i * step, z - extent}, {c.x, y + i * step, z + extent}, i % 5 == 0 ? Vec3(0.36, 0.39, 0.44) : Vec3(0.20, 0.22, 0.26));
+            }
+        }
+    }
     if (gameView) {
         r.grid = false; r.outline = false; r.overlays = false;
         Mesh* vmMesh = nullptr;

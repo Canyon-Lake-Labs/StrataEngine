@@ -8,6 +8,7 @@
 #include "Scene/Scene.h"
 #include "Scripting/ScriptSystem.h"
 #include <string>
+#include <vector>
 
 namespace strata {
 
@@ -39,6 +40,18 @@ public:
 
 private:
     void SyncAudio();
+    void OnCollision(const CollisionEvent& e);
+    void FireEntityTrigger(GameObject* trigger, GameObject* activator);
+    void FireEntityOutputs(GameObject* source, const std::string& event, GameObject* activator);
+    void ApplyEntityInput(GameObject* target, const std::string& input, const std::string& parameter);
+    void UpdatePendingIO(float dt);
+
+    struct PendingIO {
+        float delay = 0.0f;
+        std::string target;
+        std::string input;
+        std::string parameter;
+    };
 
     Scene* m_scene = nullptr;
     PhysicsWorld m_physics;
@@ -46,6 +59,7 @@ private:
     WeaponSystem m_weapons;
     MenuComponent* m_menu = nullptr;
     bool m_menuOpen = false;
+    std::vector<PendingIO> m_pendingIO;
     bool m_paused = false;
 };
 

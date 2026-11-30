@@ -8,7 +8,7 @@ namespace strata {
 
 static const char* kNames[] = {"MeshRenderer", "Camera",      "Light",  "Rigidbody",
                                "BoxCollider",  "SphereCollider", "AudioSource", "Script",
-                               "Weapon", "Menu"};
+                               "Weapon", "Menu", "Entity I/O"};
 
 const char* ComponentTypeName(ComponentType t) {
     int i = (int)t;
@@ -33,6 +33,7 @@ std::unique_ptr<Component> CreateComponent(ComponentType t) {
     case ComponentType::Script: return std::make_unique<ScriptComponent>();
     case ComponentType::Weapon: return std::make_unique<WeaponComponent>();
     case ComponentType::Menu: return std::make_unique<MenuComponent>();
+    case ComponentType::EntityIO: return std::make_unique<EntityIOComponent>();
     case ComponentType::Count: break;
     }
     return nullptr;
@@ -59,6 +60,11 @@ std::unique_ptr<Component> ScriptComponent::Clone() const {
     c->runtimeEnvRef = -1;
     c->failed = false;
     c->lastError.clear();
+    return c;
+}
+std::unique_ptr<Component> EntityIOComponent::Clone() const {
+    auto c = std::make_unique<EntityIOComponent>(*this);
+    c->fired = false;
     return c;
 }
 std::unique_ptr<Component> MenuComponent::Clone() const {
@@ -282,6 +288,34 @@ void WeaponComponent::FromJson(const Json& j) {
     beamColor = GetVec3(j, "beamColor", beamColor);
     crosshair = GetOr(j, "crosshair", true);
     ammoInClip = defaultClip;
+}
+
+// --- Entity I/O -------------------------------------------------------------
+Json EntityIOComponent::ToJson() const {
+    Json arr = Json::array();
+    for (const auto& o : outputs)
+        arr.push_back(Json{{"event", o.event}, {"target", o.target}, {"input", o.input},
+                           {"parameter", o.parameter}, {"delay", o.delay}, {"once", o.once}});
+    return Json{{"targetName", targetName}, {"trigger", trigger}, {"fireOnce", fireOnce}, {"outputs", arr}};
+}
+void EntityIOComponent::FromJson(const Json& j) {
+    targetName = GetOr<std::string>(j, "targetName", "");
+    trigger = GetOr(j, "trigger", true);
+    fireOnce = GetOr(j, "fireOnce", false);
+    outputs.clear();
+    if (j.contains("outputs") && j["outputs"].is_array()) {
+        for (const auto& oj : j["outputs"]) {
+            EntityOutput o;
+            o.event = GetOr<std::string>(oj, "event", "OnStartTouch");
+            o.target = GetOr<std::string>(oj, "target", "");
+            o.input = GetOr<std::string>(oj, "input", "Enable");
+            o.parameter = GetOr<std::string>(oj, "parameter", "");
+            o.delay = GetOr(oj, "delay", 0.0f);
+            o.once = GetOr(oj, "once", false);
+            outputs.push_back(o);
+        }
+    }
+    fired = false;
 }
 
 // --- Menu -------------------------------------------------------------------

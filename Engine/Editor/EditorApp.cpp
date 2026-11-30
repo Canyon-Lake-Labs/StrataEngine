@@ -213,6 +213,7 @@ int EditorApp::Run(int argc, char** argv) {
     bool noViewModel = false;
     bool startGameView = false;
     int startupSlot = 1;
+    int startupView = 0;
     std::string scriptToOpen;
     std::string shotPath;
     for (int i = 1; i < argc; ++i) {
@@ -225,6 +226,10 @@ int EditorApp::Run(int argc, char** argv) {
         else if (a == "--no-viewmodel") noViewModel = true;
         else if (a == "--game-view") startGameView = true;
         else if (a == "--slot" && i + 1 < argc) startupSlot = std::atoi(argv[++i]);
+        else if (a == "--view" && i + 1 < argc) {
+            std::string v = argv[++i];
+            startupView = v == "top" ? 1 : v == "front" ? 2 : v == "right" ? 3 : 0;
+        }
         else if (a == "--script" && i + 1 < argc) scriptToOpen = argv[++i];
         else if (a == "--screenshot" && i + 1 < argc) shotPath = argv[++i];
         else if (a[0] != '-') openPath = a;
@@ -264,6 +269,10 @@ int EditorApp::Run(int argc, char** argv) {
 
     if (!openPath.empty() && !OpenProject(openPath)) STRATA_ERROR("Could not open project '{}'", openPath);
     if (!scriptToOpen.empty()) OpenScriptEditor(AssetManager::Get().Resolve(scriptToOpen));
+    if (startupView != 0) {
+        viewMode = startupView;
+        fly.SetView(startupView);
+    }
     if (startGameView) viewTab = ViewTab::Game;
     if (autoPlay && inProject) {
         Play();

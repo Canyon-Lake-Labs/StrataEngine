@@ -17,7 +17,7 @@ class Mesh;
 
 enum class ComponentType {
     MeshRenderer, Camera, Light, Rigidbody, BoxCollider, SphereCollider, AudioSource, Script,
-    Weapon, Menu, Count
+    Weapon, Menu, EntityIO, Count
 };
 
 class Component {
@@ -254,6 +254,33 @@ struct MenuButton {
     std::string label = "Resume";
     std::string action = "resume";   // resume | quit | restart | load_scene | run_script
     std::string argument;            // scene path or script path
+};
+
+struct EntityOutput {
+    std::string event = "OnStartTouch";
+    std::string target;
+    std::string input = "Enable";
+    std::string parameter;
+    float delay = 0.0f;
+    bool once = false;
+};
+
+// Minimal Source-style entity I/O. A trigger entity fires its outputs when a
+// non-trigger body enters its collider; inputs are resolved by targetname.
+class EntityIOComponent : public Component {
+public:
+    ComponentType Type() const override { return ComponentType::EntityIO; }
+    const char* TypeName() const override { return "Entity I/O"; }
+    Json ToJson() const override;
+    void FromJson(const Json& j) override;
+    std::unique_ptr<Component> Clone() const override;
+
+    std::string targetName;
+    bool trigger = true;
+    bool fireOnce = false;
+    std::vector<EntityOutput> outputs;
+
+    bool fired = false;   // runtime only
 };
 
 // Data-driven game menu. `useDefault` gives the Strata Engine default shell;

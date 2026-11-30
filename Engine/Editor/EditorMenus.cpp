@@ -44,6 +44,7 @@ void EditorApp::DrawMenuBar() {
     if (ImGui::BeginMenu("File")) {
         if (ImGui::MenuItem("New Scene", "Ctrl+N", false, inProject && editing)) NewScene();
         if (ImGui::MenuItem("Save Scene", "Ctrl+S", false, inProject && editing)) SaveScene();
+        if (ImGui::MenuItem("Import VMF...", nullptr, false, inProject && editing)) ImportVmf();
         if (ImGui::MenuItem("Close Project", nullptr, false, inProject)) CloseProject();
         ImGui::Separator();
         if (ImGui::MenuItem("Exit")) quit = true;
@@ -95,6 +96,7 @@ void EditorApp::DrawMenuBar() {
             ImGui::EndMenu();
         }
         if (ImGui::MenuItem("Game Menu", nullptr, false, e)) CreateObject("game_menu");
+        if (ImGui::MenuItem("Entity I/O Trigger", nullptr, false, e)) CreateObject("entity_io");
         ImGui::EndMenu();
     }
     if (ImGui::BeginMenu("Component")) {
@@ -121,6 +123,21 @@ void EditorApp::DrawMenuBar() {
         ImGui::DragFloat("Bloom Strength", &rs.bloomStrength, 0.01f, 0.0f, 2.0f, "%.2f");
         ImGui::EndMenu();
     }
+    if (ImGui::BeginMenu("VisGroups")) {
+        auto groups = scene.AllVisgroups();
+        if (groups.empty()) ImGui::TextDisabled("No visgroups yet.");
+        for (const auto& g : groups) {
+            bool hidden = scene.HiddenVisgroups().count(g) != 0;
+            if (ImGui::MenuItem(g.c_str(), nullptr, !hidden)) {
+                scene.SetVisgroupHidden(g, !hidden);
+            }
+        }
+        ImGui::Separator();
+        if (ImGui::MenuItem("Show All")) {
+            for (const auto& g : scene.AllVisgroups()) scene.SetVisgroupHidden(g, false);
+        }
+        ImGui::EndMenu();
+    }
     if (ImGui::BeginMenu("Window")) {
         ImGui::MenuItem("Hierarchy", nullptr, &showHierarchy);
         ImGui::MenuItem("Inspector", nullptr, &showInspector);
@@ -131,6 +148,8 @@ void EditorApp::DrawMenuBar() {
         ImGui::EndMenu();
     }
     if (ImGui::BeginMenu("Tools")) {
+        if (ImGui::MenuItem("Carve Selection", nullptr, false, editing && scene.Selection().size() >= 2)) CarveSelection();
+        ImGui::Separator();
         if (ImGui::BeginMenu("Theme")) {
             bool ch = false;
             if (ImGui::MenuItem("Dark", nullptr, theme == ThemeKind::Dark)) { theme = ThemeKind::Dark; ch = true; }
@@ -213,6 +232,10 @@ void EditorApp::DrawToolbar() {
     toolBtn("Select", EditorTool::Select);
     toolBtn("Block", EditorTool::Block);
     toolBtn("Entity", EditorTool::Entity);
+    ImGui::BeginDisabled(scene.Selection().size() < 2);
+    if (ImGui::Button("Carve")) CarveSelection();
+    ImGui::EndDisabled();
+    ImGui::SameLine();
     if (editorTool == EditorTool::Entity) {
         const char* entities[] = {"Rifle", "Physics Gun", "Point Light", "Spot Light", "Sun", "Camera", "Cube", "Sphere"};
         ImGui::SetNextItemWidth(125);

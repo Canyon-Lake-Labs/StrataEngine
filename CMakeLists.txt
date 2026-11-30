@@ -104,6 +104,7 @@ file(GLOB_RECURSE STRATA_ENGINE_SOURCES CONFIGURE_DEPENDS
   Engine/Audio/*.cpp
   Engine/Scripting/*.cpp
   Engine/Runtime/*.cpp
+  Engine/Map/*.cpp
   Engine/Editor/*.cpp
 )
 
@@ -154,6 +155,7 @@ if(STRATA_BUILD_TESTS)
     Tests/PhysicsTests.cpp
     Tests/AssetTests.cpp
     Tests/GDScriptTests.cpp
+    Tests/MapTests.cpp
   )
   target_link_libraries(StrataTests PRIVATE strata_engine)
   target_include_directories(StrataTests PRIVATE Tests)

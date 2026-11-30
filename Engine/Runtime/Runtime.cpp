@@ -8,14 +8,87 @@
 #include "Core/Log.h"
 #include "Platform/Input.h"
 #include "Scripting/GDScript.h"
+#include <sstream>
 
 namespace strata {
 
 Runtime::Runtime() {
     m_scripts.SetPhysics(&m_physics);
-    m_physics.SetCallback([this](const CollisionEvent& e) {
-        m_scripts.OnCollision(e.a, e.b);
-    });
+    m_physics.SetCallback([this](const CollisionEvent& e) { OnCollision(e); });
+}
+
+void Runtime::OnCollision(const CollisionEvent& e) {
+    m_scripts.OnCollision(e.a, e.b);
+    if (!e.trigger) return;
+    FireEntityTrigger(e.a, e.b);
+    FireEntityTrigger(e.b, e.a);
+}
+
+void Runtime::FireEntityTrigger(GameObject* trigger, GameObject* activator) {
+    if (!trigger || !activator) return;
+    auto* io = trigger->Get<EntityIOComponent>();
+    if (!io || !io->trigger || !io->enabled) return;
+    if (io->fired && io->fireOnce) return;
+    bool triggerCollider = (trigger->Get<BoxCollider>() && trigger->Get<BoxCollider>()->isTrigger) ||
+                           (trigger->Get<SphereCollider>() && trigger->Get<SphereCollider>()->isTrigger);
+    if (!triggerCollider) return;
+    io->fired = true;
+    FireEntityOutputs(trigger, "OnStartTouch", activator);
+    FireEntityOutputs(trigger, "OnTrigger", activator);
+}
+
+void Runtime::FireEntityOutputs(GameObject* source, const std::string& event, GameObject* activator) {
+    auto* io = source ? source->Get<EntityIOComponent>() : nullptr;
+    if (!io || !m_scene) return;
+    for (const auto& out : io->outputs) {
+        if (!out.event.empty() && out.event != event) continue;
+        std::string targetName = out.target;
+        GameObject* target = nullptr;
+        if (targetName == "!self") target = source;
+        else if (targetName == "!activator") target = activator;
+        else target = m_scene->Find(targetName);
+        if (!target) continue;
+        if (out.delay > 0.0f) {
+            m_pendingIO.push_back({out.delay, target->name, out.input, out.parameter});
+        } else {
+            ApplyEntityInput(target, out.input, out.parameter);
+        }
+    }
+}
+
+void Runtime::ApplyEntityInput(GameObject* target, const std::string& input, const std::string& parameter) {
+    if (!target) return;
+    if (input == "Enable") target->active = true;
+    else if (input == "Disable") target->active = false;
+    else if (input == "Kill" || input == "Destroy") m_scene->QueueDestroy(target);
+    else if (input == "TurnOn" || input == "TurnOff") {
+        if (auto* light = target->Get<LightComponent>()) light->enabled = input == "TurnOn";
+    } else if (input == "SetVelocity" || input == "AddVelocity" || input == "SetAngularVelocity") {
+        auto* rb = target->Get<Rigidbody>();
+        if (!rb) return;
+        std::stringstream ss(parameter);
+        Vec3 v;
+        if (ss >> v.x >> v.y >> v.z) {
+            if (input == "AddVelocity") rb->velocity += v;
+            else if (input == "SetAngularVelocity") rb->angularVelocity = v;
+            else rb->velocity = v;
+        }
+    } else if (input == "SetPosition") {
+        std::stringstream ss(parameter);
+        Vec3 v;
+        if (ss >> v.x >> v.y >> v.z) target->transform.position = v;
+    }
+}
+
+void Runtime::UpdatePendingIO(float dt) {
+    if (m_pendingIO.empty() || !m_scene) return;
+    for (auto& p : m_pendingIO) p.delay -= dt;
+    for (auto it = m_pendingIO.begin(); it != m_pendingIO.end();) {
+        if (it->delay <= 0.0f) {
+            ApplyEntityInput(m_scene->Find(it->target), it->input, it->parameter);
+            it = m_pendingIO.erase(it);
+        } else ++it;
+    }
 }
 
 bool Runtime::RunScriptFile(const std::string& path, std::string* error) {
@@ -42,6 +115,9 @@ void Runtime::Start(Scene& scene) {
     m_paused = false;
     m_menu = nullptr;
     m_menuOpen = false;
+    m_pendingIO.clear();
+    for (auto& o : scene.Objects())
+        if (auto* io = o->Get<EntityIOComponent>()) io->fired = false;
     for (auto& o : scene.Objects()) {
         if (auto* menu = o->Get<MenuComponent>()) {
             m_menu = menu;
@@ -70,6 +146,7 @@ void Runtime::Stop() {
     m_scripts.Stop(m_scene);
     m_menu = nullptr;
     m_menuOpen = false;
+    m_pendingIO.clear();
     m_scene = nullptr;
 }
 
@@ -97,6 +174,7 @@ void Runtime::Update(float dt, bool stepOnce) {
     if (stepOnce) m_physics.Step(*m_scene, m_scene->settings.fixedTimestep);
     else m_physics.Update(*m_scene, dt);
     m_scripts.Update(*m_scene, stepOnce ? m_scene->settings.fixedTimestep : dt);
+    UpdatePendingIO(stepDt);
     m_scene->FlushDestroyed();
     SyncAudio();
 }

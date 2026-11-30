@@ -33,6 +33,11 @@ Top, Front and Right orthographic views are available in the viewport toolbar. T
 - **Select** — click objects, use the move/rotate/scale gizmos.
 - **Block** — drag on the ground to create a block. Snap uses the toolbar grid size. Esc-style cancellation is not wired yet; release the mouse to finish.
 - **Entity** — choose an item in the palette and click a surface. The palette includes the rifle, physics gun, lights, camera, cube and sphere.
+- **Carve** — select a cutter and one or more target objects, then use the toolbar Carve button or Tools > Carve Selection. This is axis-aligned box subtraction.
+- **Entity I/O Trigger** — creates a trigger volume with an Entity I/O component. Outputs fire on OnStartTouch/OnTrigger and support Enable, Disable, Kill, TurnOn, TurnOff, SetPosition, SetVelocity, AddVelocity and SetAngularVelocity.
+- **Import VMF** — File > Import VMF imports world brushes as axis-aligned blocks, point lights, player starts and props from a Valve Map Format file.
+- **VisGroups** — edit comma-separated visgroups in the Inspector and toggle them from the VisGroups menu. Hidden groups are skipped by editor rendering and picking.
+- 2D Top/Front/Right views draw construction grids; Block and Entity placement use the active orthographic plane.
 
 Tool shortcuts: `1` Move, `2` Rotate, `3` Scale, `B` Block, `Shift+E` Entity, `Shift+S` Select.
 
@@ -64,7 +69,7 @@ Toggle with `~`. Commands: help, clear, version, quit, status, scene_list, scene
 
 ## Launch flags
 
-`--play`, `--frames N`, `--screenshot <png>`, `--game-view`, `--slot N`, `--no-shadows`, `--no-bloom`, `--no-fxaa`, `--no-viewmodel`, and `--export-templates <dir>`.
+`--play`, `--frames N`, `--screenshot <png>`, `--game-view`, `--view top|front|right`, `--slot N`, `--script <path>`, `--no-shadows`, `--no-bloom`, `--no-fxaa`, `--no-viewmodel`, and `--export-templates <dir>`.
 
 ## Templates
 

@@ -145,6 +145,27 @@ GameObject* Scene::PrimarySelection() const {
     return m_selection.empty() ? nullptr : FindById(m_selection.back());
 }
 
+void Scene::SetVisgroupHidden(const std::string& name, bool hidden) {
+    if (name.empty()) return;
+    if (hidden) m_hiddenVisgroups.insert(name);
+    else m_hiddenVisgroups.erase(name);
+}
+
+bool Scene::IsVisgroupHidden(const GameObject& obj) const {
+    for (const auto& g : obj.visgroups)
+        if (m_hiddenVisgroups.count(g)) return true;
+    return false;
+}
+
+std::vector<std::string> Scene::AllVisgroups() const {
+    std::vector<std::string> out;
+    for (const auto& o : m_objects)
+        for (const auto& g : o->visgroups)
+            if (std::find(out.begin(), out.end(), g) == out.end()) out.push_back(g);
+    std::sort(out.begin(), out.end());
+    return out;
+}
+
 GameObject* Scene::FindPrimaryCamera() const {
     GameObject* any = nullptr;
     for (auto& o : m_objects) {
@@ -165,6 +186,7 @@ Json Scene::SerializeObject(const GameObject* o) const {
     j["active"] = o->active;
     j["visible"] = o->visible;
     j["layer"] = o->layer;
+    j["visgroups"] = o->visgroups;
     j["position"] = strata::ToJson(o->transform.position);
     j["rotation"] = strata::ToJson(o->transform.euler);
     j["scale"] = strata::ToJson(o->transform.scale);
@@ -245,6 +267,9 @@ bool Scene::FromJson(const Json& j, std::string* error) {
         o->active = GetOr(oj, "active", true);
         o->visible = GetOr(oj, "visible", true);
         o->layer = Clamp(GetOr(oj, "layer", 0), 0, 31);
+        if (oj.contains("visgroups") && oj["visgroups"].is_array())
+            for (const auto& vg : oj["visgroups"])
+                if (vg.is_string()) o->visgroups.push_back(vg.get<std::string>());
         o->transform.position = GetVec3(oj, "position");
         o->transform.euler = GetVec3(oj, "rotation");
         o->transform.scale = GetVec3(oj, "scale", Vec3(1, 1, 1));
@@ -324,6 +349,9 @@ GameObject* Scene::Duplicate(GameObject* src) {
         o->active = GetOr(oj, "active", true);
         o->visible = GetOr(oj, "visible", true);
         o->layer = GetOr(oj, "layer", 0);
+        if (oj.contains("visgroups") && oj["visgroups"].is_array())
+            for (const auto& vg : oj["visgroups"])
+                if (vg.is_string()) o->visgroups.push_back(vg.get<std::string>());
         o->transform.position = GetVec3(oj, "position");
         o->transform.euler = GetVec3(oj, "rotation");
         o->transform.scale = GetVec3(oj, "scale", Vec3(1, 1, 1));

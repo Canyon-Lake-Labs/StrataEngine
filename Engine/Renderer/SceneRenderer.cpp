@@ -33,6 +33,7 @@ std::vector<Drawable> Collect(Scene& scene, bool forRender) {
     for (auto& up : scene.Objects()) {
         GameObject* o = up.get();
         if (!o->ActiveInHierarchy()) continue;
+        if (scene.IsVisgroupHidden(*o)) continue;
         if (forRender && !o->VisibleInHierarchy()) continue;
         auto* mr = o->Get<MeshRenderer>();
         if (!mr || !mr->enabled) continue;

@@ -99,9 +99,11 @@ public:
     void ResetHistory();
     void Undo();
     void Redo();
+    void ImportVmf();
     GameObject* CreateObject(const std::string& kind);
     GameObject* CreateObjectAt(const std::string& kind, const Vec3& position);
     GameObject* CreateBlock(const Vec3& a, const Vec3& b);
+    void CarveSelection();
     Vec3 PlacementPoint() const;
     void FocusSelection();
     void DeleteSelection();

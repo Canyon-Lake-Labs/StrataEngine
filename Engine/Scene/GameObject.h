@@ -47,6 +47,7 @@ public:
     bool active = true;     // inactive objects (and children) do not simulate or render
     bool visible = true;    // editor visibility toggle (render only)
     int layer = 0;          // 0..31
+    std::vector<std::string> visgroups;   // Hammer-style editor organization tags
     Transform transform;
     Scene* scene = nullptr;
 

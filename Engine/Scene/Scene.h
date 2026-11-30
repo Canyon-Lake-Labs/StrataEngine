@@ -5,6 +5,7 @@
 
 #include "Scene/GameObject.h"
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 #include <string>
 
@@ -66,6 +67,13 @@ public:
     GameObject* PrimarySelection() const;
     const std::vector<UUID>& Selection() const { return m_selection; }
 
+    // Editor-only visgroups. Hidden groups are skipped by the scene renderer
+    // and picking, but are not written to the scene file.
+    void SetVisgroupHidden(const std::string& name, bool hidden);
+    bool IsVisgroupHidden(const GameObject& obj) const;
+    std::vector<std::string> AllVisgroups() const;
+    const std::unordered_set<std::string>& HiddenVisgroups() const { return m_hiddenVisgroups; }
+
     // --- Serialization (.strscene)
     Json ToJson() const;
     bool FromJson(const Json& j, std::string* error = nullptr);
@@ -85,6 +93,7 @@ private:
     std::vector<std::unique_ptr<GameObject>> m_objects;
     std::unordered_map<uint64_t, GameObject*> m_byId;
     std::vector<UUID> m_selection;
+    std::unordered_set<std::string> m_hiddenVisgroups;
 };
 
 } // namespace strata
