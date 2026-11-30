@@ -119,20 +119,19 @@ bool Window::Create(const WindowDesc& desc) {
         if (png) {
             img = GLFWimage{iw, ih, png};
         } else {
-            // Mirrors Resources/Branding/strata-mark.svg: four strata slabs split by a
-            // slanted fault, left block slipped down, on the dark tile.
+            // Mirrors Resources/Branding/strata-mark.svg: three flat offset slabs
+            // (orange, off-white, steel) on a transparent background.
             const int S = 32;
-            pixels.assign(S * S, 0xFF202124u);
-            const uint32_t cols[4] = {0xFFA6BFCDu, 0xFF3C68B8u, 0xFF4279E8u, 0xFF665E5Au};  // ABGR: sand, copper, orange, steel
+            pixels.assign(S * S, 0u);
+            struct Slab { float x, y, w, h; uint32_t c; };
+            const Slab slabs[3] = {   // 64-unit design grid; ABGR colours
+                {20, 6, 38, 14, 0xFF4279E8u}, {6, 25, 46, 14, 0xFFE6E6E6u}, {14, 44, 36, 14, 0xFF665E5Au}};
             for (int y = 0; y < S; ++y) {
                 for (int x = 0; x < S; ++x) {
-                    float fx = (x + 0.5f) * 2.0f, fy = (y + 0.5f) * 2.0f;   // 64-unit design grid
-                    if (fx < 8 || fx > 56) continue;
-                    float fault = 36.0f - 6.0f * (fy - 12.0f) / 41.0f;
-                    float yy = fy - (fx < fault ? 4.0f : 0.0f);
-                    int idx = (int)((yy - 12.0f) / 11.0f);
-                    if (yy >= 12.0f && idx >= 0 && idx < 4 && std::fmod(yy - 12.0f, 11.0f) < 8.0f)
-                        pixels[y * S + x] = cols[idx];
+                    float fx = (x + 0.5f) * 2.0f, fy = (y + 0.5f) * 2.0f;
+                    for (const Slab& sl : slabs)
+                        if (fx >= sl.x && fx < sl.x + sl.w && fy >= sl.y && fy < sl.y + sl.h)
+                            pixels[y * S + x] = sl.c;
                 }
             }
             img = GLFWimage{S, S, (unsigned char*)pixels.data()};
