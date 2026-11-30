@@ -9,7 +9,7 @@ mkdir -p "$OUT"
 cp "$ROOT/build-make/StrataEditor" "$ROOT/build-make/StrataPlayer" "$OUT/"
 cp -a "$ROOT/Templates" "$ROOT/Resources" "$OUT/"
 cp "$ROOT/README.md" "$ROOT/LICENSE" "$ROOT/LICENSE-NOTICES.md" \
-   "$ROOT/THIRD-PARTY-LICENSES.md" "$ROOT/COPYRIGHT.md" "$OUT/"
+   "$ROOT/THIRD-PARTY-LICENSES.md" "$ROOT/COPYRIGHT.md" "$ROOT/NOTICE.md" "$ROOT/TRADEMARK.md" "$OUT/"
 cp -a "$ROOT/docs" "$OUT/"
 cat > "$OUT/StrataEditor.sh" <<'SH'
 #!/bin/sh

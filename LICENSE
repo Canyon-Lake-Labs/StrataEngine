@@ -17,9 +17,8 @@ first and get our permission in writing.
 
 This license applies only to the original material that Canyon Lake Labs owns and
 that is identified as CLL-licensed in NOTICE.md (the "Work"). It does not apply
-to Debian, KDE, or any other third-party component, or to any material under the
-GNU General Public License version 2 ("GPLv2") or another upstream license. Those
-components are governed only by their own licenses. See section 9.
+to any third-party component listed in NOTICE.md, or to any material under an
+upstream license. Those components are governed only by their own licenses. See section 9.
 
 If you do not agree to every term of this license, do not use the Work, and
 delete every copy you have. By using, copying, modifying, or distributing the
@@ -34,10 +33,10 @@ material that Canyon Lake Labs owns and identifies as licensed under this
 license, including every part of it, whether large or small. "Work" does not
 include Third-Party Components (section 9).
 
-"Third-Party Component" means any material in or distributed with an Aureon
-Linux release that is not owned by Canyon Lake Labs, including Debian packages,
-the Linux kernel, KDE software, Mesa, PipeWire, NetworkManager, Calamares,
-Flatpak, and any other component carrying its own copyright or license notice.
+"Third-Party Component" means any material in or distributed with a Strata Engine
+distribution that is not owned by Canyon Lake Labs, including GLFW, Dear ImGui,
+Lua, glad, stb, dr_libs, nlohmann/json, OpenAL, OpenGL, X11, the C++ runtime,
+and any other component carrying its own copyright or license notice.
 
 "Changed Version" means any material made by editing, adapting, translating,
 rewriting, porting, merging, linking, combining with, or otherwise building on
@@ -180,7 +179,7 @@ If you Distribute the Work, all of the following must be true:
       us within ten days of a written request.
 
   (i) Third-party compliance. You must comply with every license that applies to
-      Third-Party Components, including GPLv2. See section 9.
+      Third-Party Components, including their license texts. See section 9.
 
 
 4. NETWORK USE
@@ -234,7 +233,7 @@ You may not, and may not permit or assist any other person or entity to:
       (i) report a security issue privately to us, and (ii) make a truthful
       statement that applicable law requires you to make;
 
-  (i) use the names "Canyon Lake Labs," "Aureon Linux," "Aureon," or our logos
+  (i) use the names "Canyon Lake Labs," "Strata Engine," "Strata Engine," or our logos
       or product look and feel as the name, brand, or identifier of anything,
       except for honest attribution as required by section 3;
 
@@ -310,12 +309,12 @@ identify the Work and our contribution, and must satisfy any additional
 conditions we impose in writing.
 
 
-9. THIRD-PARTY COMPONENTS AND GPLv2
+9. THIRD-PARTY COMPONENTS
 
-Aureon Linux is distributed together with Third-Party Components, including
-Debian packages, the Linux kernel, KDE software, Mesa, PipeWire, NetworkManager,
-Calamares, and Flatpak, which are licensed under GPLv2, LGPL, MIT, BSD, and other
-licenses. Those components are separate programs and are not part of the Work
+Strata Engine is distributed together with Third-Party Components, including
+GLFW, Dear ImGui, Lua, glad, stb, dr_libs, nlohmann/json, OpenAL, the C++ runtime,
+OpenGL, X11, and other components, each under its own license (including zlib,
+MIT, public domain/CC0, Apache-2.0, LGPL and the GCC runtime exception). Those components are separate programs and are not part of the Work
 licensed under this license.
 
   (a) This license does not apply to any Third-Party Component, does not grant
@@ -326,7 +325,7 @@ licensed under this license.
       from us.
 
   (c) Nothing in this license limits, conditions, or restricts any right you
-      have under GPLv2 or any other third-party license, including the right to
+      have under any third-party license, including the right to
       use, modify, and redistribute those components, and the right to charge
       for distributing them.
 
@@ -334,7 +333,7 @@ licensed under this license.
       to that component, the Third-Party Component's license controls for that
       component.
 
-  (e) When you Distribute an Aureon Linux release, you must comply with the
+  (e) When you Distribute a Strata Engine release, you must comply with the
       licenses of the Third-Party Components, including providing corresponding
       source and license texts where required.
 
@@ -343,9 +342,20 @@ licensed under this license.
       whole, and no term of this license may be enforced against any person with
       respect to a Third-Party Component.
 
-  (g) "Debian," "KDE," "Linux," and other third-party names are the names of
+  (g) Third-party product names are the names of
       separate projects. Canyon Lake Labs is not affiliated with, endorsed by, or
-      sponsored by those projects. See TRADEMARK.md.
+      sponsored by those projects. See NOTICE.md.
+
+  (h) Games, scenes, assets, and other content created by you using Strata
+      Engine, and builds of that content, are your own work. Canyon Lake Labs
+      does not claim ownership of your game content. The StrataPlayer runtime
+      and exporter remain part of the Work and may be distributed only as
+      bundled with your game and only in object-code form, unless a separate
+      written agreement says otherwise. You may not distribute the editor or
+      engine source as part of that bundle. Ask us if you need different terms.
+
+  (i) This is a source-available license, not legal advice. Obtain counsel
+      review before a public binary release or commercial distribution.
 
 
 10. OWNERSHIP
@@ -563,8 +573,7 @@ conflicts with the text above, the text above controls.
   You may not reverse engineer it, rename it, relicense it, sell it, benchmark
   it, or build a competing product from it.
 
-  Debian, KDE, and other third-party parts keep their own licenses (GPLv2 and
-  others). Those licenses win for those parts, and you must follow them.
+  Third-party parts keep their own licenses. Those licenses win for those parts, and you must follow them.
 
   If you break any rule, your permission ends immediately, with no cure period,
   and you must delete every copy.
