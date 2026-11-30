@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: LicenseRef-CLL-2.0
+// Copyright (c) 2026 Canyon Lake Labs
 // Strata Engine - Canyon Lake Labs
 // Project templates: "Empty" and "Strata Test Chamber". Scripts are original Lua.
 #include "Editor/EditorApp.h"

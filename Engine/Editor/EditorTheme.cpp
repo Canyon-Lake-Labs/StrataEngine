@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: LicenseRef-CLL-2.0
+// Copyright (c) 2026 Canyon Lake Labs
 // Strata Engine - Canyon Lake Labs
 // Editor theming: dark / light / industrial presets with a user accent colour.
 #include "Editor/EditorApp.h"

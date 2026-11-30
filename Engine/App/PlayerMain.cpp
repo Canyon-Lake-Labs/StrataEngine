@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: LicenseRef-CLL-2.0
+// Copyright (c) 2026 Canyon Lake Labs
 // Strata Engine - Canyon Lake Labs
 // Standalone player: loads a .strataproj or .strscene and runs it without editor UI.
 #include "Assets/AssetManager.h"

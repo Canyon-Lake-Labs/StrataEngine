@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: LicenseRef-CLL-2.0
+// Copyright (c) 2026 Canyon Lake Labs
 // Strata Engine - Canyon Lake Labs
 // Editor entry: window/GL/ImGui setup, main loop, dockspace, misc panels, native dialogs.
 #include "Editor/EditorApp.h"

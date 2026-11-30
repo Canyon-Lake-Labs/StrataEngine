@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: LicenseRef-CLL-2.0
+// Copyright (c) 2026 Canyon Lake Labs
 // Strata Engine - Canyon Lake Labs
 // Developer console: toggled with ~, real commands, history, autocomplete, filter.
 #include "Editor/EditorApp.h"

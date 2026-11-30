@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: LicenseRef-CLL-2.0
+// Copyright (c) 2026 Canyon Lake Labs
 // Strata Engine - Canyon Lake Labs
 // 3D viewport: scene render, orbit/pan/zoom camera, picking, transform gizmos.
 #include "Editor/EditorApp.h"
