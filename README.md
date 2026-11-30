@@ -31,7 +31,7 @@ Editor: **Build > Export Standalone...** (or **Build & Run**). Headless: `Strata
 ./build-make/StrataPlayer <project.strataproj | scene.strscene> [--frames N]
 ./build-make/StrataTests
 ```
-Create a project from the "Strata Test Chamber" template in the editor's start screen, or open `Templates/test_chamber/test_chamber.strataproj`.
+Templates: **Empty**, **Basic 3D**, **First-Person Prototype**, **Third-Person Prototype**, and **Strata Test Chamber**. Open `Templates/test_chamber/test_chamber.strataproj` directly or create one from the editor start screen.
 
 ## Docs
 [ARCHITECTURE](ARCHITECTURE.md) · [ROADMAP](ROADMAP.md) · [CHANGELOG](CHANGELOG.md) · [verification](docs/verification.md) · [editor](docs/editor.md) · [project format](docs/project.md) · [scripting](docs/scripting.md) · [runtime](docs/runtime.md)

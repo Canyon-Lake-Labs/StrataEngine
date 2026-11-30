@@ -7,3 +7,7 @@ Layout: toolbar (Save/Undo/Redo, Play/Pause/Step, Move/Rotate/Scale, Global/Loca
 - Themes: Dark, Light, Industrial (Window menu).
 - Start screen: recent projects, open by path, create from template.
 - Flags: `--play`, `--frames N`, `--screenshot <png>`, `--export-templates <dir>`.
+
+## Templates
+
+The project manager exposes Empty, Basic 3D, First-Person Prototype, Third-Person Prototype, and Strata Test Chamber. Each is a real scene with editable objects and original scripts; the first-person and third-person templates use the Lua controller examples in `Assets/Scripts/`.
