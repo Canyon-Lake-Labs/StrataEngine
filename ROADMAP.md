@@ -1,16 +1,17 @@
 # Roadmap
 
-## Phase 1 (this release)
-Renderer, scene, assets, physics, Lua, audio, docking editor, Play/Pause/Stop, console, project manager, Test Chamber template, tests.
+## 0.1.0
+
+Renderer, scenes, assets, physics, Lua, audio, docking editor, Play/Pause/Stop, console, project manager, templates, tests, and standalone export.
 
 ## Next
-- SDK (planned, not started): templates, scripting API, importers, runtime export, C++/Lua modding, docs, and a separate game-runtime/output license before public game distribution. See [SDK.md](SDK.md).
-- Build menu: standalone export is implemented and tested; add Windows packaging polish.
-- Native file dialogs on Windows (Linux uses zenity/kdialog when present).
-- Gizmo hardening: rotate/scale testing and snapping edge cases.
+
+- Build the SDK described in [SDK.md](SDK.md): stable scripting API, importers, runtime export, C++/Lua modding, docs, and a separate game-runtime/output license.
+- Finish Windows packaging and test the Windows runtime.
+- Native Windows file dialogs.
+- More gizmo testing and snapping edge cases.
 - Prefabs, animation, skeletal meshes, PBR materials.
-- Script hot reload while playing and a script debugger.
-- Automated UI tests and a CI matrix.
-- Windows runtime verification (MinGW cross-compile already succeeds).
-- FBX/glTF/GLB importers, thumbnails, dependency tracking, and reimport settings.
-- Brush/CSG world editing beyond primitive objects.
+- Script hot reload and a script debugger.
+- UI tests and a CI build matrix.
+- FBX/glTF/GLB importers, thumbnails, and reimport settings.
+- Brush/CSG editing.

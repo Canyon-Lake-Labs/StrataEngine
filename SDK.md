@@ -1,15 +1,17 @@
-# Strata SDK (planned)
+# Strata SDK
 
-Status: **roadmap only. Nothing here is implemented yet.** Today the engine offers templates, Lua scripting, and standalone export (see [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md)); the SDK would package and formalize these.
+**Not built yet.** This is the SDK plan. The current engine already has templates, Lua scripting and standalone export.
 
-## Planned scope
-- **Project templates:** versioned, documented starting projects (extending the current Empty / Basic 3D / prototypes / Test Chamber).
-- **Scripting API:** a stable, versioned Lua API with reference docs and compatibility rules.
-- **Asset importers:** documented importer interfaces (glTF/GLB/FBX, textures, audio) and reimport settings.
-- **Runtime export:** supported, reproducible standalone builds per platform, built on the existing export path.
-- **C++/Lua modding:** a defined extension surface for C++ modules and Lua mods, with a stable-ABI/versioning policy to be decided.
-- **Docs:** getting-started, API reference, and sample projects.
-- **Licensing:** SDK terms and distribution rules, written with the engine license ([LICENSE](LICENSE)).
+## Planned contents
 
-## License requirement
-The engine's current license does not by itself grant rights to publicly distribute games built with it. **A separate game-runtime/output license must be defined and published before the SDK or exported runtimes are used for public game distribution.** The SDK should not be released as ready for distribution until that license exists.
+- Project templates with their own versioned project settings.
+- A stable Lua API with reference docs and compatibility rules.
+- Importers for glTF/GLB/FBX, textures and audio, with reimport settings.
+- Reproducible standalone builds for Windows and Linux.
+- A C++ module and Lua mod interface with a documented versioning policy.
+- Getting-started guides, API reference and sample projects.
+- SDK terms covering tools, mods and game distribution.
+
+## Licensing
+
+The engine license does not grant permission to publicly distribute exported games by itself. A separate game-runtime/output license has to exist before the SDK can be used for public game releases. See [LICENSE](LICENSE) and [NOTICE.md](NOTICE.md).

@@ -1,20 +1,20 @@
 # Architecture
 
-All code is in the `strata::` namespace and built into the static library `strata_engine`, linked by three executables: `StrataEditor`, `StrataPlayer`, `StrataTests`.
+Code lives in the `strata::` namespace and builds into `strata_engine`, which is linked by `StrataEditor`, `StrataPlayer` and `StrataTests`.
 
-| Directory | Responsibility |
+| Directory | Role |
 |---|---|
-| Engine/Core | Math (column-major Mat4, Quat), Log, Time, JSON helpers |
-| Engine/Platform | Window (GLFW), Input, filesystem helpers |
-| Engine/Renderer | GL 3.3 renderer: lit pass, shadow map, sky, grid, selection outline, line overlays, picking, framebuffers |
-| Engine/Scene | GameObject, Transform, Scene, `.strscene` JSON serialization, snapshots |
-| Engine/Components | MeshRenderer, Camera, Light, Rigidbody, Collider, AudioSource, Script |
-| Engine/Assets | AssetManager (meshes/textures/audio/scripts), OBJ loader, Project (`.strataproj`) |
-| Engine/Physics | Fixed-step rigid body solver, colliders, raycasts, collision events |
-| Engine/Audio | OpenAL playback; reports honestly when no device exists |
-| Engine/Scripting | Lua 5.4 host and the script API bindings |
-| Engine/Runtime | Play-mode driver: physics + scripts + audio over a Scene |
-| Engine/Editor | ImGui editor: one file per panel, console, project manager, templates |
-| Engine/App | `EditorMain`, `PlayerMain` entry points |
+| Engine/Core | Math, logging, time, JSON helpers, filesystem, jobs, UUIDs |
+| Engine/Platform | GLFW window, input, OS paths |
+| Engine/Renderer | OpenGL renderer: lit pass, shadow map, sky, grid, outline, picking, framebuffers |
+| Engine/Scene | Game objects, transform hierarchy, scenes, `.strscene` JSON, snapshots |
+| Engine/Components | Mesh, camera, light, rigidbody, box/sphere collider, audio, script |
+| Engine/Assets | Mesh/texture/audio/script cache, OBJ loader, projects |
+| Engine/Physics | Fixed-step bodies, colliders, raycasts, collision events |
+| Engine/Audio | OpenAL playback, reports when no device is present |
+| Engine/Scripting | Lua host and object/input/scene bindings |
+| Engine/Runtime | Play mode: physics, scripts and audio |
+| Engine/Editor | ImGui panels, console, project manager, templates |
+| Engine/App | `EditorMain` and `PlayerMain` |
 
-Data flow: the editor owns a `Scene`. Play takes a JSON snapshot, runs `Runtime::Update` each frame, and Stop restores the snapshot. Undo/redo uses the same snapshots, coalescing edits per interaction.
+The editor owns a `Scene`. Play mode stores a JSON snapshot, runs `Runtime::Update`, and Stop restores the snapshot. Undo/redo uses the same snapshots.

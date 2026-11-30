@@ -1,23 +1,25 @@
-# Development Status (0.1.0, Phase 1)
+# Development Status — 0.1.0
 
-## Verified in this environment (Linux, g++ 15.2, llvmpipe GL 4.5)
-- Full build succeeds; `StrataTests`: 30 tests, 0 failed.
-- `StrataEditor` opens a real window and renders the Test Chamber (lit meshes, shadows, sky, ImGui dock layout). Verified by an in-engine screenshot (`--screenshot`).
-- Play/Stop with snapshot restore, Lua scripts, and collision callbacks ran headlessly (`--play --frames N`).
-- `StrataPlayer` loads and runs a project.
-- `--export-templates` writes both templates.
-- `StrataEditor --export-project` produced a standalone folder whose `run.sh` launched the exported player (see docs/verification.md).
-- Opening a project selects the first root object.
+## Working
 
-## Known gaps
-- Windows **MinGW-w64 GCC 14 cross-compile succeeds** (PE32+ editor/player in `dist/windows/`). Windows runtime, MSVC, and the native Windows file dialog are not verified.
-- No audio output device in the test environment; the audio fallback path was exercised, real playback was not.
-- Build > Export Standalone / Build & Run are implemented and unit-tested (copy logic) and exercised once via the CLI on Linux; the menu items themselves, the native folder dialog, and Build & Run's process launch have not been exercised by a person. Windows export/launch (`run.bat`, CreateProcess) is unverified.
-- The CI workflow and MSVC/Windows presets have not been executed by us. The local MinGW cross-build has been executed.
-- Rotate/scale gizmos have had limited testing.
-- Interactive UI paths (drag-and-drop in the hierarchy, Create Child, browser rename/delete, the console's Tab completion, and so on) have not been exercised by a person.
-- On DISPLAY :0 here, X MIT-SHM raises a BadValue error; DISPLAY :1 works. It also appeared once, intermittently, on :1.
-- Physics is a simple custom solver, not a production engine.
+- Linux build and the editor.
+- `StrataTests`: 30 tests, 0 failed.
+- Scene view with lit meshes, shadows, sky, grid, picking and transform gizmos.
+- Hierarchy, Inspector, Project Browser and console.
+- Scene save/load, undo/redo, snapshots, and Play/Pause/Step/Stop.
+- Lua object scripts and collision callbacks.
+- Project templates: Empty, Basic 3D, First-Person Prototype, Third-Person Prototype, and Strata Test Chamber.
+- Standalone project export, including `run.sh`/`run.bat`.
+- Windows MinGW-w64 cross-compile. The editor and player link as PE32+ binaries.
 
-- Asset import supports geometry primitives and OBJ; FBX/glTF/GLB, thumbnail generation and full dependency tracking are not implemented.
-- Brush/CSG world editing and light baking are not implemented; primitive world building is functional.
+## Not finished
+
+- Windows runtime has not been run. MSVC, the native Windows file dialogs, and `run.bat` are also untested.
+- No audio device was available here, so playback was not heard. The no-device path works.
+- The Build menu, folder picker and Build & Run launch have not been clicked through in the UI. The export code and CLI were tested.
+- Rotate and scale gizmos need more testing.
+- Hierarchy drag-and-drop, Create Child, browser rename/delete and console tab completion have not been tried by hand.
+- Display `:0` hits an X MIT-SHM `BadValue`; `:1` works. It appeared once on `:1`.
+- Physics is a simple solver, not a production physics engine.
+- Imports cover built-in meshes and OBJ. FBX, glTF, GLB, thumbnails and dependency tracking are not implemented.
+- Brush/CSG editing and light baking are not implemented. Primitive world building works.
