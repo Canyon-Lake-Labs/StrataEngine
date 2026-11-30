@@ -119,19 +119,28 @@ bool Window::Create(const WindowDesc& desc) {
         if (png) {
             img = GLFWimage{iw, ih, png};
         } else {
-            // Mirrors Resources/Branding/strata-mark.svg: three flat offset slabs
-            // (orange, off-white, steel) on a transparent background.
+            // Mirrors Resources/Branding/strata-mark.svg: two flat triangular
+            // strata wedges (red above, blue below) on a transparent background.
             const int S = 32;
             pixels.assign(S * S, 0u);
-            struct Slab { float x, y, w, h; uint32_t c; };
-            const Slab slabs[3] = {   // 64-unit design grid; ABGR colours
-                {20, 6, 38, 14, 0xFF4279E8u}, {6, 25, 46, 14, 0xFFE6E6E6u}, {14, 44, 36, 14, 0xFF665E5Au}};
+            struct Tri { float ax, ay, bx, by, cx, cy; uint32_t c; };
+            const Tri tris[2] = {   // 64-unit design grid; ABGR colours
+                {20, 5, 58, 5, 20, 22, 0xFF4D48E5u},
+                {6, 42, 44, 42, 44, 25, 0xFFED6F2Fu}};
+            auto inside = [](const Tri& t, float px, float py) {
+                auto edge = [](float ax, float ay, float bx, float by, float px, float py) {
+                    return (px - ax) * (by - ay) - (py - ay) * (bx - ax);
+                };
+                float e0 = edge(t.ax, t.ay, t.bx, t.by, px, py);
+                float e1 = edge(t.bx, t.by, t.cx, t.cy, px, py);
+                float e2 = edge(t.cx, t.cy, t.ax, t.ay, px, py);
+                return (e0 >= 0 && e1 >= 0 && e2 >= 0) || (e0 <= 0 && e1 <= 0 && e2 <= 0);
+            };
             for (int y = 0; y < S; ++y) {
                 for (int x = 0; x < S; ++x) {
                     float fx = (x + 0.5f) * 2.0f, fy = (y + 0.5f) * 2.0f;
-                    for (const Slab& sl : slabs)
-                        if (fx >= sl.x && fx < sl.x + sl.w && fy >= sl.y && fy < sl.y + sl.h)
-                            pixels[y * S + x] = sl.c;
+                    for (const Tri& t : tris)
+                        if (inside(t, fx, fy)) pixels[y * S + x] = t.c;
                 }
             }
             img = GLFWimage{S, S, (unsigned char*)pixels.data()};

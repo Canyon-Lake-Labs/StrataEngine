@@ -2,7 +2,7 @@
 
 ![Strata Engine by Canyon Lake Labs](Resources/Branding/strata-banner.svg)
 
-*Original Canyon Lake Labs identity: three offset stacked strata slabs and a plain bold sans wordmark. Branding only; it says nothing about feature completeness. See [docs/branding.md](docs/branding.md).*
+*Original Canyon Lake Labs identity: two red/blue triangular strata wedges and a plain bold sans wordmark. Branding only; it says nothing about feature completeness. See [docs/branding.md](docs/branding.md).*
 
 Strata Engine is a native C++20 game engine and editor by Canyon Lake Labs. It uses OpenGL 3.3, Dear ImGui (docking), Lua 5.4 scripting, a built-in physics solver and OpenAL audio. It is not a web app.
 

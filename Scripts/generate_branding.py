@@ -18,22 +18,22 @@ OUT = os.path.join(HERE, "..", "Resources", "Branding")
 GLYPHS = os.path.join(HERE, "branding_glyphs.json")
 
 DARK = "#202124"
-ORANGE, OFFWHITE, STEEL = "#E87942", "#E6E6E6", "#5A5E66"
+RED, BLUE, OFFWHITE = "#E5484D", "#2F6FED", "#E6E6E6"
 
 # --- the mark (64x64 design grid) ---------------------------------------------
-# Three flat slabs with a different offset and length each, like layered rock.
-SLABS = [  # x, y, w, h
-    (20, 6, 38, 14),
-    (6, 25, 46, 14),
-    (14, 44, 36, 14),
+# Two flat triangular strata wedges: red above, blue below, with a clean gap.
+TRIANGLES = [
+    ((20, 5), (58, 5), (20, 22)),
+    ((6, 42), (44, 42), (44, 25)),
 ]
-SLAB_COLORS = (ORANGE, OFFWHITE, STEEL)
+MARK_COLORS = (RED, BLUE)
 
-def mark_rects(colors=SLAB_COLORS, cls=None, dx=0, dy=0, s=1.0):
+def mark_shapes(colors=MARK_COLORS, cls=None, dx=0, dy=0, s=1.0):
     out = []
-    for (x, y, w, h), c in zip(SLABS, colors):
+    for pts, c in zip(TRIANGLES, colors):
         a = f'class="{cls}"' if cls else f'fill="{c}"'
-        out.append(f'<rect {a} x="{(x*s+dx):g}" y="{(y*s+dy):g}" width="{(w*s):g}" height="{(h*s):g}"/>')
+        coords = " ".join(f"{(x*s+dx):g},{(y*s+dy):g}" for x, y in pts)
+        out.append(f'<polygon {a} points="{coords}"/>')
     return "".join(out)
 
 # --- glyph outlines ------------------------------------------------------------
@@ -96,15 +96,15 @@ def text_path(s, x, baseline, cap, track=0.0, fill=None, cls=None):
     return f'<path {a} d="{path}"/>'
 
 # --- layouts -------------------------------------------------------------------
-# Lockup on the mark's 64-unit grid: STRATA cap top aligns with the top slab,
-# ENGINE baseline with the bottom slab.
+# Lockup on the mark's 64-unit grid: STRATA cap top aligns with the top triangle,
+# ENGINE baseline with the bottom triangle.
 STRATA_CAP, ENGINE_CAP, ENGINE_TRACK, TEXT_X = 33, 14, 0.16, 80
 
-def lockup(dx, dy, s, c_main=OFFWHITE, c_sub=OFFWHITE, colors=SLAB_COLORS, cls_main=None, cls_sub=None, cls_mark=None):
+def lockup(dx, dy, s, c_main=OFFWHITE, c_sub=OFFWHITE, colors=MARK_COLORS, cls_main=None, cls_sub=None, cls_mark=None):
     w_strata = text_width("STRATA", STRATA_CAP, 0.02)
     w_engine = text_width("ENGINE", ENGINE_CAP, ENGINE_TRACK)
     track_e = ENGINE_TRACK
-    parts = [mark_rects(colors, cls_mark, dx, dy, s)]
+    parts = [mark_shapes(colors, cls_mark, dx, dy, s)]
     # transform text coordinates through a group so path data stays on the 64 grid
     t = (f'<g transform="translate({_n(dx)} {_n(dy)}) scale({_n(s)})">'
          + text_path("STRATA", TEXT_X, 6 + STRATA_CAP, STRATA_CAP, 0.02, c_main, cls_main)
@@ -121,7 +121,7 @@ def write(name, content):
 
 def main():
     os.makedirs(OUT, exist_ok=True)
-    write("strata-mark.svg", svg(64, 64, mark_rects(), "Strata Engine mark"))
+    write("strata-mark.svg", svg(64, 64, mark_shapes(), "Strata Engine mark"))
 
     body, w = lockup(0, 0, 1.0)
     W = int(w + 0.999)
