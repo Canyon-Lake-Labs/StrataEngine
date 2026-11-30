@@ -100,11 +100,35 @@ BuildResult ExportStandalone(const Project& project, const fs::Path& destDir, co
     if (!fs::WriteText(r.launcherUnix, sh)) return Fail("cannot write " + r.launcherUnix.string());
     fs::SetExecutable(r.launcherUnix);
 
+    // A Linux player cannot be launched by a Windows batch file. Keep run.bat
+    // explicit instead of silently generating a broken command.
+    std::string lowerPlayer = playerName;
+    std::transform(lowerPlayer.begin(), lowerPlayer.end(), lowerPlayer.begin(),
+                   [](unsigned char c) { return (char)std::tolower(c); });
+    bool windowsPlayer = lowerPlayer.size() >= 4 && lowerPlayer.substr(lowerPlayer.size() - 4) == ".exe";
     r.launcherWindows = dest / "run.bat";
-    std::string bat = "@echo off\r\n"
-                      "cd /d \"%~dp0\"\r\n"
-                      "\"" + playerName + "\" \"" + projName + "\" %*\r\n";
+    std::string bat;
+    if (windowsPlayer) {
+        bat = "@echo off\r\n"
+              "cd /d \"%~dp0\"\r\n"
+              "\"" + playerName + "\" \"" + projName + "\" %*\r\n";
+    } else {
+        bat = "@echo off\r\n"
+              "echo This export contains a Linux player; use run.sh, or export with the Windows build.\r\n"
+              "exit /b 1\r\n";
+    }
     if (!fs::WriteText(r.launcherWindows, bat)) return Fail("cannot write " + r.launcherWindows.string());
+
+#if defined(_WIN32)
+    // MinGW builds use these runtime DLLs; copy them next to the player so the
+    // exported folder is genuinely standalone.
+    const char* runtimeDlls[] = {"libgcc_s_seh-1.dll", "libstdc++-6.dll", "libwinpthread-1.dll"};
+    for (const char* dll : runtimeDlls) {
+        fs::Path src = playerExe.parent_path() / dll;
+        if (fs::IsFile(src) && !copyFile(src, dest / dll))
+            return Fail(std::string("cannot copy Windows runtime ") + dll + ": " + ec.message());
+    }
+#endif
 
     r.ok = true;
     return r;

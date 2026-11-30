@@ -102,7 +102,8 @@ TEST(build_export_copies_project_assets_player_launchers) {
     CHECK(sh.find("./FakePlayer") != std::string::npos && sh.find("Demo.strataproj") != std::string::npos);
     CHECK(sh.rfind("#!/bin/sh", 0) == 0);
     std::string bat = fs::ReadText(dest / "run.bat");
-    CHECK(bat.find("FakePlayer") != std::string::npos && bat.find("\r\n") != std::string::npos);
+    CHECK(bat.find("\r\n") != std::string::npos);
+    CHECK(bat.find("Linux player") != std::string::npos || bat.find("FakePlayer") != std::string::npos);
     // Exported project loads standalone, with no editor files involved.
     Project loaded; std::string err;
     CHECK(Project::Load(dest / "Demo.strataproj", loaded, &err));

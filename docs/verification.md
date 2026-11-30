@@ -45,7 +45,7 @@ cmake -S . -B build-win -G "Unix Makefiles" \
   -DCMAKE_BUILD_TYPE=Release -DSTRATA_BUILD_TESTS=OFF
 cmake --build build-win -j4
 ```
-Result: `build-win/StrataEditor.exe` and `build-win/StrataPlayer.exe` linked as PE32+ x86-64. This proves the source compiles/links with MinGW, **not** that the Windows GUI, OpenGL driver, audio, or launchers work.
+Result: `build-win/StrataEditor.exe` and `build-win/StrataPlayer.exe` linked as PE32+ x86-64. The required `libgcc_s_seh-1.dll`, `libstdc++-6.dll` and `libwinpthread-1.dll` are placed in `dist/windows/` for a portable Win64 folder. This proves the source compiles/links with MinGW, **not** that the Windows GUI, OpenGL driver, audio, or launchers work.
 
 ## Not verified
 - Windows runtime, `run.bat`, CreateProcess launch in Build & Run, MSVC, and the CI workflow (never executed).
