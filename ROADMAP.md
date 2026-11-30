@@ -6,7 +6,7 @@ Renderer, scenes, assets, physics, Lua, audio, docking editor, Play/Pause/Stop, 
 
 ## Next
 
-- Build the SDK described in [SDK.md](SDK.md): stable scripting API, importers, runtime export, C++/Lua modding, docs, and a separate game-runtime/output license.
+- Build the SDK described in [SDK.md](SDK.md): stable scripting API, importers, runtime export, C++/Lua modding, docs, and SDK terms for modding and source access.
 - Finish Windows packaging and test the Windows runtime.
 - Native Windows file dialogs.
 - More gizmo testing and snapping edge cases.

@@ -10,9 +10,9 @@ READ THIS FIRST
 
 This is not an open-source license. It is a source-available, all-rights-reserved
 license. It is not approved by the Open Source Initiative. No permission is
-granted except the narrow permissions stated below. If you want to do anything
-this license does not expressly permit, stop and ask Canyon Lake Labs for written
-permission first.
+granted except the narrow permissions stated below and the Game Build permission
+in section 11. If you want to do anything this license does not expressly permit,
+stop and ask Canyon Lake Labs for written permission first.
 
 This license applies only to the original material that Canyon Lake Labs owns
 and identifies as CLL-licensed in NOTICE.md (the "Work"). It does not apply to
@@ -182,7 +182,47 @@ interest in the Work and all intellectual-property rights, and reserves every
 right not expressly granted. No trademark, patent, or other license is granted
 by implication, estoppel, or exhaustion.
 
-11. GENERAL
+11. GAME BUILDS
+
+Notwithstanding Sections 2, 3(a), 3(f) and 4, you may make, publish, sell,
+license released copies of, and distribute compiled Game Builds under this
+section. This is the only exception for distributing or commercially exploiting
+the Work.
+
+  (a) "Game Build" means a compiled executable or packaged build of a game
+      created by you with the Work, including the compiled Strata runtime and
+      your game content. A Game Build does not include the Work's source code,
+      editor, SDK, build scripts, tools, or a standalone runtime distribution.
+
+  (b) You may sell Game Builds, including paid games, DLC, and paid updates, on
+      any storefront or directly. No royalty or fee is owed to Canyon Lake Labs.
+
+  (c) Every Game Build and its store page must credit the engine clearly:
+      "Made with Strata Engine by Canyon Lake Labs". Put it in the credits or
+      About screen and in the store listing description. You may not imply that
+      Canyon Lake Labs endorses or supports your game.
+
+  (d) Game Builds must be distributed in compiled form. Do not distribute the
+      Work's source code, editor, SDK, build scripts, engine libraries as
+      separate files, or the standalone StrataPlayer. Game content that you own,
+      including scripts and assets, may be included only as part of the Game
+      Build and only as needed for the game to run.
+
+  (e) You retain ownership of your game content. Canyon Lake Labs does not claim
+      ownership of your game, characters, levels, art, audio, writing, or other
+      content you create.
+
+  (f) The permission for a compliant Game Build is perpetual and irrevocable.
+      It ends only if you materially breach this section; in that case you must
+      stop distributing the noncompliant build and fix or withdraw it. Builds
+      already sold do not entitle you to keep using the Work for new builds
+      after termination.
+
+  (g) You must comply with all third-party licenses and notices in the Game
+      Build. Do not use the Work or a Game Build to build a competing engine,
+      editor, SDK, or API-compatible runtime.
+
+12. GENERAL
 
 This license and NOTICE.md are the entire agreement about the Work. If a provision
 is unenforceable, it is modified only as much as necessary, and the remainder

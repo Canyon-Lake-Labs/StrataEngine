@@ -5,8 +5,10 @@
 This repository is source-available under **The CLL Derivative-AfterLicense License,
 Version 1.0** (`SPDX-License-Identifier: LicenseRef-CLL-Derivative-AfterLicense-1.0`). The complete
 project-specific text is in [LICENSE](LICENSE). **This is not an open-source
-license.** Commercial use, AI/ML use, public forks, and redistribution of
-modified versions are restricted; read the license before using the Work.
+license.** Commercial use of the engine, AI/ML use, public forks, and
+redistribution of modified engine source are restricted. Selling and publishing
+compiled games is allowed under section 11 of the license with the required
+credit.
 
 ## The Work
 
@@ -30,9 +32,10 @@ or interface artwork is included.
 ## Outputs
 
 Games, scenes, and assets created by users with Strata Engine remain the user's
-own content. The StrataPlayer/exporter runtime is part of the Work. This
-license grants no right to distribute the runtime or any Derivative; separate
-written permission is required for commercial or public binary distribution.
+own content. You may publish and sell compiled Game Builds under section 11 of
+the license, provided every release credits "Made with Strata Engine by Canyon
+Lake Labs" and does not distribute engine source, the editor, the SDK, or a
+standalone runtime.
 
 ## Trademarks
 

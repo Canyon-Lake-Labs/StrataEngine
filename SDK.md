@@ -14,4 +14,4 @@
 
 ## Licensing
 
-The engine license does not grant permission to publicly distribute exported games by itself. A separate game-runtime/output license has to exist before the SDK can be used for public game releases. See [LICENSE](LICENSE) and [NOTICE.md](NOTICE.md).
+The license now allows publishing and selling compiled games with the required credit. The SDK still needs its own terms for source access, modding and redistribution beyond compiled Game Builds. See [LICENSE](LICENSE) section 11 and [NOTICE.md](NOTICE.md).

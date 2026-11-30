@@ -56,4 +56,4 @@ Templates: Empty, Basic 3D, First-Person Prototype, Third-Person Prototype, and 
 
 ## License
 
-The original code uses the [CLL Derivative-AfterLicense 1.0](LICENSE). Scope is defined in [NOTICE.md](NOTICE.md) and ownership in [COPYRIGHT.md](COPYRIGHT.md). Third-party code keeps its own licenses: [THIRD-PARTY-LICENSES.md](THIRD-PARTY-LICENSES.md) and [LICENSE-NOTICES.md](LICENSE-NOTICES.md).
+The original code uses the [CLL Derivative-AfterLicense 1.0](LICENSE). You can publish and sell compiled games made with Strata; credit “Made with Strata Engine by Canyon Lake Labs.” Engine source, the editor, the SDK and standalone runtime distribution are not included in that permission. Scope is defined in [NOTICE.md](NOTICE.md) and ownership in [COPYRIGHT.md](COPYRIGHT.md). Third-party code keeps its own licenses: [THIRD-PARTY-LICENSES.md](THIRD-PARTY-LICENSES.md) and [LICENSE-NOTICES.md](LICENSE-NOTICES.md).
