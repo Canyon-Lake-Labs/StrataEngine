@@ -124,9 +124,9 @@ bool Window::Create(const WindowDesc& desc) {
             const int S = 32;
             pixels.assign(S * S, 0u);
             struct Tri { float ax, ay, bx, by, cx, cy; uint32_t c; };
-            const Tri tris[2] = {   // 64-unit design grid; ABGR colours
-                {20, 5, 58, 5, 20, 22, 0xFF4D48E5u},
-                {6, 42, 44, 42, 44, 25, 0xFFED6F2Fu}};
+            const Tri tris[2] = {   // scaled 64-unit design grid; ABGR colours
+                {19, 5.75f, 62.7f, 5.75f, 19, 25.3f, 0xFF4D48E5u},
+                {2.9f, 48.3f, 46.6f, 48.3f, 46.6f, 28.75f, 0xFFED6F2Fu}};
             auto inside = [](const Tri& t, float px, float py) {
                 auto edge = [](float ax, float ay, float bx, float by, float px, float py) {
                     return (px - ax) * (by - ay) - (py - ay) * (bx - ax);

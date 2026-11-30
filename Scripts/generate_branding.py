@@ -27,12 +27,14 @@ TRIANGLES = [
     ((6, 42), (44, 42), (44, 25)),
 ]
 MARK_COLORS = (RED, BLUE)
+MARK_SCALE = 1.15  # slightly larger mark; the wordmark stays unchanged
+MARK_OFFSET_X = -4.0
 
 def mark_shapes(colors=MARK_COLORS, cls=None, dx=0, dy=0, s=1.0):
     out = []
     for pts, c in zip(TRIANGLES, colors):
         a = f'class="{cls}"' if cls else f'fill="{c}"'
-        coords = " ".join(f"{(x*s+dx):g},{(y*s+dy):g}" for x, y in pts)
+        coords = " ".join(f"{(x*s*MARK_SCALE+dx+MARK_OFFSET_X*s):g},{(y*s*MARK_SCALE+dy):g}" for x, y in pts)
         out.append(f'<polygon {a} points="{coords}"/>')
     return "".join(out)
 
