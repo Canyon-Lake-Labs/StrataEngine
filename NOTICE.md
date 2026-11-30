@@ -31,9 +31,8 @@ or interface artwork is included.
 
 Games, scenes, and assets created by users with Strata Engine remain the user's
 own content. The StrataPlayer/exporter runtime is part of the Work. This
-license grants no right to distribute the runtime or any Derivative; a separate
-written permission is required. Commercial or public binary distribution
-requires counsel review and, where applicable, written permission.
+license grants no right to distribute the runtime or any Derivative; separate
+written permission is required for commercial or public binary distribution.
 
 ## Trademarks
 
