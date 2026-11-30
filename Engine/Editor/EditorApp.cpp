@@ -139,6 +139,40 @@ void EditorApp::DrawMisc() {
         }
         ImGui::End();
     }
+    if (showUpdater) {
+        if (ImGui::Begin("Editor Updates", &showUpdater, ImGuiWindowFlags_AlwaysAutoResize)) {
+            ImGui::Text("Current version: %s", CurrentVersion().c_str());
+            if (ImGui::Button("Check for Updates")) updateInfo = CheckForUpdates();
+            if (updateInfo.checked) {
+                if (!updateInfo.ok) {
+                    ImGui::TextColored(ImVec4(1, 0.45f, 0.35f, 1), "%s", updateInfo.error.c_str());
+                } else {
+                    ImGui::Text("Latest release: %s", updateInfo.latest.c_str());
+                    ImGui::TextColored(updateInfo.available ? ImVec4(1, 0.72f, 0.25f, 1) : ImVec4(0.5f, 0.9f, 0.6f, 1),
+                                       "%s", updateInfo.available ? "An update is available." : "You are up to date.");
+                    if (ImGui::Button("Open Releases Page")) OpenUpdateUrl(updateInfo.url);
+                    if (!updateInfo.notes.empty()) {
+                        ImGui::Separator();
+                        ImGui::TextWrapped("%s", updateInfo.notes.c_str());
+                    }
+                }
+            } else {
+                ImGui::TextDisabled("The updater checks the public GitHub release endpoint.");
+            }
+        }
+        ImGui::End();
+    }
+    if (showFgd) {
+        if (ImGui::Begin("FGD Entity Classes", &showFgd, ImGuiWindowFlags_AlwaysAutoResize)) {
+            if (fgdEntities.empty()) ImGui::TextDisabled("File > Import FGD... to load entity schemas.");
+            for (const auto& e : fgdEntities) {
+                std::string label = std::string(e.solid ? "[Solid] " : "[Point] ") + e.classname;
+                if (ImGui::Button(label.c_str())) CreateFgdEntity(e);
+                if (!e.description.empty()) { ImGui::SameLine(); ImGui::TextDisabled("%s", e.description.c_str()); }
+            }
+        }
+        ImGui::End();
+    }
     if (showStats) {
         if (ImGui::Begin("Stats", &showStats, ImGuiWindowFlags_AlwaysAutoResize)) {
             ImGui::Text("FPS: %.1f (%.2f ms)", fps, fps > 0 ? 1000.0f / fps : 0.0f);

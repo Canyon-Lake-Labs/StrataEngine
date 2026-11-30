@@ -374,6 +374,21 @@ void EditorApp::DrawInspector() {
                 ImGui::TextDisabled("Inputs: Enable, Disable, Kill, TurnOn, TurnOff, SetPosition, SetVelocity, AddVelocity, SetAngularVelocity");
                 break;
             }
+            case ComponentType::Displacement: {
+                auto* d = static_cast<DisplacementComponent*>(c);
+                int oldRes = d->resolution;
+                ed |= ImGui::DragInt("Resolution", &d->resolution, 1.0f, 2, 129);
+                ed |= ImGui::DragFloat("Size X", &d->sizeX, 0.1f, 1.0f, 512.0f);
+                ed |= ImGui::DragFloat("Size Z", &d->sizeZ, 0.1f, 1.0f, 512.0f);
+                ed |= ImGui::DragFloat("Height Scale", &d->heightScale, 0.05f, 0.0f, 64.0f);
+                ed |= ColorVec3("Albedo", d->material.albedo);
+                ed |= ImGui::SliderFloat("Metallic", &d->material.metallic, 0, 1);
+                ed |= ImGui::SliderFloat("Roughness", &d->material.roughness, 0, 1);
+                if (d->resolution != oldRes) d->MarkDirty();
+                if (ImGui::Button("Regenerate Surface")) d->MarkDirty();
+                ImGui::TextDisabled("%d x %d height field", d->resolution, d->resolution);
+                break;
+            }
             case ComponentType::Count:
                 break;
             }

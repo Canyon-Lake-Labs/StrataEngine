@@ -2,13 +2,15 @@
 // Copyright (c) 2026 Canyon Lake Labs
 // Strata Engine - Canyon Lake Labs
 #include "Components/Component.h"
+#include "Renderer/Mesh.h"
 #include <cstring>
+#include <cmath>
 
 namespace strata {
 
 static const char* kNames[] = {"MeshRenderer", "Camera",      "Light",  "Rigidbody",
                                "BoxCollider",  "SphereCollider", "AudioSource", "Script",
-                               "Weapon", "Menu", "Entity I/O"};
+                               "Weapon", "Menu", "Entity I/O", "Displacement"};
 
 const char* ComponentTypeName(ComponentType t) {
     int i = (int)t;
@@ -34,6 +36,7 @@ std::unique_ptr<Component> CreateComponent(ComponentType t) {
     case ComponentType::Weapon: return std::make_unique<WeaponComponent>();
     case ComponentType::Menu: return std::make_unique<MenuComponent>();
     case ComponentType::EntityIO: return std::make_unique<EntityIOComponent>();
+    case ComponentType::Displacement: return std::make_unique<DisplacementComponent>();
     case ComponentType::Count: break;
     }
     return nullptr;
@@ -62,6 +65,15 @@ std::unique_ptr<Component> ScriptComponent::Clone() const {
     c->lastError.clear();
     return c;
 }
+DisplacementComponent::DisplacementComponent() = default;
+DisplacementComponent::~DisplacementComponent() = default;
+std::unique_ptr<Component> DisplacementComponent::Clone() const {
+    auto c = std::make_unique<DisplacementComponent>(*this);
+    c->mesh.reset();
+    c->dirty = true;
+    return c;
+}
+
 std::unique_ptr<Component> EntityIOComponent::Clone() const {
     auto c = std::make_unique<EntityIOComponent>(*this);
     c->fired = false;
@@ -288,6 +300,60 @@ void WeaponComponent::FromJson(const Json& j) {
     beamColor = GetVec3(j, "beamColor", beamColor);
     crosshair = GetOr(j, "crosshair", true);
     ammoInClip = defaultClip;
+}
+
+// --- Displacement -----------------------------------------------------------
+Json DisplacementComponent::ToJson() const {
+    return Json{{"resolution", resolution}, {"sizeX", sizeX}, {"sizeZ", sizeZ},
+                {"heightScale", heightScale}, {"heights", heights},
+                {"albedo", strata::ToJson(material.albedo)}, {"metallic", material.metallic},
+                {"roughness", material.roughness}};
+}
+void DisplacementComponent::FromJson(const Json& j) {
+    resolution = Clamp(GetOr(j, "resolution", 17), 2, 257);
+    sizeX = GetOr(j, "sizeX", 16.0f);
+    sizeZ = GetOr(j, "sizeZ", 16.0f);
+    heightScale = GetOr(j, "heightScale", 2.0f);
+    material.albedo = GetVec3(j, "albedo", Vec3(0.42f, 0.47f, 0.36f));
+    material.metallic = GetOr(j, "metallic", 0.0f);
+    material.roughness = GetOr(j, "roughness", 0.9f);
+    heights.clear();
+    if (j.contains("heights") && j["heights"].is_array())
+        for (const auto& h : j["heights"]) if (h.is_number()) heights.push_back(h.get<float>());
+    dirty = true;
+}
+void DisplacementComponent::EnsureMesh() {
+    if (!dirty && mesh) return;
+    dirty = false;
+    resolution = Clamp(resolution, 2, 257);
+    const int n = resolution;
+    if ((int)heights.size() != n * n) {
+        heights.assign((size_t)n * n, 0.0f);
+        for (int z = 0; z < n; ++z)
+            for (int x = 0; x < n; ++x) {
+                float u = (float)x / (n - 1), v = (float)z / (n - 1);
+                heights[(size_t)z * n + x] = std::sin(u * 6.2831853f) * std::cos(v * 6.2831853f) * 0.5f;
+            }
+    }
+    std::vector<Vertex> verts;
+    std::vector<uint32_t> idx;
+    verts.reserve((size_t)n * n);
+    for (int z = 0; z < n; ++z) {
+        for (int x = 0; x < n; ++x) {
+            float u = (float)x / (n - 1), v = (float)z / (n - 1);
+            float h = heights[(size_t)z * n + x] * heightScale;
+            verts.push_back({{(u - 0.5f) * sizeX, h, (v - 0.5f) * sizeZ}, {0, 1, 0}, {u, v}});
+        }
+    }
+    for (int z = 0; z < n - 1; ++z)
+        for (int x = 0; x < n - 1; ++x) {
+            uint32_t a = (uint32_t)(z * n + x), b = a + (uint32_t)n;
+            idx.insert(idx.end(), {a, b, a + 1, a + 1, b, b + 1});
+        }
+    if (!mesh) mesh = std::make_shared<Mesh>();
+    mesh->name = "builtin:displacement";
+    mesh->SetData(std::move(verts), std::move(idx));
+    mesh->RecomputeNormals();
 }
 
 // --- Entity I/O -------------------------------------------------------------

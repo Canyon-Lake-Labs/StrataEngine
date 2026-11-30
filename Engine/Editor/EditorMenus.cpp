@@ -45,6 +45,8 @@ void EditorApp::DrawMenuBar() {
         if (ImGui::MenuItem("New Scene", "Ctrl+N", false, inProject && editing)) NewScene();
         if (ImGui::MenuItem("Save Scene", "Ctrl+S", false, inProject && editing)) SaveScene();
         if (ImGui::MenuItem("Import VMF...", nullptr, false, inProject && editing)) ImportVmf();
+        if (ImGui::MenuItem("Import FGD...", nullptr, false, editing)) ImportFgd();
+        if (ImGui::MenuItem("FGD Entity Classes", nullptr, &showFgd, editing)) {}
         if (ImGui::MenuItem("Close Project", nullptr, false, inProject)) CloseProject();
         ImGui::Separator();
         if (ImGui::MenuItem("Exit")) quit = true;
@@ -81,6 +83,7 @@ void EditorApp::DrawMenuBar() {
             if (ImGui::MenuItem("Sphere")) CreateObject("sphere");
             if (ImGui::MenuItem("Cylinder")) CreateObject("cylinder");
             if (ImGui::MenuItem("Plane")) CreateObject("plane");
+            if (ImGui::MenuItem("Displacement / Terrain")) CreateObject("displacement");
             ImGui::EndMenu();
         }
         if (ImGui::BeginMenu("Light", e)) {
@@ -180,6 +183,7 @@ void EditorApp::DrawMenuBar() {
         ImGui::EndMenu();
     }
     if (ImGui::BeginMenu("Help")) {
+        if (ImGui::MenuItem("Check for Updates...")) showUpdater = true;
         if (ImGui::MenuItem("About Strata Engine")) showAbout = true;
         ImGui::EndMenu();
     }

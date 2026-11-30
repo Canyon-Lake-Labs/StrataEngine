@@ -3,11 +3,37 @@
 // Strata Engine - Canyon Lake Labs
 #include "TestFramework.h"
 #include "Map/Csg.h"
+#include "Map/Fgd.h"
 #include "Map/Vmf.h"
+#include "Renderer/Mesh.h"
 #include "Runtime/Runtime.h"
 #include "Scene/Scene.h"
 
 using namespace strata;
+
+TEST(displacement_generates_heightfield_mesh) {
+    DisplacementComponent d;
+    d.resolution = 9;
+    d.sizeX = 8.0f; d.sizeZ = 6.0f;
+    d.EnsureMesh();
+    CHECK(d.GetMesh() != nullptr);
+    CHECK(d.GetMesh() && d.GetMesh()->Vertices().size() == 81);
+    CHECK(d.GetMesh() && d.GetMesh()->Indices().size() == 8 * 8 * 6);
+}
+
+TEST(fgd_parses_point_and_solid_classes) {
+    const char* fgd =
+        "@PointClass base(Targetname, Angles) = light : \"A light entity.\"\n"
+        "@SolidClass base(Targetname) = func_brush : \"A brush entity.\"\n";
+    std::vector<FgdEntity> out;
+    std::string err;
+    CHECK(LoadFgdText(fgd, out, &err));
+    CHECK(out.size() == 2);
+    CHECK(out[0].classname == "light");
+    CHECK(out[0].point);
+    CHECK(out[1].classname == "func_brush");
+    CHECK(out[1].solid);
+}
 
 TEST(csg_box_subtraction_volume) {
     AABB target(Vec3(0, 0, 0), Vec3(2, 2, 2));

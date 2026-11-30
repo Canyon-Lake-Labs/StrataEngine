@@ -7,6 +7,7 @@
 #include "Core/Log.h"
 #include "Core/Time.h"
 #include "Map/Csg.h"
+#include "Map/Fgd.h"
 #include "Map/Vmf.h"
 #include "Physics/Physics.h"
 #include <algorithm>
@@ -143,6 +144,34 @@ void EditorApp::ImportVmf() {
     MarkEdited();
     ResetHistory();
     STRATA_INFO("Imported VMF '{}'", path);
+}
+
+void EditorApp::ImportFgd() {
+    std::string path = NativeDialog(false, false, "Import FGD");
+    if (path.empty()) return;
+    std::vector<FgdEntity> entities;
+    std::string error;
+    if (!LoadFgdFile(path, entities, &error)) {
+        STRATA_ERROR("FGD import failed: {}", error);
+        return;
+    }
+    fgdEntities = std::move(entities);
+    showFgd = true;
+    STRATA_INFO("Imported {} FGD entity classes", fgdEntities.size());
+}
+
+void EditorApp::CreateFgdEntity(const FgdEntity& entity) {
+    if (play != PlayState::Edit) return;
+    GameObject* o = scene.CreateObject(scene.UniqueName(entity.classname));
+    o->transform.position = PlacementPoint();
+    auto* io = o->Add<EntityIOComponent>();
+    io->targetName = o->name;
+    if (entity.solid) {
+        auto* box = o->Add<BoxCollider>();
+        box->isTrigger = false;
+    }
+    scene.Select(o);
+    MarkEdited();
 }
 
 void EditorApp::CreateScriptAsset(bool gdscript) {
@@ -343,6 +372,13 @@ GameObject* EditorApp::CreateObject(const std::string& kind) {
         io->targetName = o->name;
         auto* box = o->Add<BoxCollider>();
         box->isTrigger = true;
+        o->transform.position = base;
+    } else if (kind == "displacement") {
+        o = scene.CreateObject(scene.UniqueName("Displacement"));
+        auto* d = o->Add<DisplacementComponent>();
+        d->sizeX = 16.0f; d->sizeZ = 16.0f; d->heightScale = 2.0f;
+        d->material.albedo = {0.42f, 0.47f, 0.36f};
+        d->material.roughness = 0.9f;
         o->transform.position = base;
     } else if (kind == "game_menu") {
         o = scene.CreateObject(scene.UniqueName("Game Menu"));

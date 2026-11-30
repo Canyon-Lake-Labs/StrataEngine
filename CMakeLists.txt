@@ -137,6 +137,10 @@ add_executable(StrataEditor Engine/App/EditorMain.cpp)
 target_link_libraries(StrataEditor PRIVATE strata_engine)
 set_target_properties(StrataEditor PROPERTIES OUTPUT_NAME "StrataEditor")
 
+add_executable(StrataHub Engine/App/HubMain.cpp)
+target_link_libraries(StrataHub PRIVATE strata_engine)
+set_target_properties(StrataHub PROPERTIES OUTPUT_NAME "StrataHub")
+
 if(STRATA_BUILD_PLAYER)
   add_executable(StrataPlayer Engine/App/PlayerMain.cpp)
   target_link_libraries(StrataPlayer PRIVATE strata_engine)
@@ -165,7 +169,7 @@ endif()
 # ---------------------------------------------------------------------------
 # Install
 # ---------------------------------------------------------------------------
-install(TARGETS StrataEditor RUNTIME DESTINATION .)
+install(TARGETS StrataEditor StrataHub RUNTIME DESTINATION .)
 if(STRATA_BUILD_PLAYER)
   install(TARGETS StrataPlayer RUNTIME DESTINATION .)
 endif()

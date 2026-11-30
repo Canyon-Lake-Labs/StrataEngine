@@ -5,6 +5,8 @@
 
 #include "Assets/AssetManager.h"
 #include "Assets/Project.h"
+#include "Core/Updater.h"
+#include "Map/Fgd.h"
 #include "Platform/Window.h"
 #include "Renderer/Camera.h"
 #include "Renderer/Framebuffer.h"
@@ -72,6 +74,10 @@ public:
     // --- Panels
     bool showHierarchy = true, showInspector = true, showBrowser = true, showProjectSettings = false;
     bool showAbout = false, showPhysicsSettings = false, showStats = false;
+    bool showUpdater = false;
+    UpdateInfo updateInfo;
+    bool showFgd = false;
+    std::vector<FgdEntity> fgdEntities;
     bool showScriptEditor = false;
     std::string scriptEditorPath;
     std::string scriptEditorText;
@@ -100,6 +106,8 @@ public:
     void Undo();
     void Redo();
     void ImportVmf();
+    void ImportFgd();
+    void CreateFgdEntity(const FgdEntity& entity);
     GameObject* CreateObject(const std::string& kind);
     GameObject* CreateObjectAt(const std::string& kind, const Vec3& position);
     GameObject* CreateBlock(const Vec3& a, const Vec3& b);

@@ -23,9 +23,11 @@ void SetMat3(const Shader& s, const char* name, const Mat3& m) {
 
 struct Drawable {
     GameObject* obj;
-    MeshRenderer* mr;
     Mesh* mesh;
     Mat4 world;
+    Material material;
+    bool castShadows = true;
+    bool receiveShadows = true;
 };
 
 std::vector<Drawable> Collect(Scene& scene, bool forRender) {
@@ -35,11 +37,24 @@ std::vector<Drawable> Collect(Scene& scene, bool forRender) {
         if (!o->ActiveInHierarchy()) continue;
         if (scene.IsVisgroupHidden(*o)) continue;
         if (forRender && !o->VisibleInHierarchy()) continue;
-        auto* mr = o->Get<MeshRenderer>();
-        if (!mr || !mr->enabled) continue;
-        Mesh* mesh = AssetManager::Get().GetMesh(mr->meshPath);
+        Mesh* mesh = nullptr;
+        Material material;
+        bool cast = true, receive = true;
+        if (auto* terrain = o->Get<DisplacementComponent>()) {
+            if (!terrain->enabled) continue;
+            terrain->EnsureMesh();
+            mesh = terrain->GetMesh();
+            material = terrain->material;
+            if (mesh && !mesh->Uploaded()) mesh->Upload();
+        } else if (auto* mr = o->Get<MeshRenderer>()) {
+            if (!mr->enabled) continue;
+            mesh = AssetManager::Get().GetMesh(mr->meshPath);
+            material = mr->material;
+            cast = mr->castShadows;
+            receive = mr->receiveShadows;
+        }
         if (!mesh || !mesh->Uploaded()) continue;
-        out.push_back({o, mr, mesh, o->transform.WorldMatrix()});
+        out.push_back({o, mesh, o->transform.WorldMatrix(), material, cast, receive});
     }
     return out;
 }
@@ -124,7 +139,7 @@ void SceneRenderer::ShadowPass(Scene& scene, const Vec3& lightDir, Mat4& lightVP
     auto items = Collect(scene, true);
     AABB b;
     for (auto& d : items) {
-        if (!d.mr->castShadows) continue;
+        if (!d.castShadows) continue;
         const AABB& mb = d.mesh->Bounds();
         for (int i = 0; i < 8; ++i)
             b.Expand(d.world.TransformPoint({(i & 1) ? mb.max.x : mb.min.x, (i & 2) ? mb.max.y : mb.min.y, (i & 4) ? mb.max.z : mb.min.z}));
@@ -150,7 +165,7 @@ void SceneRenderer::ShadowPass(Scene& scene, const Vec3& lightDir, Mat4& lightVP
     m_depth.Bind();
     m_depth.SetMat4("uViewProj", lightVP);
     for (auto& d : items) {
-        if (!d.mr->castShadows) continue;
+        if (!d.castShadows) continue;
         m_depth.SetMat4("uModel", d.world);
         d.mesh->Draw();
         ++m_drawCalls;
@@ -409,7 +424,7 @@ void SceneRenderer::Render(Scene& scene, const Camera& cam, Framebuffer& target,
 
     auto items = Collect(scene, true);
     for (auto& d : items) {
-        const Material& m = d.mr->material;
+        const Material& m = d.material;
         m_lit.SetMat4("uModel", d.world);
         SetMat3(m_lit, "uNormalMat", d.world.NormalMatrix());
         m_lit.SetVec3("uAlbedo", rs.wireframe ? Vec3(0.75f, 0.85f, 1.0f) : m.albedo);
@@ -419,7 +434,7 @@ void SceneRenderer::Render(Scene& scene, const Camera& cam, Framebuffer& target,
         m_lit.SetFloat("uMetallic", rs.wireframe ? 0.0f : m.metallic);
         m_lit.SetFloat("uRoughness", rs.wireframe ? 1.0f : m.roughness);
         m_lit.SetFloat("uUVScale", m.uvScale);
-        m_lit.SetInt("uReceiveShadow", d.mr->receiveShadows ? 1 : 0);
+        m_lit.SetInt("uReceiveShadow", d.receiveShadows ? 1 : 0);
         Texture* tex = m.texturePath.empty() ? nullptr : AssetManager::Get().GetTexture(m.texturePath);
         if (tex && tex->Id()) { tex->Bind(0); m_lit.SetInt("uUseTex", 1); }
         else m_lit.SetInt("uUseTex", 0);

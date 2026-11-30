@@ -38,6 +38,10 @@ Top, Front and Right orthographic views are available in the viewport toolbar. T
 - **Import VMF** — File > Import VMF imports world brushes as axis-aligned blocks, point lights, player starts and props from a Valve Map Format file.
 - **VisGroups** — edit comma-separated visgroups in the Inspector and toggle them from the VisGroups menu. Hidden groups are skipped by editor rendering and picking.
 - 2D Top/Front/Right views draw construction grids; Block and Entity placement use the active orthographic plane.
+- **Displacement / Terrain** creates a subdivided height-field surface with editable resolution, size and height scale.
+- **Import FGD** loads entity class declarations and opens the FGD Entity Classes panel.
+- **Help → Check for Updates…** checks the public GitHub release endpoint and opens the release page.
+- **StrataHub** is the separate project launcher with Add, Remove, Delete, Create and Open actions.
 
 Tool shortcuts: `1` Move, `2` Rotate, `3` Scale, `B` Block, `Shift+E` Entity, `Shift+S` Select.
 

@@ -17,7 +17,7 @@ class Mesh;
 
 enum class ComponentType {
     MeshRenderer, Camera, Light, Rigidbody, BoxCollider, SphereCollider, AudioSource, Script,
-    Weapon, Menu, EntityIO, Count
+    Weapon, Menu, EntityIO, Displacement, Count
 };
 
 class Component {
@@ -281,6 +281,35 @@ public:
     std::vector<EntityOutput> outputs;
 
     bool fired = false;   // runtime only
+};
+
+// A height-field terrain/displacement surface. It generates a subdivided mesh
+// from `heights`; the renderer uploads it lazily. This is a practical terrain
+// surface, not Source's per-face displacement sewing/painting system.
+class DisplacementComponent : public Component {
+public:
+    DisplacementComponent();
+    ~DisplacementComponent() override;
+    ComponentType Type() const override { return ComponentType::Displacement; }
+    const char* TypeName() const override { return "Displacement"; }
+    Json ToJson() const override;
+    void FromJson(const Json& j) override;
+    std::unique_ptr<Component> Clone() const override;
+
+    int resolution = 17;
+    float sizeX = 16.0f;
+    float sizeZ = 16.0f;
+    float heightScale = 2.0f;
+    std::vector<float> heights;
+    Material material;
+
+    void EnsureMesh();
+    Mesh* GetMesh() const { return mesh.get(); }
+    void MarkDirty() { dirty = true; }
+
+private:
+    std::shared_ptr<Mesh> mesh;
+    bool dirty = true;
 };
 
 // Data-driven game menu. `useDefault` gives the Strata Engine default shell;
