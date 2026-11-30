@@ -10,10 +10,10 @@
 - Opening a project selects the first root object.
 
 ## Known gaps
-- Windows build and Windows-specific code paths are not verified; there is no native file dialog on Windows.
+- Windows **MinGW-w64 GCC 14 cross-compile succeeds** (PE32+ editor/player in `dist/windows/`). Windows runtime, MSVC, and the native Windows file dialog are not verified.
 - No audio output device in the test environment; the audio fallback path was exercised, real playback was not.
 - Build > Export Standalone / Build & Run are implemented and unit-tested (copy logic) and exercised once via the CLI on Linux; the menu items themselves, the native folder dialog, and Build & Run's process launch have not been exercised by a person. Windows export/launch (`run.bat`, CreateProcess) is unverified.
-- CI workflow (`.github/workflows/build.yml`) and Windows presets have not been executed by us.
+- The CI workflow and MSVC/Windows presets have not been executed by us. The local MinGW cross-build has been executed.
 - Rotate/scale gizmos have had limited testing.
 - Interactive UI paths (drag-and-drop in the hierarchy, Create Child, browser rename/delete, the console's Tab completion, and so on) have not been exercised by a person.
 - On DISPLAY :0 here, X MIT-SHM raises a BadValue error; DISPLAY :1 works. It also appeared once, intermittently, on :1.

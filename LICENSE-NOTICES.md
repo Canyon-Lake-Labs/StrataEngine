@@ -1,2 +1,15 @@
 # License notices
-Canyon Lake Labs' original code is CLL-2.0. Bundled and linked third-party software keeps its original license and copyright notices; those notices must be preserved in any redistribution. Canyon Lake Labs does not claim ownership of GLFW, Dear ImGui, Lua, glad, stb, dr_libs or nlohmann/json.
+
+Canyon Lake Labs' original Strata Engine code is licensed under the **Canyon
+Lake Labs License 2.0** (`LicenseRef-CLL-2.0`). The full text is in
+[LICENSE](LICENSE).
+
+Bundled and linked third-party software keeps its original license and
+copyright notices. Their full texts and attribution are in
+[THIRD-PARTY-LICENSES.md](THIRD-PARTY-LICENSES.md) and the vendored copies under
+`third_party/licenses/`.
+
+Canyon Lake Labs does **not** claim ownership of GLFW, Dear ImGui, Lua, glad,
+stb, dr_libs, nlohmann/json, OpenAL, OpenGL, X11, or any other third-party
+component. No code, assets, or UI artwork from Valve's Source Engine or Unity
+is included. See [COPYRIGHT.md](COPYRIGHT.md).

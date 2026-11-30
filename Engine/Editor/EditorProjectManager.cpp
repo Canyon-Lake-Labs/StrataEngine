@@ -21,7 +21,7 @@ void EditorApp::DrawProjectManager() {
     ImGui::Separator();
 
     if (m_pmDir[0] == 0) {
-        std::string d = fs::Join(fs::UserDataDirectory(), "Projects");
+        std::string d = fs::Join(fs::UserDataDirectory(), "Projects").string();
         std::strncpy(m_pmDir, d.c_str(), sizeof(m_pmDir) - 1);
     }
 

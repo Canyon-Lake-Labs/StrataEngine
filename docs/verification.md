@@ -1,7 +1,7 @@
 # Verification (Linux, this environment only)
 
 Environment: Linux 7.0, g++ 15.2, CMake Unix Makefiles, Mesa llvmpipe (software GL 4.5), no audio device, X display `:1`.
-Everything below was actually run. **Windows was not built or run.**
+Everything below was actually run. **Windows was cross-compiled but not run.**
 
 ## Configure, build, test
 ```
@@ -35,8 +35,20 @@ is not confirmed; this machine has the known intermittent X MIT-SHM BadValue err
 On `DISPLAY=:0` one run exited 1 with the MIT-SHM error. The exported folder was run from
 its own location with no editor binary involved.
 
+## Windows cross-compile (verified compile only)
+```
+docker run --rm debian:trixie ...  # MinGW-w64 GCC 14, CMake 3.31
+cmake -S . -B build-win -G "Unix Makefiles" \
+  -DCMAKE_SYSTEM_NAME=Windows \
+  -DCMAKE_C_COMPILER=x86_64-w64-mingw32-gcc \
+  -DCMAKE_CXX_COMPILER=x86_64-w64-mingw32-g++ \
+  -DCMAKE_BUILD_TYPE=Release -DSTRATA_BUILD_TESTS=OFF
+cmake --build build-win -j4
+```
+Result: `build-win/StrataEditor.exe` and `build-win/StrataPlayer.exe` linked as PE32+ x86-64. This proves the source compiles/links with MinGW, **not** that the Windows GUI, OpenGL driver, audio, or launchers work.
+
 ## Not verified
-- Windows build, Windows runtime, `run.bat`, CreateProcess launch in Build & Run, and the CI workflow (never executed).
+- Windows runtime, `run.bat`, CreateProcess launch in Build & Run, MSVC, and the CI workflow (never executed).
 - Clicking Build > Export Standalone / Build & Run in the live GUI (the shared function and CLI path were run;
   the menu handlers and zenity/kdialog folder picker were not driven interactively).
 - Audio playback (no output device here).

@@ -222,7 +222,7 @@ int EditorApp::Run(int argc, char** argv) {
     ImGuiIO& io = ImGui::GetIO();
     io.ConfigFlags |= ImGuiConfigFlags_DockingEnable | ImGuiConfigFlags_NavEnableKeyboard;
     io.IniFilename = nullptr;
-    std::string ini = fs::Join(fs::UserDataDirectory(), "editor_layout.ini");
+    std::string ini = fs::Join(fs::UserDataDirectory(), "editor_layout.ini").string();
     fs::CreateDirectories(fs::UserDataDirectory());
     static std::string iniStore = ini;
     io.IniFilename = iniStore.c_str();

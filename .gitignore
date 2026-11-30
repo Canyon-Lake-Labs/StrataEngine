@@ -4,3 +4,6 @@ build-make/
 imgui.ini
 
 build-verify/
+
+build-win/
+dist/

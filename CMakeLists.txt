@@ -65,10 +65,6 @@ target_include_directories(strata_imgui PUBLIC
 )
 target_link_libraries(strata_imgui PUBLIC glfw)
 target_compile_definitions(strata_imgui PUBLIC IMGUI_DEFINE_MATH_OPERATORS)
-if(WIN32)
-  target_compile_definitions(strata_imgui PUBLIC IMGUI_IMPL_OPENGL_LOADER_CUSTOM)
-endif()
-
 add_library(strata_glad STATIC third_party/glad/src/gl.c)
 target_include_directories(strata_glad PUBLIC third_party/glad/include)
 
