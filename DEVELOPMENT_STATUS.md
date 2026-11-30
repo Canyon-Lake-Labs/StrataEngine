@@ -18,3 +18,6 @@
 - Interactive UI paths (drag-and-drop in the hierarchy, Create Child, browser rename/delete, the console's Tab completion, and so on) have not been exercised by a person.
 - On DISPLAY :0 here, X MIT-SHM raises a BadValue error; DISPLAY :1 works. It also appeared once, intermittently, on :1.
 - Physics is a simple custom solver, not a production engine.
+
+- Asset import supports geometry primitives and OBJ; FBX/glTF/GLB, thumbnail generation and full dependency tracking are not implemented.
+- Brush/CSG world editing and light baking are not implemented; primitive world building is functional.
