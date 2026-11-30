@@ -1,0 +1,96 @@
+// Strata Engine - Canyon Lake Labs
+#include "TestFramework.h"
+#include "Physics/Physics.h"
+
+using namespace strata;
+
+static GameObject* MakeBall(Scene& s, Vec3 pos, bool stat = false) {
+    auto* o = s.CreatePrimitive("sphere", "Ball");
+    o->transform.position = pos;
+    auto* rb = o->Add<Rigidbody>();
+    rb->isStatic = stat;
+    return o;
+}
+
+TEST(physics_gravity_and_floor) {
+    Scene s;
+    auto* ball = MakeBall(s, Vec3(0, 5, 0));
+    PhysicsWorld w;
+    for (int i = 0; i < 600; ++i) w.Step(s, s.settings.fixedTimestep);
+    CHECK_NEAR(ball->transform.position.y, 0.5, 0.02);   // rests on floor at y=0, radius 0.5
+    CHECK(std::fabs(ball->Get<Rigidbody>()->velocity.y) < 0.2);
+}
+
+TEST(physics_static_does_not_move) {
+    Scene s;
+    auto* ball = MakeBall(s, Vec3(0, 5, 0), true);
+    PhysicsWorld w;
+    for (int i = 0; i < 60; ++i) w.Step(s, s.settings.fixedTimestep);
+    CHECK_NEAR(ball->transform.position.y, 5, 1e-6);
+}
+
+TEST(physics_box_stack_lands_on_box) {
+    Scene s;
+    s.settings.floorEnabled = false;
+    auto* ground = s.CreatePrimitive("cube", "Ground");
+    ground->transform.scale = Vec3(10, 1, 10);
+    ground->Add<Rigidbody>()->isStatic = true;
+    auto* box = s.CreatePrimitive("cube", "Box");
+    box->transform.position = Vec3(0, 4, 0);
+    box->Add<Rigidbody>();
+    PhysicsWorld w;
+    for (int i = 0; i < 600; ++i) w.Step(s, s.settings.fixedTimestep);
+    CHECK_NEAR(box->transform.position.y, 1.0, 0.03);   // ground top 0.5 + half 0.5
+}
+
+TEST(physics_deterministic) {
+    auto run = [] {
+        Scene s;
+        for (int i = 0; i < 5; ++i) MakeBall(s, Vec3(0.2f * i, 2.0f + i, 0.1f * i));
+        PhysicsWorld w;
+        for (int i = 0; i < 300; ++i) w.Step(s, s.settings.fixedTimestep);
+        double sum = 0;
+        for (auto& o : s.Objects()) sum += o->transform.position.x * 3 + o->transform.position.y * 7 + o->transform.position.z * 11;
+        return sum;
+    };
+    CHECK(run() == run());
+}
+
+TEST(physics_layer_mask_ignores) {
+    Scene s;
+    s.settings.floorEnabled = false;
+    auto* a = MakeBall(s, Vec3(0, 3, 0));
+    auto* b = MakeBall(s, Vec3(0, 0, 0), true);
+    a->layer = 1; b->layer = 2;
+    a->Get<Rigidbody>()->collisionMask = ~(1u << 2);   // a ignores layer 2
+    PhysicsWorld w;
+    for (int i = 0; i < 120; ++i) w.Step(s, s.settings.fixedTimestep);
+    CHECK(a->transform.position.y < -1.0);   // fell through b
+}
+
+TEST(physics_trigger_event_no_push) {
+    Scene s;
+    s.settings.floorEnabled = false;
+    auto* a = MakeBall(s, Vec3(0, 2, 0));
+    auto* t = s.CreatePrimitive("cube", "Zone");
+    t->Get<BoxCollider>()->isTrigger = true;
+    t->Add<Rigidbody>()->isStatic = true;
+    t->transform.scale = Vec3(4, 1, 4);
+    int events = 0;
+    PhysicsWorld w;
+    w.SetCallback([&](const CollisionEvent& e) { if (e.trigger) ++events; });
+    for (int i = 0; i < 120; ++i) w.Step(s, s.settings.fixedTimestep);
+    CHECK(events == 1);
+    CHECK(a->transform.position.y < -2.0);
+}
+
+TEST(physics_raycast) {
+    Scene s;
+    auto* b = s.CreatePrimitive("cube", "Target");
+    b->transform.position = Vec3(0, 0, -5);
+    PhysicsWorld w;
+    RaycastHit hit;
+    CHECK(w.Raycast(s, Ray{Vec3(0, 0, 0), Vec3(0, 0, -1)}, 100, hit));
+    CHECK(hit.object == b);
+    CHECK_NEAR(hit.distance, 4.5, 1e-4);
+}

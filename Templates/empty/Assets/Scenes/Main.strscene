@@ -1,0 +1,186 @@
+{
+  "format": "strscene",
+  "name": "Main",
+  "objects": [
+    {
+      "active": true,
+      "components": [
+        {
+          "castShadows": false,
+          "color": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "enabled": true,
+          "intensity": 1.0,
+          "lightType": 0,
+          "range": 12.0,
+          "spotAngle": 40.0,
+          "type": "Light"
+        }
+      ],
+      "id": "7eaf431e1b5c3652",
+      "layer": 0,
+      "name": "Directional Light",
+      "parent": "",
+      "position": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rotation": [
+        -50.0,
+        -30.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "visible": true
+    },
+    {
+      "active": true,
+      "components": [
+        {
+          "enabled": true,
+          "far": 500.0,
+          "fov": 60.0,
+          "near": 0.10000000149011612,
+          "orthoSize": 5.0,
+          "orthographic": false,
+          "primary": true,
+          "type": "Camera"
+        }
+      ],
+      "id": "8d0abbe5cd0f4e3e",
+      "layer": 0,
+      "name": "Main Camera",
+      "parent": "",
+      "position": [
+        0.0,
+        2.0,
+        7.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "visible": true
+    },
+    {
+      "active": true,
+      "components": [
+        {
+          "albedo": [
+            0.800000011920929,
+            0.800000011920929,
+            0.800000011920929
+          ],
+          "castShadows": true,
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "enabled": true,
+          "mesh": "builtin:plane",
+          "receiveShadows": true,
+          "shininess": 32.0,
+          "specular": 0.30000001192092896,
+          "texture": "",
+          "type": "MeshRenderer",
+          "uvScale": 1.0
+        },
+        {
+          "center": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "enabled": true,
+          "size": [
+            1.0,
+            0.019999999552965164,
+            1.0
+          ],
+          "trigger": false,
+          "type": "BoxCollider"
+        },
+        {
+          "drag": 0.05000000074505806,
+          "enabled": true,
+          "friction": 0.4000000059604645,
+          "mask": 4294967295,
+          "mass": 1.0,
+          "restitution": 0.30000001192092896,
+          "static": true,
+          "type": "Rigidbody",
+          "useGravity": true
+        }
+      ],
+      "id": "60479501ce19d2e5",
+      "layer": 0,
+      "name": "Floor",
+      "parent": "",
+      "position": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        20.0,
+        1.0,
+        20.0
+      ],
+      "visible": true
+    }
+  ],
+  "settings": {
+    "ambient": [
+      0.25,
+      0.27000001072883606,
+      0.3199999928474426
+    ],
+    "fixedTimestep": 0.01666666753590107,
+    "floorEnabled": true,
+    "floorFriction": 0.6000000238418579,
+    "floorRestitution": 0.20000000298023224,
+    "floorY": 0.0,
+    "gravity": [
+      0.0,
+      -9.8100004196167,
+      0.0
+    ],
+    "skyGround": [
+      0.20000000298023224,
+      0.20000000298023224,
+      0.2199999988079071
+    ],
+    "skyHorizon": [
+      0.7200000286102295,
+      0.800000011920929,
+      0.8799999952316284
+    ],
+    "skyTop": [
+      0.18000000715255737,
+      0.3199999928474426,
+      0.550000011920929
+    ],
+    "solverIterations": 4
+  },
+  "version": 1
+}

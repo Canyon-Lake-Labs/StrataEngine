@@ -1,0 +1,266 @@
+// Strata Engine - Canyon Lake Labs
+// Editor entry: window/GL/ImGui setup, main loop, dockspace, misc panels, native dialogs.
+#include "Editor/EditorApp.h"
+#include "Audio/AudioSystem.h"
+#include "Core/Log.h"
+#include "Core/Time.h"
+#include "Platform/Input.h"
+#include <glad/gl.h>
+#include <GLFW/glfw3.h>
+#include <imgui.h>
+#include <imgui_internal.h>
+#include <backends/imgui_impl_glfw.h>
+#include <backends/imgui_impl_opengl3.h>
+#define STB_IMAGE_WRITE_IMPLEMENTATION
+#include "third_party/stb/stb_image_write.h"
+#include <vector>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+
+namespace strata {
+
+namespace {
+std::string RunCapture(const std::string& cmd) {
+    std::string out;
+    FILE* p = popen(cmd.c_str(), "r");
+    if (!p) return out;
+    char buf[512];
+    while (fgets(buf, sizeof(buf), p)) out += buf;
+    pclose(p);
+    while (!out.empty() && (out.back() == '\n' || out.back() == '\r')) out.pop_back();
+    return out;
+}
+bool HaveTool(const char* name) {
+    return std::system((std::string("command -v ") + name + " >/dev/null 2>&1").c_str()) == 0;
+}
+} // namespace
+
+bool EditorApp::NativeDialogAvailable() {
+#if defined(_WIN32)
+    return false;
+#else
+    static int cached = -1;
+    if (cached < 0) cached = (HaveTool("zenity") || HaveTool("kdialog")) ? 1 : 0;
+    return cached == 1;
+#endif
+}
+
+std::string EditorApp::NativeDialog(bool save, bool folder, const std::string& title) {
+#if defined(_WIN32)
+    (void)save; (void)folder; (void)title;
+    return "";
+#else
+    if (!NativeDialogAvailable()) { STRATA_WARN("No native file dialog (zenity/kdialog) installed"); return ""; }
+    std::string cmd;
+    if (HaveTool("zenity")) {
+        cmd = "zenity --file-selection --title='" + title + "'";
+        if (folder) cmd += " --directory";
+        if (save) cmd += " --save --confirm-overwrite";
+    } else {
+        cmd = "kdialog --title '" + title + "' ";
+        cmd += folder ? "--getexistingdirectory ." : save ? "--getsavefilename ." : "--getopenfilename .";
+    }
+    return RunCapture(cmd + " 2>/dev/null");
+#endif
+}
+
+void EditorApp::SetupDockspace() {
+    ImGuiViewport* vp = ImGui::GetMainViewport();
+    float top = 34.0f; // toolbar
+    ImGui::SetNextWindowPos({vp->WorkPos.x, vp->WorkPos.y + top});
+    ImGui::SetNextWindowSize({vp->WorkSize.x, vp->WorkSize.y - top});
+    ImGui::SetNextWindowViewport(vp->ID);
+    ImGuiWindowFlags fl = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoDocking |
+                          ImGuiWindowFlags_NoBringToFrontOnFocus | ImGuiWindowFlags_NoNavFocus |
+                          ImGuiWindowFlags_NoBackground;
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {0, 0});
+    ImGui::Begin("##dockhost", nullptr, fl);
+    ImGui::PopStyleVar();
+    ImGuiID id = ImGui::GetID("StrataDock");
+    if (!ImGui::DockBuilderGetNode(id)) {
+        ImGui::DockBuilderRemoveNode(id);
+        ImGui::DockBuilderAddNode(id, ImGuiDockNodeFlags_DockSpace);
+        ImGui::DockBuilderSetNodeSize(id, {vp->WorkSize.x, vp->WorkSize.y - top});
+        ImGuiID main = id, left, right, bottom;
+        left = ImGui::DockBuilderSplitNode(main, ImGuiDir_Left, 0.20f, nullptr, &main);
+        right = ImGui::DockBuilderSplitNode(main, ImGuiDir_Right, 0.26f, nullptr, &main);
+        bottom = ImGui::DockBuilderSplitNode(main, ImGuiDir_Down, 0.28f, nullptr, &main);
+        ImGui::DockBuilderDockWindow("Hierarchy", left);
+        ImGui::DockBuilderDockWindow("Inspector", right);
+        ImGui::DockBuilderDockWindow("Project Browser", bottom);
+        ImGui::DockBuilderDockWindow("Viewport", main);
+        ImGui::DockBuilderFinish(id);
+    }
+    ImGui::DockSpace(id, {0, 0}, ImGuiDockNodeFlags_PassthruCentralNode);
+    ImGui::End();
+}
+
+void EditorApp::DrawMisc() {
+    if (showAbout) {
+        ImGui::OpenPopup("About Strata Engine");
+        showAbout = false;
+    }
+    if (ImGui::BeginPopupModal("About Strata Engine", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+        ImGui::Text("Strata Engine %s", STRATA_VERSION);
+        ImGui::TextUnformatted("Canyon Lake Labs - original code under CLL-2.0");
+        ImGui::TextDisabled("Uses GLFW, Dear ImGui, Lua, glad, stb, dr_libs, nlohmann/json.");
+        ImGui::TextDisabled("See THIRD-PARTY-LICENSES.md");
+        ImGui::Text("OpenGL: %s", (const char*)glGetString(GL_VERSION));
+        ImGui::Text("Renderer: %s", (const char*)glGetString(GL_RENDERER));
+        if (ImGui::Button("Close")) ImGui::CloseCurrentPopup();
+        ImGui::EndPopup();
+    }
+    if (showPhysicsSettings) {
+        if (ImGui::Begin("Physics Settings", &showPhysicsSettings, ImGuiWindowFlags_AlwaysAutoResize)) {
+            auto& s = scene.settings;
+            bool ch = false;
+            ch |= ImGui::DragFloat3("Gravity", &s.gravity.x, 0.05f);
+            ch |= ImGui::Checkbox("Floor", &s.floorEnabled);
+            ch |= ImGui::DragFloat("Floor Y", &s.floorY, 0.05f);
+            ch |= ImGui::SliderFloat("Floor Restitution", &s.floorRestitution, 0, 1);
+            ch |= ImGui::SliderFloat("Floor Friction", &s.floorFriction, 0, 2);
+            float hz = 1.0f / s.fixedTimestep;
+            if (ImGui::SliderFloat("Fixed Hz", &hz, 20, 240)) { s.fixedTimestep = 1.0f / hz; ch = true; }
+            ch |= ImGui::SliderInt("Solver Iterations", &s.solverIterations, 1, 16);
+            ImGui::SeparatorText("Environment");
+            ch |= ImGui::ColorEdit3("Ambient", &s.ambient.x);
+            ch |= ImGui::ColorEdit3("Sky Top", &s.skyTop.x);
+            ch |= ImGui::ColorEdit3("Sky Horizon", &s.skyHorizon.x);
+            ch |= ImGui::ColorEdit3("Sky Ground", &s.skyGround.x);
+            if (ch) MarkEdited();
+        }
+        ImGui::End();
+    }
+    if (showStats) {
+        if (ImGui::Begin("Stats", &showStats, ImGuiWindowFlags_AlwaysAutoResize)) {
+            ImGui::Text("FPS: %.1f (%.2f ms)", fps, fps > 0 ? 1000.0f / fps : 0.0f);
+            ImGui::Text("Objects: %zu", scene.ObjectCount());
+            ImGui::Text("Draw calls: %d", renderer.DrawCalls());
+            ImGui::Text("Undo steps: %zu  Redo: %zu", undoStack.size(), redoStack.size());
+            ImGui::Text("Audio: %s", AudioSystem::Get().Available() ? "OpenAL" : "unavailable");
+        }
+        ImGui::End();
+    }
+}
+
+void EditorApp::Frame() {
+    ImGuiIO& io = ImGui::GetIO();
+    fps = fps * 0.9f + io.Framerate * 0.1f;
+    float dt = std::min(io.DeltaTime, 0.1f);
+
+    if (play == PlayState::Playing) runtime.Update(dt);
+
+    ImGui_ImplOpenGL3_NewFrame();
+    ImGui_ImplGlfw_NewFrame();
+    ImGui::NewFrame();
+
+    HandleShortcuts();
+    DrawMenuBar();
+    if (!inProject) {
+        DrawProjectManager();
+    } else {
+        DrawToolbar();
+        SetupDockspace();
+        DrawViewport();
+        DrawHierarchy();
+        DrawInspector();
+        DrawBrowser();
+        if (play == PlayState::Edit) CommitEdits(ImGui::IsMouseDown(0));
+    }
+    DrawConsole();
+    DrawMisc();
+    if (showFps) {
+        ImGui::SetNextWindowBgAlpha(0.5f);
+        ImGui::SetNextWindowPos({ImGui::GetMainViewport()->WorkPos.x + 8, ImGui::GetMainViewport()->WorkPos.y + 44});
+        ImGui::Begin("##fps", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize |
+                     ImGuiWindowFlags_NoInputs | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoDocking);
+        ImGui::Text("%.0f FPS", fps);
+        ImGui::End();
+    }
+
+    ImGui::Render();
+    Framebuffer::BindDefault(window.FramebufferWidth(), window.FramebufferHeight());
+    glClearColor(0.08f, 0.08f, 0.09f, 1);
+    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
+}
+
+// Reads back the window framebuffer (real pixels) and writes a PNG.
+static bool SaveScreenshot(const std::string& file, int w, int h) {
+    std::vector<unsigned char> px((size_t)w * h * 3);
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, 0);
+    glPixelStorei(GL_PACK_ALIGNMENT, 1);
+    glReadPixels(0, 0, w, h, GL_RGB, GL_UNSIGNED_BYTE, px.data());
+    stbi_flip_vertically_on_write(1);
+    return stbi_write_png(file.c_str(), w, h, 3, px.data(), w * 3) != 0;
+}
+
+int EditorApp::Run(int argc, char** argv) {
+    std::string openPath;
+    int autoQuitFrames = -1;
+    bool autoPlay = false;
+    std::string shotPath;
+    for (int i = 1; i < argc; ++i) {
+        std::string a = argv[i];
+        if (a == "--frames" && i + 1 < argc) autoQuitFrames = std::atoi(argv[++i]);
+        else if (a == "--play") autoPlay = true;
+        else if (a == "--screenshot" && i + 1 < argc) shotPath = argv[++i];
+        else if (a[0] != '-') openPath = a;
+    }
+
+    WindowDesc wd;
+    wd.title = "Strata Editor";
+    wd.width = 1600; wd.height = 900; wd.maximized = false;
+    if (!window.Create(wd)) { STRATA_FATAL("Could not create window / OpenGL 3.3 context"); return 1; }
+    Input::Attach(&window);
+
+    IMGUI_CHECKVERSION();
+    ImGui::CreateContext();
+    ImGuiIO& io = ImGui::GetIO();
+    io.ConfigFlags |= ImGuiConfigFlags_DockingEnable | ImGuiConfigFlags_NavEnableKeyboard;
+    io.IniFilename = nullptr;
+    std::string ini = fs::Join(fs::UserDataDirectory(), "editor_layout.ini");
+    fs::CreateDirectories(fs::UserDataDirectory());
+    static std::string iniStore = ini;
+    io.IniFilename = iniStore.c_str();
+    ImGui_ImplGlfw_InitForOpenGL(window.Handle(), true);
+    ImGui_ImplOpenGL3_Init("#version 330");
+    ApplyTheme();
+
+    if (!renderer.Initialize()) { STRATA_FATAL("Renderer initialisation failed"); return 1; }
+    AssetManager::Get().SetGpuEnabled(true);
+    orbit.target = {0, 1, 0}; orbit.distance = 12; orbit.yawDeg = 35; orbit.pitchDeg = 28;
+    NewScene();
+    AudioSystem::Get().Initialize();
+    Time::Initialize();
+
+    if (!openPath.empty() && !OpenProject(openPath)) STRATA_ERROR("Could not open project '{}'", openPath);
+    if (autoPlay && inProject) Play();
+
+    int frame = 0;
+    while (!window.ShouldClose() && !quit) {
+        window.PollEvents();
+        Time::Tick();
+        Input::BeginFrame();
+        Frame();
+        Input::EndFrame();
+        bool last = autoQuitFrames >= 0 && frame + 1 >= autoQuitFrames;
+        if (last && !shotPath.empty()) {   // capture before the swap so the back buffer is valid
+            bool ok = SaveScreenshot(shotPath, window.FramebufferWidth(), window.FramebufferHeight());
+            STRATA_INFO("Screenshot {}: {}", ok ? "written" : "FAILED", shotPath);
+        }
+        window.SwapBuffers();
+        if (autoQuitFrames >= 0 && ++frame >= autoQuitFrames) break;
+    }
+
+    if (play != PlayState::Edit) Stop();
+    ImGui_ImplOpenGL3_Shutdown();
+    ImGui_ImplGlfw_Shutdown();
+    ImGui::DestroyContext();
+    AudioSystem::Get().Shutdown();
+    window.Destroy();
+    return 0;
+}
+
+} // namespace strata

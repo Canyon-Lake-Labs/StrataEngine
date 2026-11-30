@@ -1,0 +1,2 @@
+# Projects and scenes
+A project is a folder with `<name>.strataproj` (JSON) and `Assets/{Audio,Models,Scenes,Scripts,Textures}`. The project file records the name and start scene. Scenes are `.strscene` JSON: scene settings (gravity, floor, ambient, sky) plus a flat object list with transforms, parent ids and components. Meshes: `builtin:cube|sphere|cylinder|plane` or an `.obj` under Assets. Templates: `empty` and `test_chamber` ("Strata Test Chamber").

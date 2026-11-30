@@ -1,0 +1,35 @@
+// Strata Engine - Canyon Lake Labs
+#pragma once
+
+#include "Core/Math.h"
+#include <string>
+#include <unordered_map>
+
+namespace strata {
+
+class Shader {
+public:
+    Shader() = default;
+    ~Shader();
+    Shader(const Shader&) = delete;
+    Shader& operator=(const Shader&) = delete;
+
+    bool Compile(const std::string& vertexSrc, const std::string& fragmentSrc, const std::string& debugName);
+    void Bind() const;
+    unsigned int Id() const { return m_program; }
+    bool Valid() const { return m_program != 0; }
+
+    void SetInt(const char* name, int v);
+    void SetFloat(const char* name, float v);
+    void SetVec2(const char* name, const Vec2& v);
+    void SetVec3(const char* name, const Vec3& v);
+    void SetVec4(const char* name, const Vec4& v);
+    void SetMat4(const char* name, const Mat4& m);
+
+private:
+    int Loc(const char* name);
+    unsigned int m_program = 0;
+    std::unordered_map<std::string, int> m_locs;
+};
+
+} // namespace strata

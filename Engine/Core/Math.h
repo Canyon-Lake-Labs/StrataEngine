@@ -204,19 +204,20 @@ struct Quat {
         Quat qy = FromAxisAngle({0, 1, 0}, Radians(degrees.y));
         Quat qx = FromAxisAngle({1, 0, 0}, Radians(degrees.x));
         Quat qz = FromAxisAngle({0, 0, 1}, Radians(degrees.z));
-        return Normalize(qy * qx * qz);
+        return (qy * qx * qz).Normalized();
     }
     Vec3 ToEulerDegrees() const {
-        // Matches FromEuler (Y * X * Z).
+        // Inverse of FromEuler (R = Ry * Rx * Rz): pitch from m12, yaw/roll from the rest.
+        float sinx = Clamp(2.0f * (w * x - y * z), -1.0f, 1.0f);
         Vec3 e;
-        float sinrCosp = 2.0f * (w * x + y * z);
-        float cosrCosp = 1.0f - 2.0f * (x * x + y * y);
-        e.x = std::atan2(sinrCosp, cosrCosp);
-        float sinp = 2.0f * (w * y - z * x);
-        e.y = std::fabs(sinp) >= 1.0f ? std::copysign(PI * 0.5f, sinp) : std::asin(sinp);
-        float sinyCosp = 2.0f * (w * z + x * y);
-        float cosyCosp = 1.0f - 2.0f * (y * y + z * z);
-        e.z = std::atan2(sinyCosp, cosyCosp);
+        e.x = std::asin(sinx);
+        if (std::fabs(sinx) < 0.99999f) {
+            e.y = std::atan2(2.0f * (x * z + w * y), 1.0f - 2.0f * (x * x + y * y));
+            e.z = std::atan2(2.0f * (x * y + w * z), 1.0f - 2.0f * (x * x + z * z));
+        } else {   // gimbal lock: fold roll into yaw
+            e.y = std::atan2(2.0f * (w * y - x * z), 1.0f - 2.0f * (y * y + z * z));
+            e.z = 0.0f;
+        }
         return {Degrees(e.x), Degrees(e.y), Degrees(e.z)};
     }
     Quat operator*(const Quat& o) const {

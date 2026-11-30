@@ -1,0 +1,141 @@
+// Strata Engine - Canyon Lake Labs
+#pragma once
+
+#include "Assets/AssetManager.h"
+#include "Assets/Project.h"
+#include "Platform/Window.h"
+#include "Renderer/Camera.h"
+#include "Renderer/Framebuffer.h"
+#include "Renderer/SceneRenderer.h"
+#include "Runtime/Runtime.h"
+#include "Scene/Scene.h"
+#include <string>
+#include <vector>
+
+namespace strata {
+
+enum class PlayState { Edit, Playing, Paused };
+enum class GizmoTool { Move, Rotate, Scale };
+enum class ThemeKind { Dark, Light, Industrial };
+
+struct ConsoleState {
+    std::string input;
+    std::string filter;
+    std::vector<std::string> history;
+    int historyPos = -1;
+    bool open = false;
+    bool scrollToEnd = true;
+    bool focusInput = false;
+    bool showInfo = true, showWarn = true, showError = true;
+    std::vector<std::string> suggestions;
+};
+
+// Central editor state. Panels are implemented in separate translation units
+// (Editor*.cpp) as members of this class.
+class EditorApp {
+public:
+    int Run(int argc, char** argv);
+
+    // --- Core state
+    Window window;
+    SceneRenderer renderer;
+    Framebuffer viewFbo;
+    Scene scene;
+    Project project;
+    Runtime runtime;
+    Camera camera;
+    OrbitController orbit;
+    RenderSettings rs;
+    PlayState play = PlayState::Edit;
+    bool inProject = false;
+    bool quit = false;
+    bool showFps = false;
+    float fps = 0.0f;
+
+    // --- Tools
+    GizmoTool tool = GizmoTool::Move;
+    bool localSpace = false;
+    bool snapEnabled = false;
+    float snapStep = 0.5f, angleStep = 15.0f;
+    ThemeKind theme = ThemeKind::Dark;
+    float accent[3] = {0.95f, 0.55f, 0.15f};
+
+    // --- Panels
+    bool showHierarchy = true, showInspector = true, showBrowser = true, showProjectSettings = false;
+    bool showAbout = false, showPhysicsSettings = false, showStats = false;
+    ConsoleState console;
+
+    // --- Undo/redo (scene snapshots)
+    std::string committed;
+    std::vector<std::string> undoStack, redoStack;
+    bool editDirty = false;
+    bool sceneModified = false;
+    std::string playSnapshot;
+
+    // --- Scene / project operations (EditorScene.cpp)
+    void NewScene();
+    bool OpenScene(const std::string& projectRelativeOrAbs);
+    bool SaveScene();
+    bool SaveSceneAs(const std::string& relPath);
+    bool OpenProject(const std::string& projFile);
+    bool CreateProject(const std::string& parentDir, const std::string& name, const std::string& templateId);
+    void CloseProject();
+    void MarkEdited() { editDirty = true; }
+    void CommitEdits(bool mouseBusy);
+    void ResetHistory();
+    void Undo();
+    void Redo();
+    GameObject* CreateObject(const std::string& kind);
+    void DeleteSelection();
+    void DuplicateSelection();
+    void ReselectAfterRestore(UUID primary);
+
+    // --- Play mode (EditorScene.cpp)
+    void Play();
+    void Pause();
+    void Stop();
+    void StepOnce();
+
+    // --- UI (one file each)
+    void ApplyTheme();                 // EditorTheme.cpp
+    void DrawMenuBar();                // EditorMenus.cpp
+    void DrawToolbar();
+    void DrawViewport();               // EditorViewport.cpp
+    void DrawHierarchy();              // EditorHierarchy.cpp
+    void DrawInspector();              // EditorInspector.cpp
+    void DrawBrowser();                // EditorBrowser.cpp
+    void DrawConsole();                // EditorConsole.cpp
+    void DrawProjectManager();         // EditorProjectManager.cpp
+    void DrawMisc();                   // about / physics settings / stats
+    void HandleShortcuts();
+
+    // --- Console commands (EditorConsole.cpp)
+    void ExecCommand(const std::string& line);
+    std::vector<std::string> CommandNames() const;
+
+    // Native file dialog (zenity/kdialog). Returns "" when cancelled or unavailable.
+    static std::string NativeDialog(bool save, bool folder, const std::string& title);
+    static bool NativeDialogAvailable();
+
+private:
+    void Frame();
+    void SetupDockspace();
+    // Project manager scratch
+    char m_pmName[96] = "MyStrataProject";
+    char m_pmDir[512] = "";
+    char m_pmOpen[512] = "";
+    int m_pmTemplate = 1;
+    std::string m_pmError;
+    std::string m_browserDir;      // project-relative folder shown in the browser
+    friend struct EditorAccess;
+};
+
+// Templates (TemplateBuilder.cpp)
+struct TemplateInfo { const char* id; const char* title; const char* description; };
+const std::vector<TemplateInfo>& ProjectTemplates();
+// Writes template scene + scripts into an already-created project (assets under project.root).
+bool PopulateTemplate(const std::string& templateId, const Project& project, std::string* error = nullptr);
+void BuildTestChamber(Scene& scene);
+bool ExportTemplates(const fs::Path& templatesDir);
+
+} // namespace strata
