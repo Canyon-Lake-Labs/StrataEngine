@@ -9,7 +9,7 @@ copyright notices are preserved; full texts are in `third_party/licenses/`.
 | GLFW | 3.x, `third_party/glfw` | zlib/libpng | `third_party/licenses/GLFW-LICENSE.md` |
 | Dear ImGui | 1.93.1 docking, `third_party/imgui` | MIT | `third_party/licenses/IMGUI-LICENSE.txt` |
 | Lua | 5.4.7, `third_party/lua` | MIT | `third_party/licenses/LUA-COPYRIGHT.txt` |
-| glad | generated OpenGL loader, `third_party/glad` | WTFPL or CC0-1.0, plus Apache-2.0 for generator output | `third_party/licenses/GLAD-LICENSE.txt` |
+| glad | generated OpenGL loader, `third_party/glad` | WTFPL or CC0-1.0, plus Apache-2.0 for generator output | `third_party/licenses/GLAD-LICENSE.txt`, `third_party/licenses/APACHE-2.0.txt` |
 | stb_image / stb_image_write / stb_vorbis | `third_party/stb` | public domain or MIT | `third_party/licenses/STB-LICENSE.txt` |
 | dr_wav / dr_mp3 | `third_party/dr_libs` | public domain or MIT-0 | `third_party/licenses/DR_LIBS-LICENSE.txt` |
 | nlohmann/json | 3.12.0, single header | MIT | `third_party/licenses/NLOHMANN_JSON-LICENSE.txt` |
