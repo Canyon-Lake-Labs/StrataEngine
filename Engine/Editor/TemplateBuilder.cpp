@@ -105,9 +105,112 @@ GameObject* Wall(Scene& s, const char* name, Vec3 pos, Vec3 scale) {
 
 } // namespace
 
+
+const char* kFpsLua = R"(-- fps_controller.lua : simple first-person prototype movement.
+local speed = 5.0
+
+function update(self, dt)
+  local dx, dz = 0, 0
+  if Input.keyDown("w") then dz = dz - 1 end
+  if Input.keyDown("s") then dz = dz + 1 end
+  if Input.keyDown("a") then dx = dx - 1 end
+  if Input.keyDown("d") then dx = dx + 1 end
+  if Input.keyDown("left") then self:setRotation(0, (select(2, self:getRotation())) + 90 * dt, 0) end
+  if Input.keyDown("right") then self:setRotation(0, (select(2, self:getRotation())) - 90 * dt, 0) end
+  if dx ~= 0 or dz ~= 0 then
+    local x, y, z = self:getPosition()
+    local yaw = math.rad(select(2, self:getRotation()))
+    local sx = dx * math.cos(yaw) - dz * math.sin(yaw)
+    local sz = dx * math.sin(yaw) + dz * math.cos(yaw)
+    self:setPosition(x + sx * speed * dt, y, z + sz * speed * dt)
+  end
+end
+)";
+
+const char* kThirdLua = R"(-- third_person_camera.lua : follows the Player from behind.
+local target
+local distance = 7.0
+local height = 3.0
+
+function init(self)
+  target = Scene.find("Player")
+end
+
+function update(self, dt)
+  if not target then return end
+  local x, y, z = target:getWorldPosition()
+  self:setPosition(x, y + height, z + distance)
+  self:setRotation(-16, 0, 0)
+end
+)";
+
+GameObject* MakeCamera(Scene& s, const char* name, Vec3 position, Vec3 euler = {}) {
+    auto* c = s.CreateObject(name);
+    c->Add<CameraComponent>();
+    c->transform.position = position;
+    c->transform.euler = euler;
+    return c;
+}
+
+void BuildBasic3D(Scene& s) {
+    s.Clear();
+    s.name = "Basic 3D";
+    s.settings.ambient = {0.25f, 0.27f, 0.32f};
+    auto* sun = s.CreateObject("Sun");
+    auto* l = sun->Add<LightComponent>();
+    l->lightType = LightType::Directional;
+    l->castShadows = true;
+    sun->transform.euler = {-50, -30, 0};
+    MakeCamera(s, "Main Camera", {0, 3, 9}, {-10, 0, 0});
+    auto* floor = s.CreatePrimitive("plane", "Floor");
+    floor->transform.scale = {20, 1, 20};
+    AddBody(floor, 0, true);
+    SetColor(floor, 0.42f, 0.45f, 0.5f);
+    auto* cube = s.CreatePrimitive("cube", "Cube");
+    cube->transform.position = {-2, 0.5f, 0};
+    AddBody(cube, 1);
+    SetColor(cube, 0.8f, 0.4f, 0.12f);
+    auto* sphere = s.CreatePrimitive("sphere", "Sphere");
+    sphere->transform.position = {2, 0.6f, 0};
+    AddBody(sphere, 0.8f);
+    SetColor(sphere, 0.15f, 0.7f, 0.8f);
+    s.ClearSelection();
+}
+
+void BuildFirstPerson(Scene& s) {
+    BuildBasic3D(s);
+    s.name = "First Person";
+    auto* player = s.CreatePrimitive("cylinder", "Player");
+    player->transform.position = {0, 0.9f, 4};
+    player->transform.scale = {0.7f, 1.8f, 0.7f};
+    AddBody(player, 1);
+    SetColor(player, 0.15f, 0.75f, 0.55f);
+    AddScript(player, "Assets/Scripts/fps_controller.lua");
+    auto* cam = MakeCamera(s, "Main Camera", {0, 1.5f, 0});
+    // Parent the camera to the player so it inherits movement. Keep a local eye offset.
+    s.SetParent(cam, player);
+    cam->transform.position = {0, 1.5f, 0};
+    s.ClearSelection();
+}
+
+void BuildThirdPerson(Scene& s) {
+    BuildBasic3D(s);
+    s.name = "Third Person";
+    auto* player = s.CreatePrimitive("sphere", "Player");
+    player->transform.position = {0, 0.7f, 0};
+    AddBody(player, 1);
+    SetColor(player, 0.2f, 0.65f, 0.9f);
+    auto* cam = MakeCamera(s, "Main Camera", {0, 3.7f, 7}, {-16, 0, 0});
+    AddScript(cam, "Assets/Scripts/third_person_camera.lua");
+    s.ClearSelection();
+}
+
 const std::vector<TemplateInfo>& ProjectTemplates() {
     static const std::vector<TemplateInfo> t = {
         {"empty", "Empty Project", "A sun, a camera and a floor. Nothing else."},
+        {"basic", "Basic 3D", "A floor, two physics primitives, a sun and a camera."},
+        {"first_person", "First-Person Prototype", "A playable first-person capsule with movement and a camera."},
+        {"third_person", "Third-Person Prototype", "A physics player with a following third-person camera."},
         {"test_chamber", "Strata Test Chamber",
          "A walled room with primitives, lights, a camera, physics objects and Lua scripts."},
     };
@@ -206,7 +309,13 @@ void BuildTestChamber(Scene& s) {
 
 bool PopulateTemplate(const std::string& id, const Project& project, std::string* error) {
     Scene scene;
-    if (id == "test_chamber") {
+    if (id == "basic") {
+        BuildBasic3D(scene);
+    } else if (id == "first_person") {
+        BuildFirstPerson(scene);
+    } else if (id == "third_person") {
+        BuildThirdPerson(scene);
+    } else if (id == "test_chamber") {
         BuildTestChamber(scene);
         const fs::Path dir = project.AssetsDir() / "Scripts";
         struct S { const char* name; const char* text; } files[] = {
@@ -231,6 +340,18 @@ bool PopulateTemplate(const std::string& id, const Project& project, std::string
     } else {
         if (error) *error = "unknown template '" + id + "'";
         return false;
+    }
+    if (id == "first_person") {
+        if (!fs::WriteText(project.AssetsDir() / "Scripts" / "fps_controller.lua", kFpsLua)) {
+            if (error) *error = "cannot write fps_controller.lua";
+            return false;
+        }
+    }
+    if (id == "third_person") {
+        if (!fs::WriteText(project.AssetsDir() / "Scripts" / "third_person_camera.lua", kThirdLua)) {
+            if (error) *error = "cannot write third_person_camera.lua";
+            return false;
+        }
     }
     scene.name = "Main";
     std::string err;

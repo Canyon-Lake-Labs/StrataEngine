@@ -20,7 +20,7 @@
           "type": "Light"
         }
       ],
-      "id": "7eaf431e1b5c3652",
+      "id": "e47dd3d897785ed0",
       "layer": 0,
       "name": "Directional Light",
       "parent": "",
@@ -55,7 +55,7 @@
           "type": "Camera"
         }
       ],
-      "id": "8d0abbe5cd0f4e3e",
+      "id": "26ca79097abddef9",
       "layer": 0,
       "name": "Main Camera",
       "parent": "",
@@ -127,7 +127,7 @@
           "useGravity": true
         }
       ],
-      "id": "60479501ce19d2e5",
+      "id": "b508bf10044ac5ec",
       "layer": 0,
       "name": "Floor",
       "parent": "",
