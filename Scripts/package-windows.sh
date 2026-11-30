@@ -1,5 +1,5 @@
 #!/bin/sh
-# SPDX-License-Identifier: LicenseRef-CLL-2.0
+# SPDX-License-Identifier: LicenseRef-CLL-Derivative-AfterLicense-1.0
 # Package a portable Win64 folder from a MinGW cross-build.
 set -eu
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)

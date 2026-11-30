@@ -44,4 +44,4 @@ Templates: **Empty**, **Basic 3D**, **First-Person Prototype**, **Third-Person P
 [ARCHITECTURE](ARCHITECTURE.md) · [ROADMAP](ROADMAP.md) · [CHANGELOG](CHANGELOG.md) · [verification](docs/verification.md) · [editor](docs/editor.md) · [project format](docs/project.md) · [scripting](docs/scripting.md) · [runtime](docs/runtime.md)
 
 ## License
-Original code is under CLL-2.0; the project-specific license is [LICENSE](LICENSE), with scope and output terms in [NOTICE.md](NOTICE.md) and ownership in [COPYRIGHT.md](COPYRIGHT.md). Third-party components keep their own licenses: [THIRD-PARTY-LICENSES.md](THIRD-PARTY-LICENSES.md), [LICENSE-NOTICES.md](LICENSE-NOTICES.md).
+Original code is under CLL Derivative-AfterLicense 1.0; the project-specific license is [LICENSE](LICENSE), with scope in [NOTICE.md](NOTICE.md) and ownership in [COPYRIGHT.md](COPYRIGHT.md). Third-party components keep their own licenses: [THIRD-PARTY-LICENSES.md](THIRD-PARTY-LICENSES.md), [LICENSE-NOTICES.md](LICENSE-NOTICES.md).

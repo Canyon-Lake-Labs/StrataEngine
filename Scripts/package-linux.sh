@@ -1,5 +1,5 @@
 #!/bin/sh
-# SPDX-License-Identifier: LicenseRef-CLL-2.0
+# SPDX-License-Identifier: LicenseRef-CLL-Derivative-AfterLicense-1.0
 # Package a portable Linux build from build-make/ (run after a successful build).
 set -eu
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)

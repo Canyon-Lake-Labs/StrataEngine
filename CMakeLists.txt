@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: LicenseRef-CLL-2.0
+# SPDX-License-Identifier: LicenseRef-CLL-Derivative-AfterLicense-1.0
 # Copyright (c) 2026 Canyon Lake Labs
 cmake_minimum_required(VERSION 3.20)
 project(StrataEngine VERSION 0.1.0 LANGUAGES C CXX)

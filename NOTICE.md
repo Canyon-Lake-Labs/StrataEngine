@@ -2,15 +2,15 @@
 
 **Strata Engine** — Copyright (c) 2026 Canyon Lake Labs.
 
-This repository is source-available under **The Canyon Lake Labs License,
-Version 2.0** (`SPDX-License-Identifier: LicenseRef-CLL-2.0`). The complete
+This repository is source-available under **The CLL Derivative-AfterLicense License,
+Version 1.0** (`SPDX-License-Identifier: LicenseRef-CLL-Derivative-AfterLicense-1.0`). The complete
 project-specific text is in [LICENSE](LICENSE). **This is not an open-source
 license.** Commercial use, AI/ML use, public forks, and redistribution of
 modified versions are restricted; read the license before using the Work.
 
 ## The Work
 
-The Work covered by CLL-2.0 consists of the original Strata Engine software in
+The Work covered by CLL Derivative-AfterLicense 1.0 consists of the original Strata Engine software in
 this repository: the engine, editor, runtime, renderer, scene and component
 system, asset pipeline, physics, scripting integration, build scripts, original
 documentation, and original Strata UI/artwork. It does not cover third-party
@@ -30,10 +30,10 @@ or interface artwork is included.
 ## Outputs
 
 Games, scenes, and assets created by users with Strata Engine remain the user's
-own content. The StrataPlayer/exporter runtime is part of the Work; its
-redistribution is limited by section 9(h) of the license. Commercial or
-public binary distribution requires counsel review and, where applicable,
-written permission.
+own content. The StrataPlayer/exporter runtime is part of the Work. This
+license grants no right to distribute the runtime or any Derivative; a separate
+written permission is required. Commercial or public binary distribution
+requires counsel review and, where applicable, written permission.
 
 ## Trademarks
 

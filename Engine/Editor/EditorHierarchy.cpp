@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LicenseRef-CLL-2.0
+// SPDX-License-Identifier: LicenseRef-CLL-Derivative-AfterLicense-1.0
 // Copyright (c) 2026 Canyon Lake Labs
 // Strata Engine - Canyon Lake Labs
 // Hierarchy panel: tree, search, rename, reparent by drag and drop, visibility/active toggles.

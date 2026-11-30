@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LicenseRef-CLL-2.0
+// SPDX-License-Identifier: LicenseRef-CLL-Derivative-AfterLicense-1.0
 // Copyright (c) 2026 Canyon Lake Labs
 // Strata Engine - Canyon Lake Labs
 // Editor entry: window/GL/ImGui setup, main loop, dockspace, misc panels, native dialogs.
@@ -107,7 +107,7 @@ void EditorApp::DrawMisc() {
     }
     if (ImGui::BeginPopupModal("About Strata Engine", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
         ImGui::Text("Strata Engine %s", STRATA_VERSION);
-        ImGui::TextUnformatted("Canyon Lake Labs - original code under CLL-2.0");
+        ImGui::TextUnformatted("Canyon Lake Labs - original code under CLL Derivative-AfterLicense 1.0");
         ImGui::TextDisabled("Uses GLFW, Dear ImGui, Lua, glad, stb, dr_libs, nlohmann/json.");
         ImGui::TextDisabled("See THIRD-PARTY-LICENSES.md");
         ImGui::Text("OpenGL: %s", (const char*)glGetString(GL_VERSION));

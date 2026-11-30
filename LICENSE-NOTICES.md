@@ -1,7 +1,6 @@
 # License notices
 
-Canyon Lake Labs' original Strata Engine code is licensed under the **Canyon
-Lake Labs License 2.0** (`LicenseRef-CLL-2.0`). The project-specific text is in
+Canyon Lake Labs' original Strata Engine code is licensed under the **CLL Derivative-AfterLicense License 1.0** (`LicenseRef-CLL-Derivative-AfterLicense-1.0`). The project-specific text is in
 [LICENSE](LICENSE) and the scope is defined in [NOTICE.md](NOTICE.md).
 
 Bundled and linked third-party software keeps its original license and
