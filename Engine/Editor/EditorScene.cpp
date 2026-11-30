@@ -97,6 +97,7 @@ bool EditorApp::OpenProject(const std::string& projFile) {
         OpenScene(project.startScene);
     else
         NewScene();
+    SelectFirstRootIfNone();
     orbit = OrbitController();
     window.SetTitle("Strata Editor - " + project.name);
     STRATA_INFO("Opened project '{}'", project.name);
@@ -121,6 +122,12 @@ void EditorApp::CloseProject() {
     scene.Clear();
     AssetManager::Get().SetRoot(fs::Path());
     window.SetTitle("Strata Editor");
+}
+
+void EditorApp::SelectFirstRootIfNone() {
+    if (scene.PrimarySelection()) return;
+    auto roots = scene.Roots();
+    if (!roots.empty()) scene.Select(roots.front());   // selection is editor state, not scene data
 }
 
 void EditorApp::ReselectAfterRestore(UUID primary) {

@@ -124,8 +124,11 @@ void EditorApp::DrawMenuBar() {
         ImGui::EndMenu();
     }
     if (ImGui::BeginMenu("Build")) {
-        ImGui::MenuItem("Player build packaging: not implemented", nullptr, false, false);
-        ImGui::TextDisabled("Run: StrataPlayer <project.strataproj>");
+        bool canBuild = inProject && play == PlayState::Edit;
+        if (ImGui::MenuItem("Export Standalone...", nullptr, false, canBuild)) ExportStandaloneBuild(true);
+        if (ImGui::MenuItem("Build & Run", nullptr, false, canBuild)) BuildAndRun();
+        ImGui::Separator();
+        ImGui::TextDisabled("Default folder: <project>/Build/<name>");
         ImGui::EndMenu();
     }
     if (ImGui::BeginMenu("Debug")) {

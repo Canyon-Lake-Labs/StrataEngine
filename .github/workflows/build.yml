@@ -1,0 +1,57 @@
+name: build
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  linux:
+    name: Linux (build + unit tests)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake g++ make libgl-dev libx11-dev libxrandr-dev \
+            libxinerama-dev libxcursor-dev libxi-dev libxext-dev
+      - name: Configure
+        run: cmake --preset linux-system
+      - name: Build
+        run: cmake --build --preset linux-system
+      - name: Unit tests (headless; no GPU/window needed)
+        run: ./build-ci-linux/StrataTests
+
+  windows-msvc:
+    name: Windows MSVC (compile only)
+    runs-on: windows-latest
+    # This job only proves the code compiles and the unit tests run under MSVC.
+    # It does NOT test the editor/player runtime (no GPU, no display): Windows runtime is unverified.
+    # Not yet run by the maintainers; treat a green result as "compiles", nothing more.
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: cmake --preset windows-msvc
+      - name: Build
+        run: cmake --build --preset windows-msvc
+      - name: Unit tests
+        run: ctest --test-dir build-win-msvc -C Release --output-on-failure
+
+  windows-mingw-cross:
+    name: Windows MinGW cross-compile (compile only)
+    runs-on: ubuntu-latest
+    continue-on-error: true   # experimental: not yet shown to work
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build g++-mingw-w64-x86-64-posix
+      - name: Configure
+        run: |
+          cmake -S . -B build-win-cross -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_SYSTEM_NAME=Windows \
+            -DCMAKE_C_COMPILER=x86_64-w64-mingw32-gcc-posix \
+            -DCMAKE_CXX_COMPILER=x86_64-w64-mingw32-g++-posix
+      - name: Build
+        run: cmake --build build-win-cross

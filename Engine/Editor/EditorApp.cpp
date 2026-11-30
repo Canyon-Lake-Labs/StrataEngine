@@ -20,6 +20,7 @@
 
 namespace strata {
 
+#if !defined(_WIN32)
 namespace {
 std::string RunCapture(const std::string& cmd) {
     std::string out;
@@ -35,6 +36,7 @@ bool HaveTool(const char* name) {
     return std::system((std::string("command -v ") + name + " >/dev/null 2>&1").c_str()) == 0;
 }
 } // namespace
+#endif
 
 bool EditorApp::NativeDialogAvailable() {
 #if defined(_WIN32)

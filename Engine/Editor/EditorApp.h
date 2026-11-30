@@ -89,6 +89,12 @@ public:
     void DeleteSelection();
     void DuplicateSelection();
     void ReselectAfterRestore(UUID primary);
+    void SelectFirstRootIfNone();
+
+    // --- Build (EditorBuild.cpp)
+    bool ExportStandaloneBuild(bool chooseFolder, std::string* exportedPlayer = nullptr);
+    void BuildAndRun();
+    std::string lastExportDir;
 
     // --- Play mode (EditorScene.cpp)
     void Play();

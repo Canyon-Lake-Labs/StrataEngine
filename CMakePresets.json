@@ -1,0 +1,57 @@
+{
+  "version": 3,
+  "cmakeMinimumRequired": { "major": 3, "minor": 20, "patch": 0 },
+  "configurePresets": [
+    {
+      "name": "linux-debug",
+      "displayName": "Linux Debug (local dependency prefix)",
+      "generator": "Unix Makefiles",
+      "binaryDir": "${sourceDir}/build-make",
+      "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Linux" },
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "STRATA_DEPS_DIR": "/mnt/cll-storage-2/strata-deps/prefix",
+        "CMAKE_LIBRARY_PATH": "/mnt/cll-storage-2/strata-deps/shared-libs;/mnt/cll-storage-2/strata-deps/prefix/usr/lib/x86_64-linux-gnu",
+        "CMAKE_INCLUDE_PATH": "/mnt/cll-storage-2/strata-deps/prefix/usr/include"
+      }
+    },
+    {
+      "name": "linux-system",
+      "displayName": "Linux Release (system packages, used by CI)",
+      "generator": "Unix Makefiles",
+      "binaryDir": "${sourceDir}/build-ci-linux",
+      "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Linux" },
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Release" }
+    },
+    {
+      "name": "windows-msvc",
+      "displayName": "Windows MSVC (Visual Studio 2022) - UNVERIFIED",
+      "generator": "Visual Studio 17 2022",
+      "architecture": "x64",
+      "binaryDir": "${sourceDir}/build-win-msvc",
+      "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Windows" }
+    },
+    {
+      "name": "windows-mingw",
+      "displayName": "Windows MinGW-w64 (Ninja) - UNVERIFIED",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build-win-mingw",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "CMAKE_C_COMPILER": "gcc",
+        "CMAKE_CXX_COMPILER": "g++"
+      },
+      "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Windows" }
+    }
+  ],
+  "buildPresets": [
+    { "name": "linux-debug", "configurePreset": "linux-debug", "jobs": 4 },
+    { "name": "linux-system", "configurePreset": "linux-system", "jobs": 4 },
+    { "name": "windows-msvc", "configurePreset": "windows-msvc", "configuration": "Release" },
+    { "name": "windows-mingw", "configurePreset": "windows-mingw" }
+  ],
+  "testPresets": [
+    { "name": "linux-debug", "configurePreset": "linux-debug", "output": { "outputOnFailure": true } },
+    { "name": "linux-system", "configurePreset": "linux-system", "output": { "outputOnFailure": true } }
+  ]
+}

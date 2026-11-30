@@ -4,12 +4,26 @@ Strata Engine is a native C++20 game engine and editor by Canyon Lake Labs. It u
 
 Status: Phase 1 (0.1.0). See [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md) for what works and what does not.
 
+## Screenshots
+![Strata Editor, Phase 1, Test Chamber](docs/images/editor-phase1.png)
+
+*Real in-engine capture (`StrataEditor --screenshot`) on Linux with Mesa llvmpipe software GL, showing the Test Chamber template. This capture predates auto-selection on project open, so the Inspector reads "Nothing selected".*
+
+![Strata Editor with first root object selected](docs/images/editor-phase1-selection.png)
+
+*Same scene after the project-open change: the first root object (Sun) is selected and the Inspector shows its real Transform and Light properties. Software rendering; not representative of GPU performance.*
+
 ## Build (Linux)
 ```
 cmake -S . -B build-make -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=Debug
 cmake --build build-make -j4
 ```
 Dependencies (GLFW, OpenAL, Lua, X11/GL dev packages) can be pointed at with `-DSTRATA_DEPS_DIR=...`. Details: [docs/build-linux.md](docs/build-linux.md), [docs/build-windows.md](docs/build-windows.md).
+
+CMake presets are provided (`cmake --preset linux-debug`, etc.; see [CMakePresets.json](CMakePresets.json)). The `linux-debug` preset uses this machine's local dependency prefix; CI uses `linux-system`. **Windows presets and the Windows CI jobs have not been run by us; the Windows runtime is unverified.**
+
+## Standalone export
+Editor: **Build > Export Standalone...** (or **Build & Run**). Headless: `StrataEditor --export-project <proj.strataproj> <destDir> [playerExe]`. The output holds the project file, `Assets/`, `StrataPlayer`, `run.sh` and `run.bat`; it does not need the editor. Verification details: [docs/verification.md](docs/verification.md).
 
 ## Run
 ```
@@ -20,7 +34,7 @@ Dependencies (GLFW, OpenAL, Lua, X11/GL dev packages) can be pointed at with `-D
 Create a project from the "Strata Test Chamber" template in the editor's start screen, or open `Templates/test_chamber/test_chamber.strataproj`.
 
 ## Docs
-[ARCHITECTURE](ARCHITECTURE.md) · [ROADMAP](ROADMAP.md) · [CHANGELOG](CHANGELOG.md) · [editor](docs/editor.md) · [project format](docs/project.md) · [scripting](docs/scripting.md) · [runtime](docs/runtime.md)
+[ARCHITECTURE](ARCHITECTURE.md) · [ROADMAP](ROADMAP.md) · [CHANGELOG](CHANGELOG.md) · [verification](docs/verification.md) · [editor](docs/editor.md) · [project format](docs/project.md) · [scripting](docs/scripting.md) · [runtime](docs/runtime.md)
 
 ## License
 Original code is under CLL-2.0 (see [COPYRIGHT.md](COPYRIGHT.md)). Third-party components keep their own licenses: [THIRD-PARTY-LICENSES.md](THIRD-PARTY-LICENSES.md), [LICENSE-NOTICES.md](LICENSE-NOTICES.md).

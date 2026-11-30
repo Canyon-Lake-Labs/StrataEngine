@@ -121,7 +121,7 @@ target_compile_definitions(strata_engine PUBLIC
 )
 if(WIN32)
   target_compile_definitions(strata_engine PRIVATE STRATA_PLATFORM_WINDOWS=1)
-  target_link_libraries(strata_engine PUBLIC opengl32 ws2_32 winmm)
+  target_link_libraries(strata_engine PUBLIC opengl32 ws2_32 winmm shell32 ole32)
 else()
   target_compile_definitions(strata_engine PRIVATE STRATA_PLATFORM_LINUX=1)
   find_package(Threads REQUIRED)
