@@ -28,11 +28,12 @@ TRIANGLES = [
 ]
 MARK_COLORS = (RED, BLUE)
 MARK_CANVAS = 84
-MARK_SCALE = 1.20
+MARK_SCALE = 1.28
 MARK_ROTATE = 15.0
 MARK_SHIFT = 8.0
+MARK_GAP = 2.8
 
-def _mark_points(pts):
+def _mark_points(idx, pts):
     a = math.radians(MARK_ROTATE)
     ca, sa = math.cos(a), math.sin(a)
     out = []
@@ -41,14 +42,14 @@ def _mark_points(pts):
         y0 = 32 + (y - 32) * MARK_SCALE
         xr = 32 + (x0 - 32) * ca - (y0 - 32) * sa
         yr = 32 + (x0 - 32) * sa + (y0 - 32) * ca
-        out.append((xr + MARK_SHIFT, yr + MARK_SHIFT))
+        out.append((xr + MARK_SHIFT, yr + MARK_SHIFT + (MARK_GAP if idx == 0 else -MARK_GAP)))
     return out
 
 def mark_shapes(colors=MARK_COLORS, cls=None, dx=0, dy=0, s=1.0):
     out = []
-    for pts, c in zip(TRIANGLES, colors):
+    for idx, (pts, c) in enumerate(zip(TRIANGLES, colors)):
         a = f'class="{cls}"' if cls else f'fill="{c}"'
-        coords = " ".join(f"{(x*s+dx):g},{(y*s+dy):g}" for x, y in _mark_points(pts))
+        coords = " ".join(f"{(x*s+dx):g},{(y*s+dy):g}" for x, y in _mark_points(idx, pts))
         out.append(f'<polygon {a} points="{coords}"/>')
     return "".join(out)
 
