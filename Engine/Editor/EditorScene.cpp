@@ -92,7 +92,7 @@ bool EditorApp::OpenProject(const std::string& projFile) {
     inProject = true;
     AssetManager::Get().SetProject(project);
     AddRecentProject(project.file.string());
-    m_browserDir = "Assets";
+    m_browserDir = fs::IsDirectory(project.root / "Assets" / "Scenes") ? "Assets/Scenes" : "Assets";
     if (!project.startScene.empty() && fs::Exists(AssetManager::Get().Resolve(project.startScene)))
         OpenScene(project.startScene);
     else
