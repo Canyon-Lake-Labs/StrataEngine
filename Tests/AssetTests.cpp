@@ -4,6 +4,7 @@
 #include "TestFramework.h"
 #include "Assets/AssetManager.h"
 #include "Assets/ObjLoader.h"
+#include "Assets/GltfLoader.h"
 #include "Assets/Project.h"
 #include "Core/FileSystem.h"
 #include "Scripting/ScriptSystem.h"
@@ -331,4 +332,20 @@ TEST(script_timers_game_save_hud) {
     CHECK(sys.Hud().empty());
     CHECK(sys.RunString("Hud.text(1,2,'hi',20,1,0,0); Hud.bar(0,0,100,10,2.0)", &err));
     CHECK(sys.Hud().size() == 2 && sys.Hud()[1].frac == 1.0f && sys.Hud()[0].text == "hi");
+}
+
+TEST(assets_gltf_parse_embedded_triangle_with_node_transform) {
+    std::string g = "{\"asset\":{\"version\":\"2.0\"},\"scene\":0,\"scenes\":[{\"nodes\":[0]}],\"nodes\":[{\"mesh\":0,\"translation\":[0,0,5],\"scale\":[2,2,2]}],\"meshes\":[{\"primitives\":[{\"attributes\":{\"POSITION\":0},\"indices\":1}]}],\"buffers\":[{\"byteLength\":44,\"uri\":\"data:application/octet-stream;base64,AAAAAAAAAAAAAAAAAACAPwAAAAAAAAAAAAAAAAAAgD8AAAAAAAABAAIAAAA=\"}],\"bufferViews\":[{\"buffer\":0,\"byteOffset\":0,\"byteLength\":36},{\"buffer\":0,\"byteOffset\":36,\"byteLength\":6}],\"accessors\":[{\"bufferView\":0,\"componentType\":5126,\"count\":3,\"type\":\"VEC3\"},{\"bufferView\":1,\"componentType\":5123,\"count\":3,\"type\":\"SCALAR\"}]}";
+    std::vector<Vertex> v; std::vector<uint32_t> i; std::string err;
+    CHECK(ParseGltf(g, nullptr, "", v, i, &err));
+    CHECK(v.size() == 3 && i.size() == 3);
+    CHECK(std::fabs(v[1].position.x - 2.0f) < 1e-4 && std::fabs(v[1].position.z - 5.0f) < 1e-4);
+    CHECK(std::fabs(std::fabs(v[0].normal.z) - 1) < 1e-4);   // generated normal
+}
+
+TEST(assets_gltf_rejects_garbage_and_bad_glb) {
+    std::vector<Vertex> v; std::vector<uint32_t> i; std::string err;
+    CHECK(!ParseGltf("{nope", nullptr, "", v, i, &err));
+    CHECK(!ParseGltf("{\"asset\":{\"version\":\"1.0\"}}", nullptr, "", v, i, &err));
+    CHECK(!ParseGlb({1, 2, 3}, v, i, &err));
 }

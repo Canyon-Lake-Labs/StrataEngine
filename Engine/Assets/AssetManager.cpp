@@ -3,6 +3,7 @@
 // Strata Engine - Canyon Lake Labs
 #include "Assets/AssetManager.h"
 #include "Assets/ObjLoader.h"
+#include "Assets/GltfLoader.h"
 #include "Core/Log.h"
 
 namespace strata {
@@ -47,7 +48,9 @@ Mesh* AssetManager::GetMesh(const std::string& ref) {
         std::vector<Vertex> v;
         std::vector<uint32_t> i;
         std::string err;
-        if (LoadObjFile(Resolve(ref).string(), v, i, &err)) {
+        std::string ext = fs::Extension(ref);
+        bool isGltf = ext == "gltf" || ext == "glb";
+        if (isGltf ? LoadGltfFile(Resolve(ref).string(), v, i, &err) : LoadObjFile(Resolve(ref).string(), v, i, &err)) {
             mesh = std::make_unique<Mesh>();
             mesh->name = ref;
             mesh->SetData(std::move(v), std::move(i));
