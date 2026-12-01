@@ -377,12 +377,15 @@ Json EntityIOComponent::ToJson() const {
     for (const auto& o : outputs)
         arr.push_back(Json{{"event", o.event}, {"target", o.target}, {"input", o.input},
                            {"parameter", o.parameter}, {"delay", o.delay}, {"once", o.once}});
-    return Json{{"targetName", targetName}, {"trigger", trigger}, {"fireOnce", fireOnce}, {"outputs", arr}};
+    return Json{{"targetName", targetName}, {"trigger", trigger}, {"fireOnce", fireOnce},
+                {"interactable", interactable}, {"useRange", useRange}, {"outputs", arr}};
 }
 void EntityIOComponent::FromJson(const Json& j) {
     targetName = GetOr<std::string>(j, "targetName", "");
     trigger = GetOr(j, "trigger", true);
     fireOnce = GetOr(j, "fireOnce", false);
+    interactable = GetOr(j, "interactable", false);
+    useRange = GetOr(j, "useRange", 3.0f);
     outputs.clear();
     if (j.contains("outputs") && j["outputs"].is_array()) {
         for (const auto& oj : j["outputs"]) {

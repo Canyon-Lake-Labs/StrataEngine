@@ -94,6 +94,27 @@ void Runtime::UpdatePendingIO(float dt) {
     }
 }
 
+// Use key: raycast from the primary camera and fire "OnUse" on the nearest
+// interactable Entity I/O object (or ancestor of the object hit) within range.
+bool Runtime::Use() {
+    if (!m_scene) return false;
+    GameObject* cam = m_scene->FindPrimaryCamera();
+    if (!cam) return false;
+    Ray r{cam->transform.WorldPosition(), SafeNormalize(cam->transform.Forward())};
+    RaycastHit hit;
+    if (!m_physics.Raycast(*m_scene, r, 50.0f, hit) || !hit.object) return false;
+    for (GameObject* o = hit.object; o; o = o->transform.parent) {
+        auto* io = o->Get<EntityIOComponent>();
+        if (!io || !io->interactable || !io->enabled) continue;
+        if (hit.distance > io->useRange) return false;
+        if (io->fired && io->fireOnce) return false;
+        io->fired = true;
+        FireEntityOutputs(o, "OnUse", cam);
+        return true;
+    }
+    return false;
+}
+
 bool Runtime::RunScriptFile(const std::string& path, std::string* error) {
     fs::Path resolved = AssetManager::Get().Resolve(path);
     if (!fs::IsFile(resolved)) {
@@ -189,6 +210,7 @@ void Runtime::Update(float dt, bool stepOnce) {
         if (m_scripts.TakeSceneRequest(next)) m_requestedScene = next;
         if (m_scripts.TakeQuitRequest()) m_quitRequested = true;
     }
+    if (Input::IsKeyPressed(Key::E)) Use();
     UpdatePendingIO(stepDt);
     m_scene->FlushDestroyed();
     SyncAudio();

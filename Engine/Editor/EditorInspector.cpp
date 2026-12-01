@@ -391,6 +391,8 @@ void EditorApp::DrawInspector() {
                 ed |= ImGui::InputText("Target Name", &io->targetName);
                 ed |= ImGui::Checkbox("Trigger On Touch", &io->trigger);
                 ed |= ImGui::Checkbox("Fire Once", &io->fireOnce);
+                ed |= ImGui::Checkbox("Interactable (E to use)", &io->interactable);
+                if (io->interactable) ed |= ImGui::DragFloat("Use Range", &io->useRange, 0.05f, 0.5f, 50.0f);
                 int remove = -1;
                 for (int oi = 0; oi < (int)io->outputs.size(); ++oi) {
                     auto& out = io->outputs[(size_t)oi];

@@ -297,6 +297,8 @@ public:
     std::string targetName;
     bool trigger = true;
     bool fireOnce = false;
+    bool interactable = false;   // fires "OnUse" when the player presses E while looking at it
+    float useRange = 3.0f;
     std::vector<EntityOutput> outputs;
 
     bool fired = false;   // runtime only

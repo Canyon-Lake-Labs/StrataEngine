@@ -43,13 +43,24 @@ It is not a full GDScript VM. Signals, `await`, `match`, classes, typed arrays/d
 
 ## Object methods
 
-`getName`, `get/setPosition`, `getWorldPosition`, `get/setRotation`, `get/setScale`, `forward`, `translate`, `rotateX/Y/Z`, `setActive`, `isActive`, `destroy`, `get/set/addVelocity`, `playAudio`, `stopAudio`.
+`getName`, `get/setPosition`, `getWorldPosition`, `get/setRotation`, `get/setScale`, `forward`, `translate`, `rotateX/Y/Z`, `setActive`, `isActive`, `destroy`, `get/set/addVelocity`, `playAudio`, `stopAudio`, `get/setVolume`, `get/setPitch`, `addImpulse`, `addForce`, `get/setAngularVelocity`, `getMass`, `getParent`.
 
 The snake_case aliases `get_name`, `get_position`, `set_position`, `get_rotation`, `set_rotation`, `get_scale`, `set_scale`, `get_velocity`, `set_velocity`, `add_velocity`, `rotate_x/y/z`, `set_active`, `is_active`, `play_audio`, `stop_audio` are available for the GDScript subset.
 
 ## Globals
 
 `print`, `log`, `logError`; `Input.keyDown/keyPressed/mouseDown/mouseDelta/axis`; `Time.delta/elapsed`; `Scene.find/create/raycast`.
+
+Additional globals:
+
+- `Timer.after(sec, fn)`, `Timer.every(sec, fn)` return an id; `Timer.cancel(id)`. A callback that errors is cancelled.
+- `Game.loadScene(path)` and `Game.quit()` (handled by the player/editor after the frame).
+- `Save.set(key, value)`, `Save.get(key [, default])`, `Save.has(key)` hold nil/bool/number/string values and are stored in `.strsave` files, so they survive save/load and Lua resets.
+- `Hud.text(x, y, str, size, r, g, b, a)`, `Hud.rect(x, y, w, h, r, g, b, a)`, `Hud.bar(x, y, w, h, frac, r, g, b, a)`, `Hud.width()`, `Hud.height()`; draw from `onUpdate`, the queue is rebuilt every frame.
+- `Audio.setMasterVolume(v)`.
+- `Scene.lookRay([maxDist])` raycasts from the primary camera; `Scene.raycast` returns the hit object, distance and hit point.
+
+Entity I/O objects with **Interactable** enabled fire their `OnUse` outputs when the player presses E while looking at them within **Use Range**.
 
 Menu scripts can build a custom menu from code:
 

@@ -93,6 +93,32 @@ TEST(entity_io_trigger_disables_target) {
     runtime.Stop();
 }
 
+TEST(entity_io_use_key_fires_on_use_in_range) {
+    Scene s;
+    s.settings.floorEnabled = false;
+    auto* cam = s.CreateObject("Cam");
+    cam->Add<CameraComponent>()->primary = true;
+    cam->transform.position = Vec3(0, 0, 0);
+    auto* door = s.CreatePrimitive("cube", "Door");
+    door->transform.position = Vec3(10, 10, 10);
+    auto* button = s.CreatePrimitive("cube", "Button");
+    auto* io = button->Add<EntityIOComponent>();
+    io->trigger = false;
+    io->interactable = true;
+    io->useRange = 5.0f;
+    io->outputs.push_back({"OnUse", "Door", "Disable", "", 0.0f, false});
+
+    Runtime runtime;
+    runtime.Start(s);
+    Vec3 fwd = cam->transform.Forward();
+    button->transform.position = fwd * 8.0f;   // out of range
+    CHECK(!runtime.Use() && door->active);
+    button->transform.position = fwd * 3.0f;   // in range
+    CHECK(runtime.Use());
+    CHECK(!door->active);
+    runtime.Stop();
+}
+
 TEST(vmf_import_brush_light_and_spawn) {
     const char* vmf = R"VMF(
 versioninfo { "editorversion" "400" "mapversion" "1" }

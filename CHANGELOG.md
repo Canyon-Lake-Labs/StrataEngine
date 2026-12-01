@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+- Scripting: physics helpers (impulse/force/angular velocity/mass/parent), input edge events, `Scene.lookRay`, raycast hit point.
+- Scripting: `Timer`, `Game.loadScene/quit`, persistent `Save` variables stored in `.strsave`, `Hud` drawing, audio volume/pitch/master volume.
+- Entity I/O: Interactable objects fire `OnUse` when E is pressed while looking at them (`Runtime::Use`).
+- 102 tests passing.
+
 ## 0.3.0
 - Rotation gizmo now uses true angular mouse tracking around the selected ring (plane intersection in 3D, with an on-screen fallback for edge-on views), continuous unwrapped rotation, hover highlighting, local/global axes, angle snapping, and no start jump. Actual mouse drags, snap-on drag, and Undo/Redo were verified in the editor.
 - Lighting: spot lights can now cast real perspective shadow maps; directional and spot shadow selection is automatic. Shadow map resolution (256-4096), bias, soft-shadow PCF radius and shadow softness are configurable. Light attenuation uses an inverse-square falloff with a smooth finite range window, and spot cone falloff is softened.

@@ -20,6 +20,7 @@ Renderer, scenes, assets, physics, Lua, audio, docking editor, Play/Pause/Stop, 
 - Finish Windows packaging and test the Windows runtime.
 - Native Windows file dialogs.
 - More gizmo testing and snapping edge cases.
+- Done since 0.3.0: Lua timers/HUD/save variables, interaction (use key).
 - Prefabs, animation, skeletal meshes, PBR materials.
 - Script hot reload and a script debugger.
 - UI tests and a CI build matrix.

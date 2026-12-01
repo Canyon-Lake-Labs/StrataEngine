@@ -47,6 +47,9 @@ public:
     bool ConsumeQuitRequest() { bool q = m_quitRequested; m_quitRequested = false; return q; }
     Scene* CurrentScene() const { return m_scene; }
 
+    // Use key: fire "OnUse" on the interactable object under the crosshair.
+    bool Use();
+
 private:
     void SyncAudio();
     void OnCollision(const CollisionEvent& e);

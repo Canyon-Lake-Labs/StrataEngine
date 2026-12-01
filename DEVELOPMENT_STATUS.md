@@ -3,7 +3,7 @@
 ## Working
 
 - Linux build, editor, Hub and standalone player.
-- `StrataTests`: **99 tests, 0 failed, 0 failed checks**.
+- `StrataTests`: **102 tests, 0 failed, 0 failed checks**.
 - Scene Editor and Game View tabs; Play switches to Game View and Stop returns to Scene Editor.
 - Free-fly Scene camera (RMB look, WASD, Q/E vertical, Shift boost) and Hammer-style Block/Entity tools.
 - HDR forward renderer with PBR/GGX materials, ACES tonemapping, bloom, FXAA, fog, sun/sky shading, SSAO, directional shadows and spot-light shadows. Shadow resolution, bias and soft-shadow PCF are configurable.
