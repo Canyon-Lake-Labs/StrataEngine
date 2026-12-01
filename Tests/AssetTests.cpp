@@ -276,3 +276,19 @@ TEST(weapon_templates_reference_assets) {
         CHECK(n == 3);
     }
 }
+
+TEST(script_physics_helpers_and_input_edges) {
+    Scene s;
+    auto* o = s.CreateObject("Body");
+    auto* rb = o->Add<Rigidbody>();
+    rb->mass = 2.0f;
+    ScriptSystem sys;
+    sys.Start(s);
+    std::string err;
+    CHECK(sys.RunString("local b = Scene.find('Body'); b:addImpulse(4,0,0); b:setAngularVelocity(0,90,0); b:setMass(4)", &err));
+    CHECK(std::fabs(rb->velocity.x - 2.0f) < 1e-4f);
+    CHECK(std::fabs(rb->angularVelocity.y - 90.0f) < 1e-4f);
+    CHECK(std::fabs(rb->mass - 4.0f) < 1e-4f);
+    CHECK(sys.RunString("assert(Input.mousePressed(0) == false and Input.keyReleased('space') == false)", &err));
+    CHECK(sys.RunString("assert(Scene.lookRay(10) == nil)", &err));   // no camera/physics -> nil
+}

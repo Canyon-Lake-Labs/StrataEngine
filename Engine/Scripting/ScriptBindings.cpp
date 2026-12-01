@@ -84,6 +84,38 @@ int ObjAddVel(lua_State* L) {   // instantaneous velocity change
     if (auto* rb = Check(L, 1)->Get<Rigidbody>()) rb->velocity += ArgVec3(L, 2);
     return 0;
 }
+int ObjAddImpulse(lua_State* L) {   // mass-aware: dv = impulse / mass
+    if (auto* rb = Check(L, 1)->Get<Rigidbody>())
+        if (!rb->isStatic) rb->velocity += ArgVec3(L, 2) / std::max(rb->mass, 0.0001f);
+    return 0;
+}
+int ObjAddForce(lua_State* L) {   // continuous force, call every update: dv = F / m * dt
+    if (auto* rb = Check(L, 1)->Get<Rigidbody>())
+        if (!rb->isStatic) rb->velocity += ArgVec3(L, 2) * (Time::DeltaTime() / std::max(rb->mass, 0.0001f));
+    return 0;
+}
+int ObjGetAngVel(lua_State* L) {
+    auto* rb = Check(L, 1)->Get<Rigidbody>();
+    return RetVec3(L, rb ? rb->angularVelocity : Vec3());
+}
+int ObjSetAngVel(lua_State* L) {   // degrees per second
+    if (auto* rb = Check(L, 1)->Get<Rigidbody>()) rb->angularVelocity = ArgVec3(L, 2);
+    return 0;
+}
+int ObjGetMass(lua_State* L) {
+    auto* rb = Check(L, 1)->Get<Rigidbody>();
+    lua_pushnumber(L, rb ? rb->mass : 0.0);
+    return 1;
+}
+int ObjSetMass(lua_State* L) {
+    if (auto* rb = Check(L, 1)->Get<Rigidbody>()) rb->mass = std::max((float)luaL_checknumber(L, 2), 0.0001f);
+    return 0;
+}
+int ObjGetParent(lua_State* L) {
+    GameObject* p = Check(L, 1)->transform.parent;
+    if (p) PushObject(L, p); else lua_pushnil(L);
+    return 1;
+}
 int ObjPlay(lua_State* L) {
     GameObject* o = Check(L, 1);
     auto* a = o->Get<AudioSource>();
@@ -121,6 +153,13 @@ const luaL_Reg kMethods[] = {
     {"getVelocity", ObjGetVel}, {"get_velocity", ObjGetVel},
     {"setVelocity", ObjSetVel}, {"set_velocity", ObjSetVel},
     {"addVelocity", ObjAddVel}, {"add_velocity", ObjAddVel},
+    {"addImpulse", ObjAddImpulse}, {"add_impulse", ObjAddImpulse},
+    {"addForce", ObjAddForce}, {"add_force", ObjAddForce},
+    {"getAngularVelocity", ObjGetAngVel}, {"get_angular_velocity", ObjGetAngVel},
+    {"setAngularVelocity", ObjSetAngVel}, {"set_angular_velocity", ObjSetAngVel},
+    {"getMass", ObjGetMass}, {"get_mass", ObjGetMass},
+    {"setMass", ObjSetMass}, {"set_mass", ObjSetMass},
+    {"getParent", ObjGetParent}, {"get_parent", ObjGetParent},
     {"playAudio", ObjPlay}, {"play_audio", ObjPlay},
     {"stopAudio", ObjStop}, {"stop_audio", ObjStop}, {nullptr, nullptr}};
 
@@ -171,6 +210,15 @@ Key CheckKey(lua_State* L, int i) {
 int InKeyDown(lua_State* L) { lua_pushboolean(L, Input::IsKeyDown(CheckKey(L, 1))); return 1; }
 int InKeyPressed(lua_State* L) { lua_pushboolean(L, Input::IsKeyPressed(CheckKey(L, 1))); return 1; }
 int InMouseDown(lua_State* L) { lua_pushboolean(L, Input::IsMouseDown((MouseButton)luaL_checkinteger(L, 1))); return 1; }
+int InKeyReleased(lua_State* L) { lua_pushboolean(L, Input::IsKeyReleased(CheckKey(L, 1))); return 1; }
+int InMousePressed(lua_State* L) { lua_pushboolean(L, Input::IsMousePressed((MouseButton)luaL_checkinteger(L, 1))); return 1; }
+int InMouseReleased(lua_State* L) { lua_pushboolean(L, Input::IsMouseReleased((MouseButton)luaL_checkinteger(L, 1))); return 1; }
+int InMousePos(lua_State* L) {
+    Vec2 p = Input::MousePosition();
+    lua_pushnumber(L, p.x); lua_pushnumber(L, p.y);
+    return 2;
+}
+int InScroll(lua_State* L) { lua_pushnumber(L, Input::ScrollDelta().y); return 1; }
 int InMouseDelta(lua_State* L) {
     Vec2 d = Input::MouseDelta();
     lua_pushnumber(L, d.x); lua_pushnumber(L, d.y);
@@ -245,7 +293,21 @@ int SceneRaycast(lua_State* L) {   // Scene.raycast(ox,oy,oz, dx,dy,dz [,maxDist
     if (!pw->Raycast(*sc, r, (float)luaL_optnumber(L, 7, 1000.0), hit)) { lua_pushnil(L); return 1; }
     PushObject(L, hit.object);
     lua_pushnumber(L, hit.distance);
-    return 2;
+    RetVec3(L, hit.point);
+    return 5;
+}
+int SceneLookRay(lua_State* L) {   // Scene.lookRay([maxDist]) -> object, distance, x,y,z | nil (primary camera)
+    Scene* sc = Sys(L)->CurrentScene();
+    PhysicsWorld* pw = Sys(L)->Physics();
+    GameObject* cam = sc ? sc->FindPrimaryCamera() : nullptr;
+    if (!cam || !pw) { lua_pushnil(L); return 1; }
+    Ray r{cam->transform.WorldPosition(), SafeNormalize(cam->transform.Forward())};
+    RaycastHit hit;
+    if (!pw->Raycast(*sc, r, (float)luaL_optnumber(L, 1, 1000.0), hit)) { lua_pushnil(L); return 1; }
+    PushObject(L, hit.object);
+    lua_pushnumber(L, hit.distance);
+    RetVec3(L, hit.point);
+    return 5;
 }
 
 void SetFuncs(lua_State* L, const char* table, const luaL_Reg* regs) {
@@ -287,12 +349,14 @@ void RegisterScriptApi(lua_State* L, ScriptSystem* sys) {
     lua_register(L, "logError", LuaError);
 
     const luaL_Reg input[] = {{"keyDown", InKeyDown}, {"keyPressed", InKeyPressed},
-                              {"mouseDown", InMouseDown}, {"mouseDelta", InMouseDelta},
+                              {"mouseDown", InMouseDown}, {"keyReleased", InKeyReleased},
+                              {"mousePressed", InMousePressed}, {"mouseReleased", InMouseReleased},
+                              {"mousePosition", InMousePos}, {"scroll", InScroll}, {"mouseDelta", InMouseDelta},
                               {"axis", InAxis}, {nullptr, nullptr}};
     SetFuncs(L, "Input", input);
     const luaL_Reg time[] = {{"delta", TimeDelta}, {"elapsed", TimeElapsed}, {nullptr, nullptr}};
     SetFuncs(L, "Time", time);
-    const luaL_Reg scene[] = {{"find", SceneFind}, {"create", SceneCreate}, {"raycast", SceneRaycast}, {nullptr, nullptr}};
+    const luaL_Reg scene[] = {{"find", SceneFind}, {"create", SceneCreate}, {"raycast", SceneRaycast}, {"lookRay", SceneLookRay}, {nullptr, nullptr}};
     SetFuncs(L, "Scene", scene);
     const luaL_Reg menu[] = {{"setDefault", MenuSetDefault}, {"setTitle", MenuSetTitle},
                              {"setSubtitle", MenuSetSubtitle}, {"clear", MenuClear},
