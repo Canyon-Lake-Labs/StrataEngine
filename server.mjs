@@ -21,7 +21,7 @@ createServer(async (req, res) => {
     const body = await readFile(f);
     const ext = extname(f);
     res.writeHead(200, { 'Content-Type': TYPES[ext] || 'application/octet-stream',
-      'Cache-Control': ext === '.html' ? 'no-cache' : 'public, max-age=300' });
+      'Cache-Control': 'no-cache' });
     res.end(body);
   } catch { res.writeHead(404).end('not found'); }
 }).listen(PORT, '127.0.0.1', () => console.log(`strata-web on http://127.0.0.1:${PORT} serving ${ROOT}`));

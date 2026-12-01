@@ -411,7 +411,8 @@ static bool SaveScreenshot(const std::string& file, int w, int h) {
 
 int EditorApp::Run(int argc, char** argv) {
     std::string openPath;
-    int autoQuitFrames = -1;
+    // Static: on the web the main loop outlives this call, so the step lambda must not reference stack locals.
+    static int autoQuitFrames; autoQuitFrames = -1;
     bool autoPlay = false;
     bool noShadows = false;
     bool noBloom = false, noFxaa = false;
@@ -421,7 +422,7 @@ int EditorApp::Run(int argc, char** argv) {
     int startupSlot = 1;
     int startupView = 0;
     std::string scriptToOpen;
-    std::string shotPath;
+    static std::string shotPath; shotPath.clear();
     for (int i = 1; i < argc; ++i) {
         std::string a = argv[i];
         if (a == "--frames" && i + 1 < argc) autoQuitFrames = std::atoi(argv[++i]);
@@ -503,7 +504,7 @@ int EditorApp::Run(int argc, char** argv) {
         runtime.Weapons().SetActiveSlot(startupSlot);
     }
 
-    int frame = 0;
+    static int frame; frame = 0;
     // One iteration of the main loop; returns false when the editor should exit.
     auto step = [&]() -> bool {
 #ifdef __EMSCRIPTEN__

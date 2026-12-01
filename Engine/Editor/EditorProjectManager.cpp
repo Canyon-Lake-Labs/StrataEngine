@@ -5,14 +5,17 @@
 #include "Editor/EditorApp.h"
 #include "Core/Log.h"
 #include <imgui.h>
+#include <algorithm>
 #include <cstring>
 
 namespace strata {
 
 void EditorApp::DrawProjectManager() {
     ImGuiViewport* vp = ImGui::GetMainViewport();
-    ImGui::SetNextWindowPos(vp->WorkPos);
-    ImGui::SetNextWindowSize(vp->WorkSize);
+    // WorkPos can lag the main menu bar's inset (notably on web), which tucks the header under the bar.
+    float top = std::max(vp->WorkPos.y, ImGui::GetFrameHeight());
+    ImGui::SetNextWindowPos({vp->WorkPos.x, top});
+    ImGui::SetNextWindowSize({vp->WorkSize.x, vp->Pos.y + vp->Size.y - top});
     ImGuiWindowFlags fl = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoDocking |
                           ImGuiWindowFlags_NoBringToFrontOnFocus;
     ImGui::Begin("##projectmanager", nullptr, fl);

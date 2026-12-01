@@ -31,7 +31,11 @@ int main(int argc, char** argv) {
             strata::Log::Shutdown();
             return rc;
         }
+#ifdef __EMSCRIPTEN__
+    static strata::EditorApp app;   // the browser main loop keeps running after main() unwinds
+#else
     strata::EditorApp app;
+#endif
     int rc = app.Run(argc, argv);
     strata::Log::Shutdown();
     return rc;
