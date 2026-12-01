@@ -1,0 +1,3 @@
+// SPDX-License-Identifier: LicenseRef-CLL-Derivative-AfterLicense-1.0
+// Windows executable icon resource for Strata Engine.
+IDI_STRATA_ICON ICON "@STRATA_ICON_PATH@"

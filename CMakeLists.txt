@@ -157,6 +157,39 @@ if(STRATA_BUILD_PLAYER)
 endif()
 
 # ---------------------------------------------------------------------------
+# Windows resources, GUI subsystem, and installer metadata
+# ---------------------------------------------------------------------------
+if(WIN32)
+  enable_language(RC)
+  file(TO_NATIVE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/Resources/Branding/strata.ico" STRATA_ICON_PATH)
+  set(STRATA_ICON_RC "${CMAKE_CURRENT_BINARY_DIR}/StrataIcon.rc")
+  configure_file(
+    "${CMAKE_CURRENT_SOURCE_DIR}/Resources/Branding/Strata.rc.in"
+    "${STRATA_ICON_RC}"
+    @ONLY
+  )
+  target_sources(StrataEditor PRIVATE "${STRATA_ICON_RC}")
+  target_sources(StrataHub PRIVATE "${STRATA_ICON_RC}")
+  if(STRATA_BUILD_PLAYER)
+    target_sources(StrataPlayer PRIVATE "${STRATA_ICON_RC}")
+  endif()
+  # These are GUI applications. Keep the console window hidden; the editor
+  # still accepts CLI flags when launched by a terminal or updater.
+  set_target_properties(StrataEditor StrataHub PROPERTIES WIN32_EXECUTABLE TRUE)
+  if(STRATA_BUILD_PLAYER)
+    set_target_properties(StrataPlayer PROPERTIES WIN32_EXECUTABLE TRUE)
+  endif()
+  if(MSVC)
+    # Keep ordinary main() entry points while linking against the Windows subsystem.
+    target_link_options(StrataEditor PRIVATE /ENTRY:mainCRTStartup)
+    target_link_options(StrataHub PRIVATE /ENTRY:mainCRTStartup)
+    if(STRATA_BUILD_PLAYER)
+      target_link_options(StrataPlayer PRIVATE /ENTRY:mainCRTStartup)
+    endif()
+  endif()
+endif()
+
+# ---------------------------------------------------------------------------
 # Tests
 # ---------------------------------------------------------------------------
 if(STRATA_BUILD_TESTS)
@@ -195,3 +228,25 @@ add_custom_command(TARGET StrataEditor POST_BUILD
     "${CMAKE_CURRENT_SOURCE_DIR}/Templates" "$<TARGET_FILE_DIR:StrataEditor>/Templates"
   VERBATIM
 )
+
+# ---------------------------------------------------------------------------
+# Windows installer (NSIS via CPack)
+# ---------------------------------------------------------------------------
+if(WIN32)
+  set(CPACK_GENERATOR "NSIS")
+  set(CPACK_PACKAGE_NAME "StrataEngine")
+  set(CPACK_PACKAGE_VENDOR "Canyon Lake Labs")
+  set(CPACK_PACKAGE_VERSION "${PROJECT_VERSION}")
+  set(CPACK_PACKAGE_FILE_NAME "StrataEngine-${PROJECT_VERSION}-win64-setup")
+  set(CPACK_PACKAGE_INSTALL_DIRECTORY "Strata Engine")
+  set(CPACK_NSIS_DISPLAY_NAME "Strata Engine")
+  set(CPACK_NSIS_PACKAGE_NAME "Strata Engine")
+  set(CPACK_NSIS_INSTALLED_ICON_NAME "StrataHub.exe")
+  set(CPACK_NSIS_MUI_ICON "${CMAKE_CURRENT_SOURCE_DIR}/Resources/Branding/strata.ico")
+  set(CPACK_NSIS_MENU_LINKS
+      "StrataHub.exe;Strata Hub"
+      "StrataEditor.exe;Strata Editor"
+      "StrataPlayer.exe;Strata Player")
+  set(CPACK_NSIS_ENABLE_UNINSTALL_BEFORE_INSTALL ON)
+  include(CPack)
+endif()

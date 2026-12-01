@@ -400,7 +400,8 @@ bool InstallUpdate(const std::string& archivePath, const std::string& appName, s
         return false;
     }
     std::wstring wscript = Widen(script.string());
-    if ((INT_PTR)ShellExecuteW(nullptr, L"open", wscript.c_str(), nullptr, nullptr, SW_SHOWNORMAL) <= 32) {
+    // SW_HIDE keeps the updater batch helper from flashing a console window.
+    if ((INT_PTR)ShellExecuteW(nullptr, L"open", wscript.c_str(), nullptr, nullptr, SW_HIDE) <= 32) {
         if (error) *error = "Could not launch the update installer.";
         return false;
     }
