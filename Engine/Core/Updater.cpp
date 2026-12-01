@@ -111,6 +111,8 @@ HttpResponse HttpRequest(const std::string& host, const std::string& path,
                                            WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES,
                                            WINHTTP_FLAG_SECURE);
     if (!request) { WinHttpCloseHandle(connection); WinHttpCloseHandle(session); return response; }
+    DWORD redirectPolicy = WINHTTP_OPTION_REDIRECT_POLICY_ALWAYS;
+    WinHttpSetOption(request, WINHTTP_OPTION_REDIRECT_POLICY, &redirectPolicy, sizeof(redirectPolicy));
     std::wstring headers = L"User-Agent: StrataEngine-Updater/0.2\r\nAccept: " + Widen(accept) + L"\r\n";
     if (WinHttpSendRequest(request, headers.c_str(), (DWORD)-1L, WINHTTP_NO_REQUEST_DATA, 0, 0, 0) &&
         WinHttpReceiveResponse(request, nullptr)) {

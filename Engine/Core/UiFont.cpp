@@ -3,6 +3,7 @@
 // Strata Engine - Canyon Lake Labs
 #include "Core/UiFont.h"
 #include "Core/FileSystem.h"
+#include "Core/Log.h"
 #include <imgui.h>
 #include <cstdlib>
 #include <string>
@@ -38,11 +39,13 @@ void LoadUiFont() {
         if (font) {
             io.FontDefault = font;
             gArial = true;
+            STRATA_INFO("UI font: Arial ({})", path);
             return;
         }
     }
     io.FontDefault = io.Fonts->AddFontDefault();
     gArial = false;
+    STRATA_INFO("UI font: built-in fallback (Arial not installed)");
 }
 
 bool UiFontIsArial() { return gArial; }
