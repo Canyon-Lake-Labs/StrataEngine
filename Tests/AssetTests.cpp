@@ -349,3 +349,76 @@ TEST(assets_gltf_rejects_garbage_and_bad_glb) {
     CHECK(!ParseGltf("{\"asset\":{\"version\":\"1.0\"}}", nullptr, "", v, i, &err));
     CHECK(!ParseGlb({1, 2, 3}, v, i, &err));
 }
+
+// ---- Pak / CompileGame ----
+#include "Core/Pak.h"
+#include "Scripting/ScriptSystem.h"
+
+TEST(pak_roundtrip_and_vfs_fallback) {
+    fs::Path base = "/tmp/strata_pak_rt";
+    fs::RemoveRecursive(base);
+    fs::CreateDirectories(base);
+    PakWriter w;
+    std::string a = "hello", b(5000, 'x');
+    w.Add("Assets/a.txt", a.data(), a.size());
+    w.Add("Assets/b.bin", b.data(), b.size());
+    std::string err;
+    CHECK(w.Write(base / "t.pak", &err));
+    auto pak = Pak::Open(base / "t.pak", &err);
+    CHECK(pak != nullptr);
+    std::vector<uint8_t> out;
+    CHECK(pak->Has("Assets/a.txt") && pak->Read("Assets/b.bin", out) && out.size() == 5000);
+    CHECK(!pak->Has("nope"));
+    fs::MountPak(base / "game", pak);
+    CHECK(fs::ReadText(base / "game" / "Assets" / "a.txt") == "hello");
+    CHECK(fs::IsFile(base / "game" / "Assets" / "b.bin"));
+    CHECK(!fs::IsFile(base / "game" / "Assets" / "missing"));
+    fs::UnmountPak();
+    CHECK(!fs::IsFile(base / "game" / "Assets" / "a.txt"));
+    fs::WriteText(base / "bad.pak", "garbage");
+    CHECK(Pak::Open(base / "bad.pak", &err) == nullptr);
+    fs::RemoveRecursive(base);
+}
+
+TEST(build_compile_game_packs_assets_and_bytecode) {
+    TempProject t("compile");
+    fs::Path dest = t.base / "out";
+    CompileInputs in;
+    in.player = t.exe;
+    t.project.build.executableName = "MyGame";
+    CompileResult r = CompileGame(t.project, dest, in);
+    CHECK(r.ok);
+    CHECK(r.scriptsCompiled == 1);
+    CHECK(fs::IsFile(dest / "MyGame") && fs::IsFile(dest / "MyGame.pak"));
+    CHECK(!fs::Exists(dest / "Assets"));                          // nothing loose
+    auto pak = Pak::Open(dest / "MyGame.pak");
+    CHECK(pak != nullptr);
+    std::vector<uint8_t> bc;
+    CHECK(pak->Read("Assets/Scripts/a.lua", bc));
+    CHECK(IsLuaBytecode(std::string(bc.begin(), bc.end())));
+    CHECK(pak->Has("Demo.strataproj") && pak->Has("Assets/Scenes/x.strscene"));
+    // Interpreted keeps source.
+    t.project.build.backend = BuildSettings::Backend::Interpreted;
+    CompileResult r2 = CompileGame(t.project, t.base / "out2", in);
+    CHECK(r2.ok && r2.scriptsCompiled == 0);
+    // Library mode needs launcher + library.
+    t.project.build.output = BuildSettings::Output::Library;
+    CHECK(!CompileGame(t.project, t.base / "out3", in).ok);
+    in.launcher = t.exe;
+    in.gameLib = t.exe;
+    CompileResult r3 = CompileGame(t.project, t.base / "out3", in);
+    CHECK(r3.ok && fs::IsFile(t.base / "out3" / "game.so"));
+    // Unsafe destination is refused.
+    CHECK(!CompileGame(t.project, t.project.root, in).ok);
+}
+
+TEST(script_bytecode_compiles_and_runs) {
+    std::vector<uint8_t> bc;
+    std::string err;
+    CHECK(CompileScriptBytecode("x.lua", "x = 40 + 2", false, bc, &err));
+    CHECK(IsLuaBytecode(std::string(bc.begin(), bc.end())));
+    ScriptSystem sys;
+    CHECK(sys.RunString(std::string(bc.begin(), bc.end()), &err));   // bytecode with embedded NULs
+    CHECK(!CompileScriptBytecode("bad.lua", "x = = 1", false, bc, &err));
+    CHECK(!err.empty());
+}

@@ -161,6 +161,7 @@ void EditorApp::SetupDockspace() {
 }
 
 void EditorApp::DrawMisc() {
+    DrawProjectSettings();
     if (showAbout) {
         ImGui::OpenPopup("About Strata Engine");
         showAbout = false;

@@ -3,6 +3,8 @@
 // Strata Engine - Canyon Lake Labs
 #include "Assets/ProjectBuild.h"
 #include "Core/Log.h"
+#include "Core/Pak.h"
+#include "Scripting/ScriptSystem.h"
 #include <algorithm>
 #include <filesystem>
 #include <system_error>
@@ -130,6 +132,111 @@ BuildResult ExportStandalone(const Project& project, const fs::Path& destDir, co
     }
 #endif
 
+    r.ok = true;
+    return r;
+}
+
+fs::Path FindGameLibrary() {
+#if defined(_WIN32)
+    fs::Path p = fs::ExecutableDirectory() / "StrataGame.dll";
+#else
+    fs::Path p = fs::ExecutableDirectory() / "libStrataGame.so";
+#endif
+    return fs::IsFile(p) ? p : fs::Path();
+}
+
+fs::Path FindLauncherExecutable() {
+#if defined(_WIN32)
+    fs::Path p = fs::ExecutableDirectory() / "StrataLauncher.exe";
+#else
+    fs::Path p = fs::ExecutableDirectory() / "StrataLauncher";
+#endif
+    return fs::IsFile(p) ? p : fs::Path();
+}
+
+CompileResult CompileGame(const Project& project, const fs::Path& destDir, const CompileInputs& in) {
+    auto fail = [](const std::string& msg) { CompileResult r; r.error = msg; return r; };
+    const BuildSettings& bs = project.build;
+    const bool library = bs.output == BuildSettings::Output::Library;
+    const bool compiled = bs.backend == BuildSettings::Backend::Compiled;
+
+    if (!project.Valid() || !fs::IsFile(project.file)) return fail("no project is open");
+    if (!fs::IsDirectory(project.AssetsDir())) return fail("project has no Assets folder: " + project.AssetsDir().string());
+    if (destDir.empty()) return fail("destination directory is empty");
+    const fs::Path& exeSrc = library ? in.launcher : in.player;
+    if (exeSrc.empty() || !fs::IsFile(exeSrc))
+        return fail(std::string(library ? "launcher" : "player") + " executable not found: " +
+                    (exeSrc.empty() ? std::string("(none)") : exeSrc.string()));
+    if (library && (in.gameLib.empty() || !fs::IsFile(in.gameLib)))
+        return fail("game library not found: " + (in.gameLib.empty() ? std::string("(none)") : in.gameLib.string()));
+
+    fs::Path dest = Canonical(destDir);
+    fs::Path root = Canonical(project.root);
+    if (fs::Exists(dest) && !fs::IsDirectory(dest)) return fail("destination is a file, not a directory: " + dest.string());
+    if (dest == root || IsInside(root, dest)) return fail("destination must not be (or contain) the project folder: " + dest.string());
+    if (IsInside(dest, Canonical(project.AssetsDir()))) return fail("destination must not be inside the project's Assets folder: " + dest.string());
+
+    std::string name = bs.executableName.empty() ? project.name : bs.executableName;
+    for (char& c : name)
+        if (!(std::isalnum((unsigned char)c) || c == '_' || c == '-' || c == '.' || c == ' ')) c = '_';
+    if (name.empty() || name[0] == '.') return fail("invalid executable name");
+
+    std::string exeExt = exeSrc.extension().string();   // ".exe" or ""
+    const bool windowsTarget = exeExt == ".exe";
+    fs::Path exeOut = dest / (name + exeExt);
+    fs::Path pakOut = dest / (name + ".pak");
+
+    CompileResult r;
+    PakWriter pak;
+    for (auto& e : fs::ListDirectory(project.AssetsDir(), true)) {
+        if (e.isDirectory) continue;
+        std::string rel = fs::Relative(e.path, project.root);
+        std::vector<uint8_t> data = fs::ReadBinary(e.path);
+        std::string ext = fs::Extension(e.path);
+        if (compiled && (ext == "lua" || ext == "gd" || ext == "gds")) {
+            std::string src(data.begin(), data.end());
+            std::vector<uint8_t> bc;
+            std::string err;
+            if (!CompileScriptBytecode(rel, src, ext != "lua", bc, &err)) return fail("script '" + rel + "': " + err);
+            data = std::move(bc);
+            ++r.scriptsCompiled;
+        }
+        pak.Add(rel, data.data(), data.size());
+        ++r.filesPacked;
+    }
+    {
+        std::string text = fs::ReadText(project.file);
+        pak.Add(project.file.filename().string(), text.data(), text.size());
+        ++r.filesPacked;
+    }
+
+    std::error_code ec;
+    std::filesystem::create_directories(dest, ec);
+    if (ec) return fail("cannot create destination '" + dest.string() + "': " + ec.message());
+    std::string perr;
+    if (!pak.Write(pakOut, &perr)) return fail(perr);
+
+    auto copyFile = [&](const fs::Path& from, const fs::Path& to) {
+        std::filesystem::copy_file(from, to, std::filesystem::copy_options::overwrite_existing, ec);
+        return !ec;
+    };
+    if (!copyFile(exeSrc, exeOut)) return fail("cannot copy executable: " + ec.message());
+    fs::SetExecutable(exeOut);
+    r.playerPath = exeOut;
+    r.pakPath = pakOut;
+    if (library) {
+        r.libraryPath = dest / (windowsTarget ? "game.dll" : "game.so");
+        if (!copyFile(in.gameLib, r.libraryPath)) return fail("cannot copy game library: " + ec.message());
+    }
+#if defined(_WIN32)
+    if (windowsTarget) {
+        const char* runtimeDlls[] = {"libgcc_s_seh-1.dll", "libstdc++-6.dll", "libwinpthread-1.dll"};
+        for (const char* dll : runtimeDlls) {
+            fs::Path src = exeSrc.parent_path() / dll;
+            if (fs::IsFile(src) && !copyFile(src, dest / dll)) return fail(std::string("cannot copy Windows runtime ") + dll);
+        }
+    }
+#endif
     r.ok = true;
     return r;
 }

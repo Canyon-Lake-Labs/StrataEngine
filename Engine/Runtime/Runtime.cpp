@@ -123,7 +123,7 @@ bool Runtime::RunScriptFile(const std::string& path, std::string* error) {
     }
     std::string code = fs::ReadText(resolved);
     std::string ext = fs::Extension(resolved);
-    if (ext == "gd" || ext == "gds") {
+    if ((ext == "gd" || ext == "gds") && !IsLuaBytecode(code)) {
         std::string translateError;
         code = GDScriptToLua(code, &translateError);
         if (!translateError.empty()) {

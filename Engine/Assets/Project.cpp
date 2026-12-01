@@ -6,6 +6,25 @@
 
 namespace strata {
 
+Json BuildSettings::ToJson() const {
+    Json j;
+    j["backend"] = backend == Backend::Compiled ? "compiled" : "interpreted";
+    j["output"] = output == Output::Library ? "library" : "executable";
+    j["executableName"] = executableName;
+    j["outputFolder"] = outputFolder;
+    return j;
+}
+
+BuildSettings BuildSettings::FromJson(const Json& j) {
+    BuildSettings b;
+    if (!j.is_object()) return b;
+    b.backend = GetOr<std::string>(j, "backend", "compiled") == "interpreted" ? Backend::Interpreted : Backend::Compiled;
+    b.output = GetOr<std::string>(j, "output", "executable") == "library" ? Output::Library : Output::Executable;
+    b.executableName = GetOr<std::string>(j, "executableName", "");
+    b.outputFolder = GetOr<std::string>(j, "outputFolder", "");
+    return b;
+}
+
 Json Project::ToJson() const {
     Json j;
     j["format"] = "strataproj";
@@ -14,6 +33,7 @@ Json Project::ToJson() const {
     j["startScene"] = startScene;
     j["engineVersion"] = STRATA_VERSION;
     j["presentation"] = presentation.ToJson();
+    j["build"] = build.ToJson();
     return j;
 }
 
@@ -37,6 +57,7 @@ bool Project::Load(const fs::Path& projFile, Project& out, std::string* error) {
     out.startScene = GetOr<std::string>(j, "startScene", "");
     out.engineVersion = GetOr<std::string>(j, "engineVersion", "");
     if (j.contains("presentation")) out.presentation = PresentationConfig::FromJson(j["presentation"]);
+    if (j.contains("build")) out.build = BuildSettings::FromJson(j["build"]);
     out.file = fs::Absolute(projFile);
     out.root = out.file.parent_path();
     return true;

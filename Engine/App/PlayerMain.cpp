@@ -6,6 +6,7 @@
 #include "Assets/Project.h"
 #include "Audio/AudioSystem.h"
 #include "Core/Log.h"
+#include "Core/Pak.h"
 #include "Core/Time.h"
 #include "Core/UiFont.h"
 #include "Platform/Input.h"
@@ -44,7 +45,32 @@ static bool SavePlayerScreenshot(const std::string& file, int w, int h) {
     return stbi_write_png(file.c_str(), w, h, 3, px.data(), w * 3) != 0;
 }
 
+// A compiled game ships as <name>.pak next to the executable (see CompileGame). When no path is
+// given, mount it and start from the project file stored inside.
+static std::string MountBundledPak() {
+    for (auto& e : fs::ListDirectory(fs::ExecutableDirectory())) {
+        if (e.isDirectory || fs::Extension(e.path) != "pak") continue;
+        std::string perr;
+        auto pak = Pak::Open(e.path, &perr);
+        if (!pak) { STRATA_ERROR("Cannot open {}: {}", e.path.string(), perr); continue; }
+        for (auto& n : pak->Names())
+            if (n.find('/') == std::string::npos && fs::Extension(n) == "strataproj") {
+                fs::MountPak(fs::ExecutableDirectory(), pak);
+                return (fs::ExecutableDirectory() / n).string();
+            }
+    }
+    return {};
+}
+
+#if defined(STRATA_GAME_LIBRARY)
+#if defined(_WIN32)
+extern "C" __declspec(dllexport) int strata_game_main(int argc, char** argv) {
+#else
+extern "C" __attribute__((visibility("default"))) int strata_game_main(int argc, char** argv) {
+#endif
+#else
 int main(int argc, char** argv) {
+#endif
     Log::Initialize();
     std::string path, shotPath;
     int maxFrames = -1;
@@ -56,6 +82,7 @@ int main(int argc, char** argv) {
         else if (!std::strcmp(argv[i], "--no-menu")) noMenu = true;
         else if (argv[i][0] != '-') path = argv[i];
     }
+    if (path.empty()) path = MountBundledPak();
     if (path.empty()) {
         STRATA_ERROR("usage: StrataPlayer <project.strataproj | scene.strscene> [--frames N] [--no-splash] [--no-menu]");
         return 2;

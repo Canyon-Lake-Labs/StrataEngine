@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: LicenseRef-CLL-Derivative-AfterLicense-1.0
 // Copyright (c) 2026 Canyon Lake Labs
 // Strata Engine - Canyon Lake Labs
-// Build menu: standalone export and Build & Run.
+// Build menu: standalone export, Compile Game, Project Settings and Build & Run.
 #include "Editor/EditorApp.h"
 #include "Assets/ProjectBuild.h"
 #include "Core/Log.h"
 #include <algorithm>
+#include <cstdio>
 #include <imgui.h>
 #if defined(_WIN32)
 #ifndef NOMINMAX
@@ -122,6 +123,84 @@ bool EditorApp::ExportStandaloneBuild(bool chooseFolder, std::string* exportedPl
     if (exportedPlayer) *exportedPlayer = r.playerPath.string();
     STRATA_INFO("Exported '{}' to {} (run.sh / run.bat to launch)", project.name, dest.string());
     return true;
+}
+
+bool EditorApp::CompileGameBuild(bool chooseFolder) {
+#ifdef __EMSCRIPTEN__
+    (void)chooseFolder;
+    StartMockBuild();
+    return false;
+#endif
+    if (!inProject) { STRATA_ERROR("Compile failed: no project is open"); return false; }
+    if (sceneModified) STRATA_WARN("Scene has unsaved changes; the build contains the last saved scene");
+
+    fs::Path dest = project.build.outputFolder.empty() ? DefaultExportDir(project) : fs::Path(project.build.outputFolder);
+    if (chooseFolder && NativeDialogAvailable()) {
+        std::string picked = NativeDialog(false, true, "Compile Game - choose output folder");
+        if (picked.empty()) { STRATA_INFO("Compile cancelled"); return false; }
+        dest = picked;
+    }
+    CompileInputs in;
+    in.player = FindPlayerExecutable();
+    in.gameLib = FindGameLibrary();
+    in.launcher = FindLauncherExecutable();
+    CompileResult r = CompileGame(project, dest, in);
+    if (!r.ok) { STRATA_ERROR("Compile failed: {}", r.error); return false; }
+    lastExportDir = dest.string();
+    STRATA_INFO("Compiled '{}' to {}: {} files packed, {} scripts precompiled", project.name, dest.string(),
+                r.filesPacked, r.scriptsCompiled);
+    return true;
+}
+
+void EditorApp::DrawProjectSettings() {
+    if (!showProjectSettings) return;
+    ImGui::SetNextWindowSize(ImVec2(460, 0), ImGuiCond_FirstUseEver);
+    if (!ImGui::Begin("Project Settings", &showProjectSettings)) { ImGui::End(); return; }
+    if (!inProject) {
+        ImGui::TextDisabled("No project is open");
+        ImGui::End();
+        return;
+    }
+    BuildSettings& b = project.build;
+    bool changed = false;
+    ImGui::SeparatorText("Compile Game");
+    int backend = b.backend == BuildSettings::Backend::Compiled ? 0 : 1;
+    if (ImGui::Combo("Scripting Backend", &backend, "Compiled (Lua bytecode, no source)\0Interpreted (ship scripts as source)\0")) {
+        b.backend = backend == 0 ? BuildSettings::Backend::Compiled : BuildSettings::Backend::Interpreted;
+        changed = true;
+    }
+    int output = b.output == BuildSettings::Output::Executable ? 0 : 1;
+    if (ImGui::Combo("Output", &output, "Game executable\0Game library (DLL / .so) + launcher\0")) {
+        b.output = output == 0 ? BuildSettings::Output::Executable : BuildSettings::Output::Library;
+        changed = true;
+    }
+    char nameBuf[128];
+    std::snprintf(nameBuf, sizeof(nameBuf), "%s", b.executableName.c_str());
+    if (ImGui::InputTextWithHint("Executable Name", project.name.c_str(), nameBuf, sizeof(nameBuf))) {
+        b.executableName = nameBuf;
+        changed = true;
+    }
+    char dirBuf[512];
+    std::snprintf(dirBuf, sizeof(dirBuf), "%s", b.outputFolder.c_str());
+    if (ImGui::InputTextWithHint("Output Folder", "<project>/Build/<name>", dirBuf, sizeof(dirBuf))) {
+        b.outputFolder = dirBuf;
+        changed = true;
+    }
+    if (NativeDialogAvailable()) {
+        ImGui::SameLine();
+        if (ImGui::Button("Browse...")) {
+            std::string picked = NativeDialog(false, true, "Choose output folder");
+            if (!picked.empty()) { b.outputFolder = picked; changed = true; }
+        }
+    }
+    ImGui::TextDisabled("Output is a packed game: no engine source, scenes/textures/meshes in a .pak.");
+    if (changed) {
+        std::string err;
+        if (!project.Save(&err)) STRATA_ERROR("Cannot save project settings: {}", err);
+    }
+    ImGui::Separator();
+    if (ImGui::Button("Compile Game...") && play == PlayState::Edit) CompileGameBuild(true);
+    ImGui::End();
 }
 
 void EditorApp::BuildAndRun() {

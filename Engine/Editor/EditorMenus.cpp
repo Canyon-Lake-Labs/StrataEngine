@@ -225,7 +225,10 @@ void EditorApp::DrawMenuBar() {
     if (ImGui::BeginMenu("Build")) {
         bool canBuild = inProject && play == PlayState::Edit;
         if (ImGui::MenuItem("Export Standalone...", nullptr, false, canBuild)) ExportStandaloneBuild(true);
+        if (ImGui::MenuItem("Compile Game...", nullptr, false, canBuild)) CompileGameBuild(true);
         if (ImGui::MenuItem("Build & Run", nullptr, false, canBuild)) BuildAndRun();
+        ImGui::Separator();
+        if (ImGui::MenuItem("Project Settings...", nullptr, false, inProject)) showProjectSettings = true;
         ImGui::Separator();
         ImGui::TextDisabled("Default folder: <project>/Build/<name>");
         ImGui::EndMenu();

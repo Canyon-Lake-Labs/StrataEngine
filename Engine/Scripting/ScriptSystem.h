@@ -103,4 +103,12 @@ private:
     float m_hudW = 1280, m_hudH = 720;
 };
 
+// True when `code` is precompiled Lua bytecode (produced by CompileScriptBytecode).
+bool IsLuaBytecode(const std::string& code);
+
+// Compiles a script (.lua, or .gd/.gds via GDScript translation) to stripped Lua bytecode.
+// `chunkName` is the project-relative path used in error messages at runtime.
+bool CompileScriptBytecode(const std::string& chunkName, const std::string& source, bool gdscript,
+                           std::vector<uint8_t>& out, std::string* error = nullptr);
+
 } // namespace strata

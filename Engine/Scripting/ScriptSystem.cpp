@@ -74,6 +74,37 @@ void ScriptSystem::Reset() {
     RegisterScriptApi(L, this);
 }
 
+bool IsLuaBytecode(const std::string& code) {
+    return !code.empty() && code[0] == LUA_SIGNATURE[0];
+}
+
+bool CompileScriptBytecode(const std::string& chunkName, const std::string& source, bool gdscript,
+                           std::vector<uint8_t>& out, std::string* error) {
+    std::string code = source;
+    if (gdscript) {
+        std::string tr;
+        code = GDScriptToLua(source, &tr);
+        if (!tr.empty()) { if (error) *error = "GDScript: " + tr; return false; }
+    }
+    lua_State* C = luaL_newstate();
+    if (!C) { if (error) *error = "cannot create Lua state"; return false; }
+    bool ok = false;
+    if (luaL_loadbuffer(C, code.data(), code.size(), ("@" + chunkName).c_str()) != LUA_OK) {
+        if (error) *error = lua_tostring(C, -1) ? lua_tostring(C, -1) : "compile error";
+    } else {
+        out.clear();
+        auto writer = [](lua_State*, const void* p, size_t sz, void* ud) -> int {
+            auto* v = (std::vector<uint8_t>*)ud;
+            v->insert(v->end(), (const uint8_t*)p, (const uint8_t*)p + sz);
+            return 0;
+        };
+        ok = lua_dump(C, writer, &out, 1) == 0;   // strip debug info: no source text survives
+        if (!ok && error) *error = "lua_dump failed";
+    }
+    lua_close(C);
+    return ok;
+}
+
 void ScriptSystem::Report(const std::string& msg, bool isError) {
     if (isError) { ++m_errors; STRATA_ERROR("[lua] {}", msg); }
     else STRATA_INFO("[lua] {}", msg);
@@ -81,7 +112,9 @@ void ScriptSystem::Report(const std::string& msg, bool isError) {
 }
 
 bool ScriptSystem::RunString(const std::string& code, std::string* error) {
-    if (luaL_dostring(L, code.c_str()) != LUA_OK) {
+    // Bytecode holds NUL bytes, so load by length rather than as a C string.
+    if (luaL_loadbuffer(L, code.data(), code.size(), IsLuaBytecode(code) ? "=bytecode" : code.c_str()) != LUA_OK ||
+        lua_pcall(L, 0, LUA_MULTRET, 0) != LUA_OK) {
         std::string e = lua_tostring(L, -1) ? lua_tostring(L, -1) : "unknown error";
         lua_pop(L, 1);
         if (error) *error = e;
@@ -105,7 +138,7 @@ bool ScriptSystem::LoadScript(GameObject& obj) {
     if (!fs::IsFile(path)) return fail("script not found: " + sc->scriptPath);
     std::string code = fs::ReadText(path);
     std::string ext = Lower(fs::Extension(path));
-    if (ext == "gd" || ext == "gds") {
+    if ((ext == "gd" || ext == "gds") && !IsLuaBytecode(code)) {
         std::string translateError;
         code = GDScriptToLua(code, &translateError);
         if (!translateError.empty()) return fail("GDScript: " + translateError);

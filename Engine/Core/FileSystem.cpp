@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Canyon Lake Labs
 // Strata Engine - Canyon Lake Labs
 #include "Core/FileSystem.h"
+#include "Core/Pak.h"
 #include <fstream>
 #include <algorithm>
 #include <chrono>
@@ -22,9 +23,36 @@ extern char** environ;
 
 namespace strata::fs {
 
-bool Exists(const Path& p) { std::error_code ec; return std::filesystem::exists(p, ec); }
+namespace {
+Path g_pakRoot;
+std::shared_ptr<Pak> g_pak;
+
+// Pak entry name for `p` when it lies under the mounted root; empty otherwise.
+std::string PakKey(const Path& p) {
+    if (!g_pak) return {};
+    Path rel = Absolute(p).lexically_normal().lexically_relative(g_pakRoot);
+    if (rel.empty() || *rel.begin() == "..") return {};
+    return rel.generic_string();
+}
+bool DiskFile(const Path& p) { std::error_code ec; return std::filesystem::is_regular_file(p, ec); }
+}
+
+void MountPak(const Path& root, std::shared_ptr<Pak> pak) { g_pakRoot = Absolute(root).lexically_normal(); g_pak = std::move(pak); }
+void UnmountPak() { g_pak.reset(); g_pakRoot.clear(); }
+bool IsPakMounted() { return g_pak != nullptr; }
+
+bool Exists(const Path& p) {
+    std::error_code ec;
+    if (std::filesystem::exists(p, ec)) return true;
+    std::string k = PakKey(p);
+    return !k.empty() && g_pak->Has(k);
+}
 bool IsDirectory(const Path& p) { std::error_code ec; return std::filesystem::is_directory(p, ec); }
-bool IsFile(const Path& p) { std::error_code ec; return std::filesystem::is_regular_file(p, ec); }
+bool IsFile(const Path& p) {
+    if (DiskFile(p)) return true;
+    std::string k = PakKey(p);
+    return !k.empty() && g_pak->Has(k);
+}
 bool CreateDirectories(const Path& p) { std::error_code ec; std::filesystem::create_directories(p, ec); return !ec; }
 bool Remove(const Path& p) { std::error_code ec; return std::filesystem::remove(p, ec); }
 bool RemoveRecursive(const Path& p) { std::error_code ec; std::filesystem::remove_all(p, ec); return !ec; }
@@ -42,7 +70,12 @@ bool Move(const Path& from, const Path& to) {
 
 std::string ReadText(const Path& p) {
     std::ifstream f(p, std::ios::binary);
-    if (!f) return {};
+    if (!f) {
+        std::string k = PakKey(p);
+        std::vector<uint8_t> d;
+        if (!k.empty() && g_pak->Read(k, d)) return std::string(d.begin(), d.end());
+        return {};
+    }
     std::string s((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
     return s;
 }
@@ -57,7 +90,12 @@ bool WriteText(const Path& p, const std::string& text) {
 
 std::vector<uint8_t> ReadBinary(const Path& p) {
     std::ifstream f(p, std::ios::binary | std::ios::ate);
-    if (!f) return {};
+    if (!f) {
+        std::string k = PakKey(p);
+        std::vector<uint8_t> d;
+        if (!k.empty() && g_pak->Read(k, d)) return d;
+        return {};
+    }
     auto size = f.tellg();
     if (size <= 0) return {};
     std::vector<uint8_t> data((size_t)size);
