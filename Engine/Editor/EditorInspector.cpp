@@ -439,6 +439,72 @@ void EditorApp::DrawInspector() {
                 ed |= ImGui::Checkbox("Trigger", &m->isTrigger);
                 break;
             }
+            case ComponentType::Joint: {
+                auto* j = static_cast<Joint*>(c);
+                int jt = (int)j->jointType;
+                if (ImGui::Combo("Type", &jt, "Ball\0Hinge\0Fixed\0")) { j->jointType = (JointType)jt; ed = true; }
+                ed |= ImGui::InputText("Connected (name, empty = world)", &j->connected);
+                ed |= ImGui::DragFloat3("Anchor", &j->anchor.x, 0.05f);
+                if (j->jointType == JointType::Hinge) {
+                    ed |= ImGui::DragFloat3("Axis", &j->axis.x, 0.05f);
+                    ed |= ImGui::Checkbox("Use Limits", &j->useLimits);
+                    if (j->useLimits) {
+                        ed |= ImGui::DragFloat("Min Angle", &j->minAngle, 0.5f, -180, 180);
+                        ed |= ImGui::DragFloat("Max Angle", &j->maxAngle, 0.5f, -180, 180);
+                    }
+                }
+                break;
+            }
+            case ComponentType::ParticleEmitter: {
+                auto* e = static_cast<ParticleEmitter*>(c);
+                ed |= ImGui::DragFloat("Rate (/s)", &e->rate, 0.5f, 0, 2000);
+                ed |= ImGui::DragFloat("Lifetime", &e->lifetime, 0.05f, 0.05f, 60);
+                ed |= ImGui::DragFloat("Speed", &e->speed, 0.05f, 0, 100);
+                ed |= ImGui::SliderFloat("Speed Jitter", &e->speedJitter, 0, 1);
+                ed |= ImGui::SliderFloat("Spread (deg)", &e->spreadDeg, 0, 180);
+                ed |= ImGui::DragFloat("Gravity", &e->gravity, 0.05f, -50, 50);
+                ed |= ImGui::DragFloat("Start Size", &e->startSize, 0.005f, 0.001f, 5);
+                ed |= ImGui::DragFloat("End Size", &e->endSize, 0.005f, 0.001f, 5);
+                ed |= ImGui::ColorEdit3("Start Color", &e->startColor.x, ImGuiColorEditFlags_HDR);
+                ed |= ImGui::ColorEdit3("End Color", &e->endColor.x, ImGuiColorEditFlags_HDR);
+                ed |= ImGui::DragInt("Max Particles", &e->maxParticles, 1, 1, 5000);
+                ed |= ImGui::Checkbox("Loop", &e->loop);
+                if (!e->loop) ed |= ImGui::DragFloat("Duration", &e->duration, 0.05f, 0.05f, 60);
+                ed |= ImGui::Checkbox("Play On Awake", &e->playOnAwake);
+                break;
+            }
+            case ComponentType::Animator: {
+                auto* a = static_cast<Animator*>(c);
+                ed |= ImGui::Checkbox("Loop", &a->loop);
+                ed |= ImGui::Checkbox("Ping Pong", &a->pingPong);
+                ed |= ImGui::Checkbox("Smooth", &a->smooth);
+                ed |= ImGui::Checkbox("Play On Awake", &a->playOnAwake);
+                ed |= ImGui::DragFloat("Speed", &a->speed, 0.05f, -10, 10);
+                if (ImGui::Button("Add Key From Current Transform")) {
+                    AnimKey k;
+                    k.time = a->keys.empty() ? 0.0f : a->keys.back().time + 1.0f;
+                    k.position = c->owner->transform.position;
+                    k.euler = c->owner->transform.euler;
+                    k.scale = c->owner->transform.scale;
+                    a->keys.push_back(k);
+                    ed = true;
+                }
+                int del = -1;
+                for (size_t i = 0; i < a->keys.size(); ++i) {
+                    ImGui::PushID((int)i);
+                    auto& k = a->keys[i];
+                    ed |= ImGui::DragFloat("t", &k.time, 0.05f, 0, 600);
+                    ed |= ImGui::DragFloat3("pos", &k.position.x, 0.05f);
+                    ed |= ImGui::DragFloat3("rot", &k.euler.x, 0.5f);
+                    ed |= ImGui::DragFloat3("scale", &k.scale.x, 0.02f);
+                    if (ImGui::SmallButton("Remove Key")) del = (int)i;
+                    ImGui::PopID();
+                    ImGui::Separator();
+                }
+                if (del >= 0) { a->keys.erase(a->keys.begin() + del); ed = true; }
+                else std::sort(a->keys.begin(), a->keys.end(), [](const AnimKey& x, const AnimKey& y) { return x.time < y.time; });
+                break;
+            }
             case ComponentType::Count:
                 break;
             }

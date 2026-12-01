@@ -533,6 +533,22 @@ void SceneRenderer::Render(Scene& scene, const Camera& cam, Framebuffer& target,
     if (rs.wireframe) { glPolygonMode(GL_FRONT_AND_BACK, GL_LINE); glDisable(GL_CULL_FACE); }
 
     auto items = Collect(scene, true);
+    // Particles: small emissive spheres, never shadow-casting.
+    if (Mesh* ball = AssetManager::Get().GetMesh("builtin:sphere"); ball && ball->Uploaded()) {
+        for (auto& up : scene.Objects()) {
+            GameObject* o = up.get();
+            auto* pe = o->Get<ParticleEmitter>();
+            if (!pe || !pe->enabled || pe->particles.empty() || !o->ActiveInHierarchy() || !o->VisibleInHierarchy()) continue;
+            for (const Particle& p : pe->particles) {
+                float t = Saturate(p.age / std::max(p.life, 1e-4f));
+                Material pm;
+                pm.albedo = Vec3();
+                pm.emissive = pe->startColor + (pe->endColor - pe->startColor) * t;
+                float sz = std::max(0.001f, p.size);
+                items.push_back({o, ball, Mat4::TRS(p.pos, Quat(), Vec3(sz, sz, sz)), pm, false, false, false});
+            }
+        }
+    }
     for (auto& d : items) {
         const Material& m = d.material;
         m_lit.SetMat4("uModel", d.world);

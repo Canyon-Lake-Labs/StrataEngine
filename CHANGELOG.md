@@ -4,7 +4,12 @@
 - Scripting: physics helpers (impulse/force/angular velocity/mass/parent), input edge events, `Scene.lookRay`, raycast hit point.
 - Scripting: `Timer`, `Game.loadScene/quit`, persistent `Save` variables stored in `.strsave`, `Hud` drawing, audio volume/pitch/master volume.
 - Entity I/O: Interactable objects fire `OnUse` when E is pressed while looking at them (`Runtime::Use`).
-- 102 tests passing.
+- glTF/GLB mesh import (static meshes).
+- Physics: Joint component (ball, hinge, fixed, with limits); continuous collision for fast bodies (swept test against solid bodies).
+- ParticleEmitter and Animator (transform keyframes) components, inspector support, Lua `emit`/`stopEmit`/`playAnimation`/`stopAnimation`/`isAnimating`.
+- AI: grid navigation (`Nav.build/path/isBlocked/setBlocked`, A*).
+- GDScript transpiler: `!=`, `!`, `&&`, `||`, `+=`/`-=`/`*=`/`/=`, `continue`, array `for` loops.
+- 117 tests passing. Not done: skeletal animation, FBX, triangle-mesh colliders, point-light shadows.
 
 ## 0.3.0
 - Rotation gizmo now uses true angular mouse tracking around the selected ring (plane intersection in 3D, with an on-screen fallback for edge-on views), continuous unwrapped rotation, hover highlighting, local/global axes, angle snapping, and no start jump. Actual mouse drags, snap-on drag, and Undo/Redo were verified in the editor.

@@ -367,3 +367,77 @@ TEST(physics_invalid_inputs_are_safe) {
     CHECK_NEAR(c->transform.position.y, 2.0, 1e-6);
     w.Reset();
 }
+
+TEST(physics_ball_joint_to_world_swings_on_a_rope) {
+    Scene s;
+    s.settings.floorEnabled = false;
+    auto* ball = MakeBall(s, Vec3(2, 5, 0));
+    auto* j = ball->Add<Joint>();
+    j->jointType = JointType::Ball;
+    j->anchor = Vec3(-2, 0, 0);            // pivot 2m to the left of the ball, at the same height
+    PhysicsWorld w;
+    float minDist = 1e9f, maxDist = 0;
+    for (int i = 0; i < 300; ++i) {
+        w.Step(s, s.settings.fixedTimestep);
+        float d = Length(ball->transform.position - Vec3(0, 5, 0));
+        minDist = std::min(minDist, d); maxDist = std::max(maxDist, d);
+    }
+    CHECK(maxDist < 2.15f);                 // never stretches away from the pivot
+    CHECK(minDist > 1.85f);
+    CHECK(ball->transform.position.y < 5.0f); // it did fall/swing under gravity
+}
+
+TEST(physics_hinge_limits_stop_a_door) {
+    Scene s;
+    s.settings.floorEnabled = false;
+    auto* frame = s.CreatePrimitive("cube", "Frame");
+    frame->transform.position = Vec3(0, 5, 0);
+    frame->Add<Rigidbody>()->isStatic = true;
+    auto* door = s.CreatePrimitive("cube", "Door");
+    door->transform.position = Vec3(1.5f, 5, 0);
+    door->transform.scale = Vec3(2, 1, 0.1f);
+    door->Add<Rigidbody>();
+    auto* j = door->Add<Joint>();
+    j->jointType = JointType::Hinge;
+    j->connected = "Frame";
+    j->anchor = Vec3(-0.5f, 0, 0);          // door-local hinge edge
+    j->axis = Vec3(0, 1, 0);
+    j->useLimits = true; j->minAngle = -30; j->maxAngle = 30;
+    PhysicsWorld w;
+    door->Get<Rigidbody>()->angularVelocity = Vec3(0, 400, 0);   // spin it hard about the axis
+    for (int i = 0; i < 200; ++i) w.Step(s, s.settings.fixedTimestep);
+    float yaw = std::fabs(door->transform.WorldRotation().ToEulerDegrees().y);
+    CHECK(yaw < 45.0f);                     // limit holds (30 deg + overshoot slack)
+}
+
+TEST(physics_fixed_joint_carries_body) {
+    Scene s;
+    s.settings.floorEnabled = false;
+    auto* a = MakeBall(s, Vec3(0, 5, 0), true);
+    a->name = "A";
+    auto* b = MakeBall(s, Vec3(1.5f, 5, 0));
+    auto* j = b->Add<Joint>();
+    j->jointType = JointType::Fixed;
+    j->connected = "A";
+    j->anchor = Vec3(-0.75f, 0, 0);
+    PhysicsWorld w;
+    for (int i = 0; i < 300; ++i) w.Step(s, s.settings.fixedTimestep);
+    CHECK_NEAR(b->transform.position.y, 5.0, 0.15);
+    CHECK_NEAR(b->transform.position.x, 1.5, 0.15);
+}
+
+TEST(physics_ccd_no_tunnel_thin_wall) {
+    Scene s;
+    s.settings.gravity = Vec3(0, 0, 0);
+    auto* wall = s.CreatePrimitive("cube", "Wall");
+    wall->transform.position = Vec3(10, 0, 0);
+    wall->transform.scale = Vec3(0.1f, 10, 10);
+    auto* wrb = wall->Add<Rigidbody>();
+    wrb->isStatic = true;
+    auto* bullet = MakeBall(s, Vec3(0, 0, 0));
+    bullet->transform.scale = Vec3(0.2f, 0.2f, 0.2f);
+    bullet->Get<Rigidbody>()->velocity = Vec3(100, 0, 0);
+    PhysicsWorld w;
+    for (int i = 0; i < 120; ++i) w.Step(s, s.settings.fixedTimestep);
+    CHECK(bullet->transform.position.x < 10.0f);
+}

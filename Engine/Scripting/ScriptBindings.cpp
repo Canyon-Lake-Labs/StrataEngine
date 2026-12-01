@@ -123,6 +123,36 @@ int ObjPlay(lua_State* L) {
     lua_pushboolean(L, AudioSystem::Get().Play(*a, o->transform.WorldPosition()));
     return 1;
 }
+int ObjEmit(lua_State* L) {
+    GameObject* o = Check(L, 1);
+    auto* e = o->Get<ParticleEmitter>();
+    if (!e) return luaL_error(L, "object '%s' has no ParticleEmitter", o->name.c_str());
+    int n = (int)luaL_optinteger(L, 2, 0);
+    if (n > 0) e->Burst(n, o->transform.WorldPosition(), o->transform.WorldRotation());
+    else e->Play();
+    return 0;
+}
+int ObjStopEmit(lua_State* L) {
+    if (auto* e = Check(L, 1)->Get<ParticleEmitter>()) e->Stop();
+    return 0;
+}
+int ObjPlayAnim(lua_State* L) {
+    GameObject* o = Check(L, 1);
+    auto* a = o->Get<Animator>();
+    if (!a) return luaL_error(L, "object '%s' has no Animator", o->name.c_str());
+    if (lua_toboolean(L, 2)) a->Rewind();
+    a->Play();
+    return 0;
+}
+int ObjStopAnim(lua_State* L) {
+    if (auto* a = Check(L, 1)->Get<Animator>()) a->Stop();
+    return 0;
+}
+int ObjAnimPlaying(lua_State* L) {
+    auto* a = Check(L, 1)->Get<Animator>();
+    lua_pushboolean(L, a && a->playing);
+    return 1;
+}
 int ObjStop(lua_State* L) {
     if (auto* a = Check(L, 1)->Get<AudioSource>()) AudioSystem::Get().Stop(*a);
     return 0;
@@ -229,6 +259,46 @@ int HudBar(lua_State* L) {   // Hud.bar(x, y, w, h, fraction, r, g, b, a)
 int HudWidth(lua_State* L) { lua_pushnumber(L, Sys(L)->HudWidth()); return 1; }
 int HudHeight(lua_State* L) { lua_pushnumber(L, Sys(L)->HudHeight()); return 1; }
 
+// --- Nav (grid A*). The grid is rebuilt on demand; it lives in the ScriptSystem so it survives Lua resets.
+int NavBuild(lua_State* L) {   // Nav.build(minX,minZ, maxX,maxZ [, cell, floorY, stepHeight, agentHeight])
+    Scene* sc = Sys(L)->CurrentScene();
+    float x0 = (float)luaL_checknumber(L, 1), z0 = (float)luaL_checknumber(L, 2);
+    float x1 = (float)luaL_checknumber(L, 3), z1 = (float)luaL_checknumber(L, 4);
+    float cell = std::max(0.05f, (float)luaL_optnumber(L, 5, 1.0));
+    NavGrid& g = Sys(L)->Nav();
+    g.Init(Vec3(std::min(x0, x1), 0, std::min(z0, z1)), cell, (int)std::ceil(std::fabs(x1 - x0) / cell),
+           (int)std::ceil(std::fabs(z1 - z0) / cell));
+    if (sc) g.BuildFromScene(*sc, (float)luaL_optnumber(L, 6, 0.0), (float)luaL_optnumber(L, 7, 0.3),
+                             (float)luaL_optnumber(L, 8, 1.8));
+    return 0;
+}
+int NavPath(lua_State* L) {   // Nav.path(fx,fy,fz, tx,ty,tz) -> { {x=,y=,z=}, ... } (empty when unreachable)
+    std::vector<Vec3> pts = Sys(L)->Nav().FindPath(ArgVec3(L, 1), ArgVec3(L, 4));
+    lua_createtable(L, (int)pts.size(), 0);
+    for (size_t i = 0; i < pts.size(); ++i) {
+        lua_createtable(L, 0, 3);
+        lua_pushnumber(L, pts[i].x); lua_setfield(L, -2, "x");
+        lua_pushnumber(L, pts[i].y); lua_setfield(L, -2, "y");
+        lua_pushnumber(L, pts[i].z); lua_setfield(L, -2, "z");
+        lua_rawseti(L, -2, (lua_Integer)i + 1);
+    }
+    return 1;
+}
+int NavBlocked(lua_State* L) {   // Nav.isBlocked(x, z)
+    NavGrid& g = Sys(L)->Nav();
+    int cx, cz;
+    g.WorldToCell(Vec3((float)luaL_checknumber(L, 1), 0, (float)luaL_checknumber(L, 2)), cx, cz);
+    lua_pushboolean(L, g.Valid() && g.Blocked(cx, cz));
+    return 1;
+}
+int NavSetBlocked(lua_State* L) {   // Nav.setBlocked(x, z, blocked)
+    NavGrid& g = Sys(L)->Nav();
+    int cx, cz;
+    g.WorldToCell(Vec3((float)luaL_checknumber(L, 1), 0, (float)luaL_checknumber(L, 2)), cx, cz);
+    g.SetBlocked(cx, cz, lua_toboolean(L, 3) != 0);
+    return 0;
+}
+
 const luaL_Reg kMethods[] = {
     {"getName", ObjName}, {"get_name", ObjName},
     {"getPosition", ObjGetPos}, {"get_position", ObjGetPos},
@@ -258,7 +328,11 @@ const luaL_Reg kMethods[] = {
     {"setVolume", ObjSetVolume}, {"set_volume", ObjSetVolume}, {"getVolume", ObjGetVolume}, {"get_volume", ObjGetVolume},
     {"setPitch", ObjSetPitch}, {"set_pitch", ObjSetPitch}, {"getPitch", ObjGetPitch}, {"get_pitch", ObjGetPitch},
     {"playAudio", ObjPlay}, {"play_audio", ObjPlay},
-    {"stopAudio", ObjStop}, {"stop_audio", ObjStop}, {nullptr, nullptr}};
+    {"stopAudio", ObjStop}, {"stop_audio", ObjStop},
+    {"emit", ObjEmit}, {"stopEmit", ObjStopEmit}, {"stop_emit", ObjStopEmit},
+    {"playAnimation", ObjPlayAnim}, {"play_animation", ObjPlayAnim},
+    {"stopAnimation", ObjStopAnim}, {"stop_animation", ObjStopAnim},
+    {"isAnimating", ObjAnimPlaying}, {"is_animating", ObjAnimPlaying}, {nullptr, nullptr}};
 
 // --- log / print
 int LogImpl(lua_State* L, bool err) {
@@ -455,6 +529,8 @@ void RegisterScriptApi(lua_State* L, ScriptSystem* sys) {
     SetFuncs(L, "Time", time);
     const luaL_Reg scene[] = {{"find", SceneFind}, {"create", SceneCreate}, {"raycast", SceneRaycast}, {"lookRay", SceneLookRay}, {nullptr, nullptr}};
     SetFuncs(L, "Scene", scene);
+    const luaL_Reg nav[] = {{"build", NavBuild}, {"path", NavPath}, {"isBlocked", NavBlocked}, {"setBlocked", NavSetBlocked}, {nullptr, nullptr}};
+    SetFuncs(L, "Nav", nav);
     const luaL_Reg menu[] = {{"setDefault", MenuSetDefault}, {"setTitle", MenuSetTitle},
                              {"setSubtitle", MenuSetSubtitle}, {"clear", MenuClear},
                              {"addButton", MenuAddButton}, {nullptr, nullptr}};

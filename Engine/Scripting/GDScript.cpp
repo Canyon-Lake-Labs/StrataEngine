@@ -90,7 +90,45 @@ std::string FixSelfCalls(std::string s) {
     return s;
 }
 
+// Applies `fn` to the parts of `s` that are outside quoted strings.
+template <class F>
+std::string OutsideStrings(const std::string& s, F fn) {
+    std::string out, chunk;
+    char quote = 0;
+    for (char c : s) {
+        if (quote) {
+            out += c;
+            if (c == quote) quote = 0;
+        } else if (c == '"' || c == '\'') {
+            out += fn(chunk); chunk.clear();
+            out += c; quote = c;
+        } else chunk += c;
+    }
+    return out + fn(chunk);
+}
+
+// GDScript's C-style operators -> Lua's.
+std::string TranslateOperators(const std::string& s) {
+    return OutsideStrings(s, [](std::string t) {
+        auto rep = [&](const std::string& a, const std::string& b) {
+            for (size_t p = t.find(a); p != std::string::npos; p = t.find(a, p + b.size())) t.replace(p, a.size(), b);
+        };
+        rep("!=", "~=");
+        rep("&&", " and ");
+        rep("||", " or ");
+        for (size_t p = t.find('!'); p != std::string::npos; p = t.find('!', p + 1)) {
+            if (p + 1 < t.size() && t[p + 1] == '=') continue;
+            t.replace(p, 1, "not ");
+        }
+        rep("  and  ", " and ");
+        rep("  or  ", " or ");
+        rep("  not ", " not ");
+        return t;
+    });
+}
+
 std::string TranslateExpr(std::string s) {
+    s = TranslateOperators(s);
     s = KeyConstToName(s);
     for (size_t p = s.find(":="); p != std::string::npos; p = s.find(":=", p + 1))
         s.replace(p, 2, "=");
@@ -155,6 +193,8 @@ std::string ParseArgs(const std::string& raw, bool processCallback) {
 struct Block {
     enum Kind { Function, If, ElseIf, Else, Loop } kind;
     int indent;
+    int loopId = 0;
+    bool usedContinue = false;
 };
 
 } // namespace
@@ -167,7 +207,10 @@ std::string GDScriptToLua(const std::string& source, std::string* error) {
     int functionDepth = 0;
     std::string line;
 
+    int loopCounter = 0;
     auto closeBlock = [&](const Block& b) {
+        if (b.kind == Block::Loop && b.usedContinue)
+            out << std::string((size_t)std::max(0, b.indent) + 4, ' ') << "::continue_" << b.loopId << "::\n";
         out << std::string((size_t)std::max(0, b.indent), ' ') << "end\n";
         if (b.kind == Block::Function && functionDepth > 0) --functionDepth;
     };
@@ -273,9 +316,12 @@ std::string GDScriptToLua(const std::string& source, std::string* error) {
                     else { a = Trim(args.substr(0, comma)); b = Trim(args.substr(comma + 1)); }
                     out << std::string(indent, ' ') << "for " << var << " = " << a << ", (" << b << ")-1 do\n";
                 } else {
-                    out << std::string(indent, ' ') << "for " << var << " in " << expr << " do\n";
+                    // Arrays iterate by value; a call that already yields an iterator is kept.
+                    bool iter = expr.find("pairs(") != std::string::npos;
+                    out << std::string(indent, ' ') << "for " << (iter ? var : "_, " + var) << " in "
+                        << (iter ? expr : "ipairs(" + expr + ")") << " do\n";
                 }
-                blocks.push_back({Block::Loop, (int)indent});
+                blocks.push_back({Block::Loop, (int)indent, ++loopCounter, false});
                 continue;
             }
             out << std::string(indent, ' ') << "-- unsupported for: " << body << "\n";
@@ -286,7 +332,7 @@ std::string GDScriptToLua(const std::string& source, std::string* error) {
             body = TranslateExpr(body);
             if (!body.empty() && body.back() == ':') body.pop_back();
             out << std::string(indent, ' ') << body << " do\n";
-            blocks.push_back({Block::Loop, (int)indent});
+            blocks.push_back({Block::Loop, (int)indent, ++loopCounter, false});
             continue;
         }
         if (StartsWord(body, "var ") || StartsWord(body, "const ")) {
@@ -313,12 +359,29 @@ std::string GDScriptToLua(const std::string& source, std::string* error) {
             continue;
         }
         if (StartsWord(body, "continue")) {
-            out << std::string(indent, ' ') << "-- continue is not supported by the Lua backend\n";
+            Block* loop = nullptr;
+            for (auto it = blocks.rbegin(); it != blocks.rend(); ++it)
+                if (it->kind == Block::Loop) { loop = &*it; break; }
+            if (loop) {
+                loop->usedContinue = true;
+                out << std::string(indent, ' ') << "goto continue_" << loop->loopId << "\n";
+            } else out << std::string(indent, ' ') << "-- continue outside a loop\n";
             continue;
         }
 
+        // Compound assignment: `a += b` -> `a = a + (b)`.
+        for (const char* op : {"+=", "-=", "*=", "/="}) {
+            size_t p = body.find(op);
+            if (p == std::string::npos || p == 0) continue;
+            std::string lhs = Trim(body.substr(0, p)), rhs = Trim(body.substr(p + 2));
+            if (lhs.find_first_of("\"'(") != std::string::npos) continue;
+            out << std::string(indent, ' ') << TranslateExpr(lhs) << " = " << TranslateExpr(lhs) << " "
+                << op[0] << " (" << TranslateExpr(rhs) << ")\n";
+            goto handled;
+        }
         // Ordinary statement or assignment.
         out << std::string(indent, ' ') << TranslateExpr(body) << "\n";
+        handled:;
     }
 
     while (!blocks.empty()) {

@@ -75,3 +75,8 @@ Menu.addButton("Quit", "quit")
 `Menu.setSubtitle`, `Menu.setDefault`, `Menu.clear` and `Menu.addButton(label, action [, argument])` are available. Actions are `resume`, `quit`, `restart`, `load_scene` and `run_script`.
 
 Destroyed objects raise a Lua error when used. Scripts reload on the next Play. The script editor's **Check GDScript** button only runs the translator; Lua syntax errors are reported when Play starts.
+
+## Effects, animation and navigation
+- `obj:emit(count)` / `obj:stopEmit()` control a ParticleEmitter on the object.
+- `obj:playAnimation()` / `obj:stopAnimation()` / `obj:isAnimating()` control an Animator.
+- `Nav.build(floorY, stepHeight, agentHeight)` rasterizes static colliders into a grid; `Nav.path(from, to)` returns waypoints (A*), `Nav.isBlocked(pos)` and `Nav.setBlocked(pos, bool)` query/edit cells.

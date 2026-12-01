@@ -7,6 +7,7 @@
 #include <string>
 #include <vector>
 #include "Core/Json.h"
+#include "AI/Navigation.h"
 
 struct lua_State;
 
@@ -55,6 +56,7 @@ public:
     int TimerCount() const { return (int)m_timers.size(); }
 
     // Persistent game variables (Save.set/get). They survive scene changes and are stored in .strsave files.
+    NavGrid& Nav() { return m_nav; }
     Json& Vars() { return m_vars; }
     void SetVars(const Json& v) { m_vars = v.is_object() ? v : Json::object(); }
 
@@ -94,6 +96,7 @@ private:
     std::vector<TimerEntry> m_timers;
     int m_nextTimer = 1;
     Json m_vars = Json::object();
+    NavGrid m_nav;
     std::string m_sceneRequest;
     bool m_quitRequest = false;
     std::vector<HudCmd> m_hud;

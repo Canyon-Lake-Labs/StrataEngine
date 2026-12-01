@@ -5,12 +5,13 @@
 #include "Renderer/Mesh.h"
 #include <cstring>
 #include <cmath>
+#include <algorithm>
 
 namespace strata {
 
 static const char* kNames[] = {"MeshRenderer", "Camera",      "Light",  "Rigidbody",
                                "BoxCollider",  "SphereCollider", "AudioSource", "Script",
-                               "Weapon", "Menu", "Entity I/O", "Displacement", "MeshCollider"};
+                               "Weapon", "Menu", "Entity I/O", "Displacement", "MeshCollider", "Joint", "ParticleEmitter", "Animator"};
 
 const char* ComponentTypeName(ComponentType t) {
     int i = (int)t;
@@ -38,6 +39,9 @@ std::unique_ptr<Component> CreateComponent(ComponentType t) {
     case ComponentType::EntityIO: return std::make_unique<EntityIOComponent>();
     case ComponentType::Displacement: return std::make_unique<DisplacementComponent>();
     case ComponentType::MeshCollider: return std::make_unique<MeshCollider>();
+    case ComponentType::Joint: return std::make_unique<Joint>();
+    case ComponentType::ParticleEmitter: return std::make_unique<ParticleEmitter>();
+    case ComponentType::Animator: return std::make_unique<Animator>();
     case ComponentType::Count: break;
     }
     return nullptr;
@@ -175,6 +179,167 @@ void Rigidbody::FromJson(const Json& j) {
     lockRotation = GetOr(j, "lockRotation", false);
     angularVelocity = GetVec3(j, "angularVelocity", Vec3());
     collisionMask = GetOr<uint32_t>(j, "mask", 0xFFFFFFFFu);
+}
+
+// --- Joint ------------------------------------------------------------------
+Json Joint::ToJson() const {
+    return Json{{"type", (int)jointType}, {"connected", connected}, {"anchor", strata::ToJson(anchor)},
+                {"axis", strata::ToJson(axis)}, {"limits", useLimits}, {"minAngle", minAngle}, {"maxAngle", maxAngle}};
+}
+void Joint::FromJson(const Json& j) {
+    jointType = (JointType)Clamp(GetOr(j, "type", 1), 0, 2);
+    connected = GetOr<std::string>(j, "connected", "");
+    anchor = GetVec3(j, "anchor", Vec3());
+    axis = GetVec3(j, "axis", Vec3(0, 1, 0));
+    useLimits = GetOr(j, "limits", false);
+    minAngle = GetOr(j, "minAngle", -45.0f);
+    maxAngle = GetOr(j, "maxAngle", 45.0f);
+}
+
+std::unique_ptr<Component> Joint::Clone() const {
+    auto c = std::make_unique<Joint>(*this);
+    c->initialized = false;
+    return c;
+}
+
+// --- ParticleEmitter --------------------------------------------------------
+std::unique_ptr<Component> ParticleEmitter::Clone() const {
+    auto c = std::make_unique<ParticleEmitter>(*this);
+    c->particles.clear();
+    c->playing = false;
+    c->emitTimer = c->playTime = 0;
+    return c;
+}
+Json ParticleEmitter::ToJson() const {
+    return Json{{"rate", rate}, {"lifetime", lifetime}, {"speed", speed}, {"speedJitter", speedJitter},
+                {"spread", spreadDeg}, {"gravity", gravity}, {"startSize", startSize}, {"endSize", endSize},
+                {"startColor", strata::ToJson(startColor)}, {"endColor", strata::ToJson(endColor)},
+                {"max", maxParticles}, {"loop", loop}, {"duration", duration}, {"playOnAwake", playOnAwake}};
+}
+void ParticleEmitter::FromJson(const Json& j) {
+    rate = GetOr(j, "rate", 20.0f);
+    lifetime = GetOr(j, "lifetime", 1.5f);
+    speed = GetOr(j, "speed", 3.0f);
+    speedJitter = GetOr(j, "speedJitter", 0.3f);
+    spreadDeg = GetOr(j, "spread", 25.0f);
+    gravity = GetOr(j, "gravity", -4.0f);
+    startSize = GetOr(j, "startSize", 0.15f);
+    endSize = GetOr(j, "endSize", 0.02f);
+    startColor = GetVec3(j, "startColor", Vec3(1.0f, 0.8f, 0.2f));
+    endColor = GetVec3(j, "endColor", Vec3(0.9f, 0.1f, 0.0f));
+    maxParticles = Clamp(GetOr(j, "max", 200), 1, 5000);
+    loop = GetOr(j, "loop", true);
+    duration = GetOr(j, "duration", 2.0f);
+    playOnAwake = GetOr(j, "playOnAwake", true);
+}
+float ParticleEmitter::Rand01() {
+    rng ^= rng << 13; rng ^= rng >> 17; rng ^= rng << 5;   // xorshift32: deterministic per emitter
+    return (rng & 0xFFFFFF) / 16777216.0f;
+}
+void ParticleEmitter::Burst(int n, const Vec3& pos, const Quat& rot) {
+    Vec3 fwd = rot.Forward(), up = std::fabs(fwd.y) < 0.99f ? Vec3(0, 1, 0) : Vec3(1, 0, 0);
+    Vec3 right = SafeNormalize(Cross(fwd, up), Vec3(1, 0, 0));
+    up = Cross(right, fwd);
+    for (int i = 0; i < n && (int)particles.size() < maxParticles; ++i) {
+        float cone = Radians(spreadDeg) * std::sqrt(Rand01()), az = 6.2831853f * Rand01();
+        Vec3 d = fwd * std::cos(cone) + (right * std::cos(az) + up * std::sin(az)) * std::sin(cone);
+        Particle p;
+        p.pos = pos;
+        p.vel = d * (speed * (1.0f + speedJitter * (Rand01() * 2 - 1)));
+        p.life = std::max(0.05f, lifetime * (0.8f + 0.4f * Rand01()));
+        p.size = startSize;
+        particles.push_back(p);
+    }
+}
+void ParticleEmitter::Update(float dt, const Vec3& pos, const Quat& rot) {
+    if (!(dt > 0)) return;
+    for (auto& p : particles) {
+        p.age += dt;
+        p.vel.y += gravity * dt;
+        p.pos += p.vel * dt;
+        float t = Clamp(p.age / p.life, 0.0f, 1.0f);
+        p.size = startSize + (endSize - startSize) * t;
+    }
+    particles.erase(std::remove_if(particles.begin(), particles.end(), [](const Particle& p) { return p.age >= p.life; }),
+                    particles.end());
+    if (!playing) return;
+    playTime += dt;
+    if (!loop && playTime > duration) { playing = false; return; }
+    emitTimer += dt * std::max(0.0f, rate);
+    int n = (int)emitTimer;
+    emitTimer -= (float)n;
+    Burst(n, pos, rot);
+}
+
+// --- Animator ---------------------------------------------------------------
+Json Animator::ToJson() const {
+    Json ks = Json::array();
+    for (auto& k : keys)
+        ks.push_back(Json{{"t", k.time}, {"pos", strata::ToJson(k.position)}, {"rot", strata::ToJson(k.euler)},
+                          {"scale", strata::ToJson(k.scale)}});
+    return Json{{"keys", ks}, {"loop", loop}, {"pingPong", pingPong}, {"playOnAwake", playOnAwake},
+                {"speed", speed}, {"smooth", smooth}};
+}
+void Animator::FromJson(const Json& j) {
+    keys.clear();
+    if (j.contains("keys") && j["keys"].is_array())
+        for (auto& k : j["keys"]) {
+            AnimKey a;
+            a.time = GetOr(k, "t", 0.0f);
+            a.position = GetVec3(k, "pos", Vec3());
+            a.euler = GetVec3(k, "rot", Vec3());
+            a.scale = GetVec3(k, "scale", Vec3(1, 1, 1));
+            keys.push_back(a);
+        }
+    std::stable_sort(keys.begin(), keys.end(), [](const AnimKey& a, const AnimKey& b) { return a.time < b.time; });
+    loop = GetOr(j, "loop", true);
+    pingPong = GetOr(j, "pingPong", false);
+    playOnAwake = GetOr(j, "playOnAwake", true);
+    speed = GetOr(j, "speed", 1.0f);
+    smooth = GetOr(j, "smooth", false);
+}
+std::unique_ptr<Component> Animator::Clone() const {
+    auto c = std::make_unique<Animator>(*this);
+    c->playing = false;
+    c->time = 0;
+    c->reversed = false;
+    return c;
+}
+bool Animator::Evaluate(float t, Vec3& pos, Vec3& euler, Vec3& scale) const {
+    if (keys.empty()) return false;
+    if (t <= keys.front().time || keys.size() == 1) {
+        pos = keys.front().position; euler = keys.front().euler; scale = keys.front().scale;
+        return true;
+    }
+    if (t >= keys.back().time) {
+        pos = keys.back().position; euler = keys.back().euler; scale = keys.back().scale;
+        return true;
+    }
+    size_t i = 1;
+    while (i < keys.size() - 1 && keys[i].time < t) ++i;
+    const AnimKey &a = keys[i - 1], &b = keys[i];
+    float span = b.time - a.time;
+    float u = span > 1e-6f ? (t - a.time) / span : 1.0f;
+    if (smooth) u = u * u * (3 - 2 * u);
+    pos = a.position + (b.position - a.position) * u;
+    euler = a.euler + (b.euler - a.euler) * u;
+    scale = a.scale + (b.scale - a.scale) * u;
+    return true;
+}
+void Animator::Advance(float dt) {
+    if (!playing || keys.empty()) return;
+    float len = Length();
+    time += (reversed ? -dt : dt) * speed;
+    if (len <= 1e-6f) { time = 0; return; }
+    if (pingPong) {
+        if (time >= len) {
+            if (loop) { time = std::max(0.0f, 2 * len - time); reversed = true; } else { time = len; playing = false; }
+        } else if (time <= 0) {
+            if (loop) { time = std::min(len, -time); reversed = false; } else { time = 0; playing = false; }
+        }
+    } else if (time >= len) {
+        if (loop) time = std::fmod(time, len); else { time = len; playing = false; }
+    }
 }
 
 // --- Colliders --------------------------------------------------------------

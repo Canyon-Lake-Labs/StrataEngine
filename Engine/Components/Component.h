@@ -17,7 +17,7 @@ class Mesh;
 
 enum class ComponentType {
     MeshRenderer, Camera, Light, Rigidbody, BoxCollider, SphereCollider, AudioSource, Script,
-    Weapon, Menu, EntityIO, Displacement, MeshCollider, Count
+    Weapon, Menu, EntityIO, Displacement, MeshCollider, Joint, ParticleEmitter, Animator, Count
 };
 
 class Component {
@@ -147,6 +147,102 @@ public:
     std::string meshPath = "builtin:cube";
     Vec3 center;
     bool isTrigger = false;
+};
+
+// Physics constraint between this body and another (or the world). Solved inside the
+// physics step. Ball: shared anchor point. Hinge: shared anchor + shared axis (free spin
+// about it, optional angle limits). Fixed: ball + no relative rotation.
+enum class JointType { Ball, Hinge, Fixed };
+class Joint : public Component {
+public:
+    ComponentType Type() const override { return ComponentType::Joint; }
+    const char* TypeName() const override { return "Joint"; }
+    Json ToJson() const override;
+    void FromJson(const Json& j) override;
+    std::unique_ptr<Component> Clone() const override;
+
+    JointType jointType = JointType::Hinge;
+    std::string connected;          // other object's name; empty = anchored to the world
+    Vec3 anchor;                    // in this object's local space
+    Vec3 axis = {0, 1, 0};          // hinge axis in this object's local space
+    bool useLimits = false;         // hinge only
+    float minAngle = -45.0f, maxAngle = 45.0f;   // degrees, about the hinge axis
+
+    // Runtime reference frame captured by the first physics step (not serialized).
+    bool initialized = false;
+    Vec3 anchorB;                   // anchor in the connected body's local space
+    Vec3 axisB;                     // hinge axis in the connected body's local space
+    Vec3 worldAnchor, worldAxis;    // used when anchored to the world
+    Vec3 refA, refB;                // hinge-limit reference direction in each body's local space
+    Quat relRot;                    // initial relative rotation (fixed joints)
+};
+
+// CPU-simulated particle emitter. Particles are drawn as small emissive spheres.
+struct Particle { Vec3 pos, vel; float age = 0, life = 1, size = 0.1f; };
+class ParticleEmitter : public Component {
+public:
+    ComponentType Type() const override { return ComponentType::ParticleEmitter; }
+    const char* TypeName() const override { return "ParticleEmitter"; }
+    Json ToJson() const override;
+    void FromJson(const Json& j) override;
+    std::unique_ptr<Component> Clone() const override;
+
+    float rate = 20.0f;             // particles per second
+    float lifetime = 1.5f;
+    float speed = 3.0f;
+    float speedJitter = 0.3f;       // 0..1 fraction of speed
+    float spreadDeg = 25.0f;        // cone half-angle around the object's forward axis
+    float gravity = -4.0f;          // world-space y acceleration
+    float startSize = 0.15f, endSize = 0.02f;
+    Vec3 startColor = {1.0f, 0.8f, 0.2f}, endColor = {0.9f, 0.1f, 0.0f};
+    int maxParticles = 200;
+    bool loop = true;
+    float duration = 2.0f;          // when !loop: seconds of emission after Play
+    bool playOnAwake = true;
+
+    // Runtime state (not serialized).
+    std::vector<Particle> particles;
+    bool playing = false;
+    float emitTimer = 0, playTime = 0;
+    uint32_t rng = 0x9E3779B9u;
+
+    void Play() { playing = true; playTime = 0; }
+    void Stop() { playing = false; }
+    void Burst(int n, const Vec3& pos, const Quat& rot);
+    void Update(float dt, const Vec3& pos, const Quat& rot);
+    float Rand01();
+};
+
+// Keyframe animation of the object's local transform. Interpolates linearly between
+// the keys (shortest-arc not applied: euler angles are lerped, as authored).
+struct AnimKey { float time = 0; Vec3 position, euler, scale = {1, 1, 1}; };
+class Animator : public Component {
+public:
+    ComponentType Type() const override { return ComponentType::Animator; }
+    const char* TypeName() const override { return "Animator"; }
+    Json ToJson() const override;
+    void FromJson(const Json& j) override;
+    std::unique_ptr<Component> Clone() const override;
+
+    std::vector<AnimKey> keys;      // sorted by time
+    bool loop = true;
+    bool pingPong = false;
+    bool playOnAwake = true;
+    float speed = 1.0f;
+    bool smooth = false;            // smoothstep easing between keys
+
+    // Runtime state.
+    bool playing = false;
+    float time = 0;
+    bool reversed = false;
+
+    float Length() const { return keys.empty() ? 0.0f : keys.back().time; }
+    void Play() { playing = true; }
+    void Stop() { playing = false; }
+    void Rewind() { time = 0; reversed = false; }
+    // Evaluates the pose at `t`; returns false when there are no keys.
+    bool Evaluate(float t, Vec3& pos, Vec3& euler, Vec3& scale) const;
+    void Advance(float dt);
 };
 
 class AudioSource : public Component {

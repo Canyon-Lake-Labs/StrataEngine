@@ -52,6 +52,7 @@ public:
 
 private:
     void SyncAudio();
+    void UpdateEffects(float dt);
     void OnCollision(const CollisionEvent& e);
     void FireEntityTrigger(GameObject* trigger, GameObject* activator);
     void FireEntityOutputs(GameObject* source, const std::string& event, GameObject* activator);

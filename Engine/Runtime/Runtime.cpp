@@ -165,6 +165,10 @@ void Runtime::Start(Scene& scene) {
         if (!RunScriptFile(m_menu->customScriptPath, &menuError))
             STRATA_ERROR("Menu script '{}': {}", m_menu->customScriptPath, menuError);
     }
+    for (auto& o : scene.Objects()) {
+        if (auto* pe = o->Get<ParticleEmitter>()) { pe->particles.clear(); pe->emitTimer = pe->playTime = 0; pe->playing = pe->enabled && pe->playOnAwake; }
+        if (auto* an = o->Get<Animator>()) { an->Rewind(); an->playing = an->enabled && an->playOnAwake; }
+    }
     auto& audio = AudioSystem::Get();
     for (auto& o : scene.Objects())
         if (auto* a = o->Get<AudioSource>(); a && a->enabled && a->playOnAwake && o->ActiveInHierarchy())
@@ -179,6 +183,23 @@ void Runtime::Stop() {
     m_menuOpen = false;
     m_pendingIO.clear();
     m_scene = nullptr;
+}
+
+void Runtime::UpdateEffects(float dt) {
+    for (auto& o : m_scene->Objects()) {
+        if (!o->ActiveInHierarchy()) continue;
+        if (auto* an = o->Get<Animator>(); an && an->enabled && an->playing) {
+            an->Advance(dt);
+            Vec3 pos, euler, scl;
+            if (an->Evaluate(an->time, pos, euler, scl)) {
+                o->transform.position = pos;
+                o->transform.euler = euler;
+                o->transform.scale = scl;
+            }
+        }
+        if (auto* pe = o->Get<ParticleEmitter>(); pe && pe->enabled)
+            pe->Update(dt, o->transform.WorldPosition(), o->transform.WorldRotation());
+    }
 }
 
 void Runtime::SyncAudio() {
@@ -210,6 +231,7 @@ void Runtime::Update(float dt, bool stepOnce) {
         if (m_scripts.TakeSceneRequest(next)) m_requestedScene = next;
         if (m_scripts.TakeQuitRequest()) m_quitRequested = true;
     }
+    UpdateEffects(stepDt);
     if (Input::IsKeyPressed(Key::E)) Use();
     UpdatePendingIO(stepDt);
     m_scene->FlushDestroyed();

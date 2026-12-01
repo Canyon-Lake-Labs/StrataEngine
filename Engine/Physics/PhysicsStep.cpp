@@ -8,6 +8,8 @@
 #include <algorithm>
 #include <cmath>
 #include <numeric>
+#include <set>
+#include <unordered_map>
 
 namespace strata {
 
@@ -189,6 +191,59 @@ void PhysicsWorld::Step(Scene& scene, float dt) {
     std::vector<int> uf(N);
     std::iota(uf.begin(), uf.end(), 0);
 
+    // ---- Joints: resolve bodies, capture reference frames, share islands ----
+    struct JointC {
+        Joint* j; int a, b;
+        Vec3 rA, rB, posErr, aW, angErr;
+        float theta = 0;
+    };
+    std::vector<JointC> joints;
+    std::set<std::pair<int, int>> jointPairs;
+    {
+        std::unordered_map<const GameObject*, int> idxOf;
+        for (int i = 0; i < N; ++i) idxOf[bodies[i].obj] = i;
+        for (int i = 0; i < N; ++i) {
+            Joint* j = bodies[i].obj->Get<Joint>();
+            if (!j || !j->enabled) continue;
+            int bi = -1;
+            if (!j->connected.empty()) {
+                GameObject* o = scene.Find(j->connected);
+                auto it = o ? idxOf.find(o) : idxOf.end();
+                if (it == idxOf.end() || it->second == i) continue;
+                bi = it->second;
+            }
+            if (!bodies[i].dynamic && (bi < 0 || !bodies[bi].dynamic)) continue;
+            const Transform& ta = bodies[i].obj->transform;
+            Vec3 axis = SafeNormalize(j->axis, Vec3(0, 1, 0));
+            if (!j->initialized) {
+                Quat qa = ta.WorldRotation();
+                Vec3 pw = ta.WorldMatrix().TransformPoint(j->anchor);
+                Vec3 axW = qa * axis;
+                Vec3 perp = std::fabs(axW.y) < 0.9f ? Vec3(0, 1, 0) : Vec3(1, 0, 0);
+                perp = SafeNormalize(Cross(axW, perp), Vec3(1, 0, 0));
+                j->refA = qa.Conjugate() * perp;
+                if (bi >= 0) {
+                    const Transform& tb = bodies[bi].obj->transform;
+                    Quat qb = tb.WorldRotation();
+                    j->anchorB = tb.WorldMatrix().Inverse().TransformPoint(pw);
+                    j->axisB = qb.Conjugate() * axW;
+                    j->refB = qb.Conjugate() * perp;
+                    j->relRot = qa.Conjugate() * qb;
+                } else {
+                    j->worldAnchor = pw; j->worldAxis = axW; j->refB = perp;
+                    j->relRot = qa.Conjugate();
+                }
+                j->initialized = true;
+            }
+            JointC c; c.j = j; c.a = i; c.b = bi;
+            joints.push_back(c);
+            if (bi >= 0) {
+                jointPairs.insert({std::min(i, bi), std::max(i, bi)});
+                if (bodies[i].dynamic && bodies[bi].dynamic) uf[Find(uf, i)] = Find(uf, bi);
+            }
+        }
+    }
+
     auto addTouch = [&](Body& A, Body& B, const Vec3& n, bool trig) {
         auto key = std::make_pair(std::min(A.id, B.id), std::max(A.id, B.id));
         if (nowTouching.insert(key).second && !m_touching.count(key))
@@ -196,6 +251,7 @@ void PhysicsWorld::Step(Scene& scene, float dt) {
     };
 
     for (auto [i, j] : pairs) {
+        if (jointPairs.count({std::min(i, j), std::max(i, j)})) continue;   // jointed bodies don't collide
         Body& A = bodies[i];
         Body& B = bodies[j];
         bool trig = A.trigger || B.trigger;
@@ -329,9 +385,91 @@ void PhysicsWorld::Step(Scene& scene, float dt) {
         }
     }
 
+    // ---- Joint pre-step: current anchors and errors ------------------------
+    const float jointBeta = 0.2f / std::max(dt, 1e-4f);
+    for (auto& c : joints) {
+        Joint& j = *c.j;
+        const Body& A = bodies[c.a];
+        const Transform& ta = A.obj->transform;
+        Quat qa = ta.WorldRotation(), qb;
+        Vec3 pA = ta.WorldMatrix().TransformPoint(j.anchor), pB, bW;
+        if (c.b >= 0) {
+            const Transform& tb = bodies[c.b].obj->transform;
+            qb = tb.WorldRotation();
+            pB = tb.WorldMatrix().TransformPoint(j.anchorB);
+            bW = qb * j.axisB;
+            c.rB = pB - bodies[c.b].shape.c;
+        } else {
+            pB = j.worldAnchor; bW = j.worldAxis; c.rB = Vec3();
+        }
+        c.rA = pA - A.shape.c;
+        c.posErr = pA - pB;
+        c.aW = SafeNormalize(qa * SafeNormalize(j.axis, Vec3(0, 1, 0)), Vec3(0, 1, 0));
+        if (j.jointType == JointType::Fixed) {
+            Quat qd = qb * j.relRot.Conjugate();
+            Quat dq = qd * qa.Conjugate();
+            float sg = dq.w < 0 ? -1.0f : 1.0f;
+            c.angErr = Vec3(dq.x, dq.y, dq.z) * (2.0f * sg);
+        } else {
+            c.angErr = Cross(c.aW, bW);
+            Vec3 ra = qa * j.refA, rb = c.b >= 0 ? qb * j.refB : j.refB;
+            c.theta = std::atan2(Dot(Cross(ra, rb), c.aW), Dot(ra, rb)) * RAD2DEG;
+        }
+    }
+    auto solveLin = [&](const JointC& c, const Vec3& d, float bias) {
+        float k = invMassOf(c.a) + invMassOf(c.b);
+        k += Dot(Cross(ApplyInvInertia(bodies[c.a], Cross(c.rA, d)), c.rA), d);
+        if (c.b >= 0) k += Dot(Cross(ApplyInvInertia(bodies[c.b], Cross(c.rB, d)), c.rB), d);
+        if (k < 1e-9f) return;
+        float cdot = Dot(bodyVel(c.a, c.rA) - bodyVel(c.b, c.rB), d);
+        Vec3 P = d * (-(cdot - bias) / k);
+        applyImpulse(c.a, P, c.rA, 1);
+        applyImpulse(c.b, P, c.rB, -1);
+    };
+    auto wOf = [&](int idx) { return idx >= 0 ? bodies[idx].w : Vec3(); };
+    auto solveAng = [&](const JointC& c, const Vec3& d, float bias, float lo, float hi) {
+        Vec3 ia = ApplyInvInertia(bodies[c.a], d);
+        Vec3 ib = c.b >= 0 ? ApplyInvInertia(bodies[c.b], d) : Vec3();
+        float k = Dot(d, ia) + Dot(d, ib);
+        if (k < 1e-9f) return;
+        float cdot = Dot(wOf(c.a) - wOf(c.b), d);
+        float lam = std::min(hi, std::max(lo, -(cdot - bias) / k));
+        if (bodies[c.a].awake) bodies[c.a].w += ia * lam;
+        if (c.b >= 0 && bodies[c.b].awake) bodies[c.b].w -= ib * lam;
+    };
+    const float inf = 1e30f;
+    auto solveJoints = [&]() {
+        for (auto& c : joints) {
+            const Joint& j = *c.j;
+            for (int k = 0; k < 3; ++k) {
+                Vec3 d = k == 0 ? Vec3(1, 0, 0) : k == 1 ? Vec3(0, 1, 0) : Vec3(0, 0, 1);
+                solveLin(c, d, -jointBeta * Dot(c.posErr, d));
+            }
+            if (j.jointType == JointType::Ball) continue;
+            if (j.jointType == JointType::Fixed) {
+                for (int k = 0; k < 3; ++k) {
+                    Vec3 d = k == 0 ? Vec3(1, 0, 0) : k == 1 ? Vec3(0, 1, 0) : Vec3(0, 0, 1);
+                    solveAng(c, d, jointBeta * Dot(c.angErr, d), -inf, inf);
+                }
+                continue;
+            }
+            Vec3 ref = std::fabs(c.aW.y) < 0.9f ? Vec3(0, 1, 0) : Vec3(1, 0, 0);
+            Vec3 p1 = SafeNormalize(Cross(c.aW, ref), Vec3(1, 0, 0)), p2 = Cross(c.aW, p1);
+            solveAng(c, p1, jointBeta * Dot(c.angErr, p1), -inf, inf);
+            solveAng(c, p2, jointBeta * Dot(c.angErr, p2), -inf, inf);
+            if (j.useLimits) {
+                if (c.theta > j.maxAngle)
+                    solveAng(c, c.aW, Radians(c.theta - j.maxAngle) * jointBeta, 0.0f, inf);
+                else if (c.theta < j.minAngle)
+                    solveAng(c, c.aW, Radians(c.theta - j.minAngle) * jointBeta, -inf, 0.0f);
+            }
+        }
+    };
+
     // ---- Iterations: friction first, then normal ---------------------------
     const int iters = std::max(40, S.solverIterations);
     for (int it = 0; it < iters; ++it) {
+        solveJoints();
         for (auto& c : contacts) {
             for (int k = 0; k < c.count; ++k) {
                 ContactPt& p = c.pts[k];
@@ -401,6 +539,31 @@ void PhysicsWorld::Step(Scene& scene, float dt) {
         if (!b.awake) continue;
         Transform& t = b.obj->transform;
         Vec3 c = b.shape.c + b.v * dt;
+        // Continuous collision: a body that moves further than its own size in one
+        // step is swept against the other solid bodies so it cannot tunnel through.
+        {
+            float ext = b.shape.sphere ? b.shape.r : std::min(b.shape.half.x, std::min(b.shape.half.y, b.shape.half.z));
+            Vec3 d = b.v * dt;
+            float travel = Length(d);
+            if (ext > 1e-4f && travel > ext) {
+                Vec3 dir = d * (1.0f / travel);
+                float best = travel;
+                for (auto& o : bodies) {
+                    if (&o == &b || o.trigger) continue;
+                    if (!(((b.mask >> o.layer) & 1u) && ((o.mask >> b.layer) & 1u))) continue;
+                    ShapeW g = o.shape;
+                    if (g.sphere) g.r += ext; else g.half = g.half + Vec3(ext, ext, ext);
+                    float t = 0;
+                    if (phys::RaycastShape(g, b.shape.c, dir, best, t) && t < best) best = t;
+                }
+                if (best < travel) {
+                    float stop = std::max(0.0f, best - phys::kSpeculativeMargin);
+                    c = b.shape.c + dir * stop;
+                    float vn = Dot(b.v, dir);
+                    if (vn > 0) b.v = b.v - dir * vn;   // stop the approach; contacts take over next step
+                }
+            }
+        }
         Quat q = b.shape.q;
         bool rotates = LengthSq(b.w) > 1e-12f;
         if (rotates) {

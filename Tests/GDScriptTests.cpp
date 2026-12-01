@@ -85,3 +85,21 @@ TEST(gdscript_input_mapping) {
     CHECK(err.empty());
     CHECK(lua.find("Input.keyDown(\"w\")") != std::string::npos);
 }
+
+TEST(gdscript_operators_continue_and_arrays) {
+    const char* src =
+        "func _ready():\n"
+        "    var total = 0\n"
+        "    for x in items:\n"
+        "        if x != 2 && !skip:\n"
+        "            continue\n"
+        "        total += x\n";
+    std::string err;
+    std::string lua = GDScriptToLua(src, &err);
+    CHECK(err.empty());
+    CHECK(lua.find("for _, x in ipairs(items) do") != std::string::npos);
+    CHECK(lua.find("x ~= 2 and not skip") != std::string::npos);
+    CHECK(lua.find("goto continue_1") != std::string::npos);
+    CHECK(lua.find("::continue_1::") != std::string::npos);
+    CHECK(lua.find("total = total + (x)") != std::string::npos);
+}
