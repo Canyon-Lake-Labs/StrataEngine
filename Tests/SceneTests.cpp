@@ -158,3 +158,21 @@ TEST(scene_folder_reparent_and_delete) {
     s.Destroy(f);
     CHECK(s.ObjectCount() == 0);
 }
+
+TEST(meshrenderer_double_sided_roundtrip_and_clone) {
+    MeshRenderer a;
+    CHECK(!a.doubleSided);                      // default off
+    a.doubleSided = true;
+    MeshRenderer b;
+    b.FromJson(a.ToJson());
+    CHECK(b.doubleSided);
+    auto c = a.Clone();
+    CHECK(static_cast<MeshRenderer*>(c.get())->doubleSided);
+    // Scenes saved before the flag existed load as single-sided.
+    Json j = a.ToJson();
+    j.erase("doubleSided");
+    MeshRenderer d;
+    d.doubleSided = true;
+    d.FromJson(j);
+    CHECK(!d.doubleSided);
+}

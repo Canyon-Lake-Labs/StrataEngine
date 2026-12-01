@@ -50,6 +50,7 @@ uniform float uLightSpotCos[MAX_LIGHTS];
 uniform int uShadowLight;             // index of shadow-casting light or -1
 uniform sampler2D uShadowMap; uniform int uReceiveShadow;
 uniform float uFlat;                  // 1 => unlit wireframe color
+uniform float uSelection;             // 1 => selected object: fresnel rim + faint tint
 
 float shadowFactor(vec3 n, vec3 l){
     if(uShadowLight<0 || uReceiveShadow==0) return 1.0;
@@ -127,6 +128,14 @@ void main(){
         col += (kd * diffuseColor / PI + spec) * uLightColor[i] * ndl * att * sh;
     }
     col += uEmissive;
+
+    // Selection treatment: smooth view-angle rim in the editor accent orange
+    // plus a faint flat tint so face-on surfaces still read as selected.
+    // Added before fog so distant selections fade naturally with the scene.
+    if(uSelection > 0.0){
+        float rim = pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 2.5);
+        col += vec3(1.0, 0.62, 0.12) * uSelection * (0.05 + 0.65*rim);
+    }
 
     float dist = length(uCamPos - vWorld);
     float fog = 1.0 - exp(-max(uFogDensity,0.0)*dist);
@@ -323,7 +332,7 @@ in vec2 vUV; out vec4 FragColor;
 uniform sampler2D uScene; uniform sampler2D uBloom; uniform sampler2D uAO;
 uniform vec2 uTexel; uniform float uAOStrength;
 uniform float uExposure; uniform float uBloomStrength;
-uniform float uFXAA; uniform float uVignette;
+uniform float uFXAA; uniform float uVignette; uniform float uSharpen;
 float luma(vec3 c){ return dot(c, vec3(0.2126,0.7152,0.0722)); }
 vec3 aces(vec3 x){
     return clamp((x*(2.51*x+0.03))/(x*(2.43*x+0.59)+0.14), 0.0, 1.0);
@@ -342,6 +351,16 @@ void main(){
             vec3 avg = (n+s+e+w)*0.25;
             c = mix(c, avg, clamp((mx-mn)*0.6, 0.0, 0.55));
         }
+    }
+    if(uSharpen > 0.0){
+        vec3 n = texture(uScene, vUV + vec2(0.0, uTexel.y)).rgb;
+        vec3 s = texture(uScene, vUV - vec2(0.0, uTexel.y)).rgb;
+        vec3 e = texture(uScene, vUV + vec2(uTexel.x, 0.0)).rgb;
+        vec3 w = texture(uScene, vUV - vec2(uTexel.x, 0.0)).rgb;
+        vec3 lo = min(c, min(min(n,s), min(e,w)));
+        vec3 hi = max(c, max(max(n,s), max(e,w)));
+        // Unsharp mask, clamped to the neighbourhood range to avoid halos.
+        c = clamp(c + (c - (n+s+e+w)*0.25) * uSharpen, lo, hi);
     }
     // AO modulates the scene radiance before bloom/tonemapping. Scene alpha is
     // 0 for world pixels and 1 for the viewmodel, which has no AO of its own.

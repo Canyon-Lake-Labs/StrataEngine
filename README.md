@@ -52,7 +52,7 @@ Templates: Empty, Basic 3D, First-Person Prototype, Third-Person Prototype, and 
 
 ## Editor highlights
 
-Hierarchy folders, a Ctrl+Shift+P command palette, simple `.strprefab` prefabs (plain copies, no overrides), View > Render Settings, and an original procedural shotgun on weapon slot 3. See [Editor](docs/editor.md).
+Hierarchy folders, a Ctrl+Shift+P command palette, simple `.strprefab` prefabs (plain copies, no overrides), View > Render Settings, and an original procedural shotgun on weapon slot 3. A floating Viewport Tools palette holds the transform/tool controls, and Alt while dragging a Scale handle scales uniformly. Selected objects get an orange rim, and meshes can be marked Double Sided. See [Editor](docs/editor.md).
 
 ## Docs
 

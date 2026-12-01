@@ -28,11 +28,20 @@ The Scene camera is a Hammer-style free-fly camera, not an orbit camera.
 
 Top, Front and Right orthographic views are available in the viewport toolbar. The camera still moves with WASD in those views.
 
+## Selection highlight
+
+Selected objects get an orange fresnel rim in the lit shader. The older inverted-hull outline is off by default (Debug > Selection Outline) and is thinner when enabled; it is skipped for double-sided meshes because hulls look wrong without back-face culling. View > Render Settings > Sharpen adds a mild post sharpen (not true anti-aliasing). The rim is added before SSAO in post, so AO only darkens it in occluded creases.
+
+## Viewport Tools
+
+Tool controls live in a small floating "Viewport Tools" window at the top-left of the Scene Editor viewport: Select/Block/Entity, Carve, Move/Rotate/Scale, Local/Global, Grid, Snap (grid step and angle step), Show Colliders and a Help toggle for the on-screen controls hint. Drag its title bar to move it; close it with the X and reopen it from Window > Viewport Tools. It is not docked, and its position is not saved between launches. The main toolbar keeps Save/Undo/Redo/Play/Pause/Step and the view combo. Picking and camera navigation work normally anywhere the cursor is not over the window.
+
 ## Gizmos
+
 
 - **Move** — arrows from the pivot; arrow length grows with object bounds.
 - **Rotate** — three projected rings, one per axis (local or world, per the toolbar). Hover highlights the ring; dragging rotates about that axis. Ring size follows the object bounds.
-- **Scale** — handles sit at the real face extents of the mesh/collider bounds (including off-center bounds), scaled by world scale. Each ±X/±Y/±Z handle resizes that side alone while the opposite face stays fixed.
+- **Scale** — handles sit at the real face extents of the mesh/collider bounds (including off-center bounds), scaled by world scale. Each ±X/±Y/±Z handle resizes that side alone while the opposite face stays fixed. Hold **Alt** while dragging (before or during the drag) to scale uniformly on all three axes about the object pivot; releasing Alt returns to the per-face behaviour from the same start state. With Snap on, the dragged axis extent snaps and the other axes follow by the same ratio.
 
 ## UI font
 

@@ -6,6 +6,7 @@
 #include "Editor/EditorApp.h"
 #include "Core/Log.h"
 #include <imgui.h>
+#include <imgui_internal.h>
 
 namespace strata {
 
@@ -160,6 +161,7 @@ void EditorApp::DrawMenuBar() {
             ImGui::MenuItem("Shadows", nullptr, &rs.shadows);
             ImGui::MenuItem("Bloom", nullptr, &rs.bloom);
             ImGui::MenuItem("FXAA", nullptr, &rs.fxaa);
+            ImGui::MenuItem("Sharpen", nullptr, &rs.sharpen);
             ImGui::MenuItem("Fog", nullptr, &rs.fog);
             ImGui::MenuItem("SSAO", nullptr, &rs.ssao);
             ImGui::BeginDisabled(!rs.ssao);
@@ -181,6 +183,8 @@ void EditorApp::DrawMenuBar() {
         if (ImGui::MenuItem("Console", "`", console.open)) console.open = !console.open;
         ImGui::MenuItem("Script Editor", nullptr, &showScriptEditor);
         ImGui::MenuItem("Stats", nullptr, &showStats);
+        if (ImGui::MenuItem("Viewport Tools", nullptr, &showViewportTools) && showViewportTools)
+            resetViewportToolsPos = true;
         ImGui::EndMenu();
     }
     if (ImGui::BeginMenu("Tools")) {
@@ -259,52 +263,6 @@ void EditorApp::DrawToolbar() {
     ImGui::EndDisabled();
     ImGui::SameLine(); ImGui::TextDisabled("|"); ImGui::SameLine();
 
-    auto toolBtn = [&](const char* label, EditorTool t) {
-        bool on = editorTool == t;
-        if (on) ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyle().Colors[ImGuiCol_ButtonActive]);
-        if (ImGui::Button(label)) editorTool = t;
-        if (on) ImGui::PopStyleColor();
-        ImGui::SameLine();
-    };
-    toolBtn("Select", EditorTool::Select);
-    toolBtn("Block", EditorTool::Block);
-    toolBtn("Entity", EditorTool::Entity);
-    ImGui::BeginDisabled(scene.Selection().size() < 2);
-    if (ImGui::Button("Carve")) CarveSelection();
-    ImGui::EndDisabled();
-    ImGui::SameLine();
-    if (editorTool == EditorTool::Entity) {
-        const char* entities[] = {"Rifle", "Physics Gun", "Point Light", "Spot Light", "Sun", "Camera", "Cube", "Sphere"};
-        ImGui::SetNextItemWidth(125);
-        ImGui::Combo("##entity", &entityPalette, entities, 8);
-        ImGui::SameLine();
-    }
-    ImGui::TextDisabled("|"); ImGui::SameLine();
-
-    auto gizmoBtn = [&](const char* label, GizmoTool t) {
-        bool on = tool == t;
-        if (on) ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyle().Colors[ImGuiCol_ButtonActive]);
-        if (ImGui::Button(label)) tool = t;
-        if (on) ImGui::PopStyleColor();
-        ImGui::SameLine();
-    };
-    gizmoBtn("Move", GizmoTool::Move);
-    gizmoBtn("Rotate", GizmoTool::Rotate);
-    gizmoBtn("Scale", GizmoTool::Scale);
-    if (ImGui::Button(localSpace ? "Local" : "Global")) localSpace = !localSpace;
-    ImGui::SameLine(); ImGui::TextDisabled("|"); ImGui::SameLine();
-
-    ImGui::Checkbox("Grid", &rs.grid);
-    ImGui::SameLine();
-    ImGui::Checkbox("Snap", &snapEnabled);
-    ImGui::SameLine();
-    ImGui::SetNextItemWidth(70);
-    ImGui::DragFloat("##step", &snapStep, 0.05f, 0.05f, 10.0f, "%.2f m");
-    ImGui::SameLine();
-    ImGui::SetNextItemWidth(70);
-    ImGui::DragFloat("##angle", &angleStep, 0.5f, 1.0f, 90.0f, "%.0f deg");
-    ImGui::SameLine(); ImGui::TextDisabled("|"); ImGui::SameLine();
-
     ImGui::SetNextItemWidth(110);
     const char* views[] = {"Perspective", "Top", "Front", "Right"};
     if (ImGui::Combo("##view", &viewMode, views, 4)) {
@@ -320,6 +278,81 @@ void EditorApp::DrawToolbar() {
     }
     ImGui::End();
     ImGui::PopStyleVar();
+}
+
+// Floating transform/tool palette parked at the top-left of the Viewport panel.
+// Called after DrawViewport() so it can anchor to the viewport's screen rect.
+void EditorApp::DrawViewportTools() {
+    if (!showViewportTools || !viewportVisible || !viewportSceneMode) return;
+    ImGui::SetNextWindowPos(ImVec2(viewportOrigin[0] + 10, viewportOrigin[1] + 10),
+                            resetViewportToolsPos ? ImGuiCond_Always : ImGuiCond_FirstUseEver);
+    resetViewportToolsPos = false;
+    ImGui::SetNextWindowBgAlpha(0.78f);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(6, 4));
+    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(4, 3));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 5.0f);
+    ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4(0.07f, 0.07f, 0.09f, 0.78f));
+    ImGuiWindowFlags f = ImGuiWindowFlags_NoDocking | ImGuiWindowFlags_NoSavedSettings |
+                         ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoScrollbar |
+                         ImGuiWindowFlags_NoCollapse;
+    if (ImGui::Begin("Viewport Tools", &showViewportTools, f)) {
+        // Keep the palette above the docked Viewport window when that one gains focus.
+        ImGui::BringWindowToDisplayFront(ImGui::GetCurrentWindow());
+        const bool editing = play == PlayState::Edit;
+        ImGui::BeginDisabled(!editing);
+
+        auto toolBtn = [&](const char* label, EditorTool t) {
+            bool on = editorTool == t;
+            if (on) ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyle().Colors[ImGuiCol_ButtonActive]);
+            if (ImGui::Button(label)) editorTool = t;
+            if (on) ImGui::PopStyleColor();
+            ImGui::SameLine();
+        };
+        toolBtn("Select", EditorTool::Select);
+        toolBtn("Block", EditorTool::Block);
+        toolBtn("Entity", EditorTool::Entity);
+        ImGui::BeginDisabled(scene.Selection().size() < 2);
+        if (ImGui::Button("Carve")) CarveSelection();
+        ImGui::EndDisabled();
+        if (editorTool == EditorTool::Entity) {
+            const char* entities[] = {"Rifle", "Physics Gun", "Point Light", "Spot Light", "Sun", "Camera", "Cube", "Sphere"};
+            ImGui::SetNextItemWidth(125);
+            ImGui::Combo("##entity", &entityPalette, entities, 8);
+        }
+
+        auto gizmoBtn = [&](const char* label, GizmoTool t) {
+            bool on = tool == t;
+            if (on) ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyle().Colors[ImGuiCol_ButtonActive]);
+            if (ImGui::Button(label)) tool = t;
+            if (on) ImGui::PopStyleColor();
+            ImGui::SameLine();
+        };
+        gizmoBtn("Move", GizmoTool::Move);
+        gizmoBtn("Rotate", GizmoTool::Rotate);
+        gizmoBtn("Scale", GizmoTool::Scale);
+        if (ImGui::IsItemHovered())
+            ImGui::SetTooltip("Scale: drag a face handle. Hold Alt to scale uniformly on all axes.");
+        if (ImGui::Button(localSpace ? "Local" : "Global")) localSpace = !localSpace;
+
+        ImGui::Checkbox("Grid", &rs.grid);
+        ImGui::SameLine();
+        ImGui::Checkbox("Snap", &snapEnabled);
+        ImGui::SameLine();
+        ImGui::SetNextItemWidth(64);
+        ImGui::DragFloat("##step", &snapStep, 0.05f, 0.05f, 10.0f, "%.2f m");
+        ImGui::SameLine();
+        ImGui::SetNextItemWidth(64);
+        ImGui::DragFloat("##angle", &angleStep, 0.5f, 1.0f, 90.0f, "%.0f deg");
+        ImGui::EndDisabled();
+
+        ImGui::Checkbox("Show Colliders", &rs.overlays);
+        ImGui::SameLine();
+        ImGui::Checkbox("Help", &showViewportHelp);
+        ImGui::TextDisabled("Alt: uniform scale");
+    }
+    ImGui::End();
+    ImGui::PopStyleColor();
+    ImGui::PopStyleVar(3);
 }
 
 } // namespace strata

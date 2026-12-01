@@ -19,11 +19,12 @@ struct RenderSettings {
     bool wireframe = false;
     bool shadows = true;
     bool grid = true;
-    bool outline = true;      // selection outline
+    bool outline = false;     // optional inverted-hull selection outline (off by default; the lit shader draws a rim instead)
     bool sky = true;
     bool overlays = true;     // queued debug lines (colliders, light gizmos)
     bool bloom = true;
     bool fxaa = true;
+    bool sharpen = false;     // optional clamped unsharp mask in post (4-tap)
     bool fog = true;
     bool ssao = true;         // screen-space ambient occlusion (not ray-traced)
     float exposure = 0.95f;

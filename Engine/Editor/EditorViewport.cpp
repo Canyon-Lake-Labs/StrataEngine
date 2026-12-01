@@ -10,6 +10,7 @@
 #include <imgui.h>
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 
 namespace strata {
 
@@ -147,6 +148,7 @@ void EditorApp::DrawViewport() {
     bool open = ImGui::Begin("Viewport", nullptr, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
     ImGui::PopStyleVar();
     if (!open) { ImGui::End(); return; }
+    viewportVisible = true;
 
     // Unity-style Scene/Game tabs. Play mode switches to Game automatically.
     auto viewTabButton = [&](const char* label, ViewTab tab) {
@@ -166,11 +168,13 @@ void EditorApp::DrawViewport() {
     ImVec2 size = ImGui::GetContentRegionAvail();
     ImVec2 origin = ImGui::GetCursorScreenPos();
     int w = std::max(16, (int)size.x), h = std::max(16, (int)size.y);
+    viewportOrigin[0] = origin.x; viewportOrigin[1] = origin.y;
     if (viewFbo.Width() != w || viewFbo.Height() != h) viewFbo.Resize(w, h);
 
     bool playing = play != PlayState::Edit;
     bool gameView = viewTab == ViewTab::Game;
     bool sceneMode = !playing && !gameView;
+    viewportSceneMode = sceneMode;
     // --- camera selection
     GameObject* gameCam = gameView ? scene.FindPrimaryCamera() : nullptr;
     if (gameCam && gameCam->Get<CameraComponent>()) {
@@ -290,6 +294,9 @@ void EditorApp::DrawViewport() {
     }
 
     RenderSettings r = rs;
+    // Collider/light gizmos are gated by rs.overlays above; the block preview and ortho grid
+    // lines still need the line pass in scene mode.
+    if (sceneMode) r.overlays = true;
     if (sceneMode && viewMode != 0) {
         // The perspective renderer still uses one grid plane. Orthographic
         // Hammer-style views get an explicit construction grid on their plane.
@@ -517,18 +524,27 @@ void EditorApp::DrawViewport() {
                     float t = ClosestOnAxis(ray, g_drag.startPos, g_drag.axisDir) - g_drag.t0;
                     // t is measured from the pivot's closest point; the handle starts on the face,
                     // so apply the drag delta to the world size of the object along this axis.
-                    float newExtent = std::max(0.01f, g_drag.extent0 + g_drag.sign * t);
-                    if (snapEnabled) newExtent = std::max(snapStep, Snap(newExtent, snapStep));
-                    float ratio = newExtent / g_drag.extent0;
-                    sel->transform.scale[ax] = std::max(1e-4f, g_drag.startScale[ax] * ratio);
-                    // Keep the opposite face fixed while one side extends: put the anchor's local
-                    // point back where it started using the new scale.
-                    Vec3 off;
-                    for (int k = 0; k < 3; ++k) {
-                        float s = g_drag.startWorldScale[k] * (k == ax ? ratio : 1.0f);
-                        off += axes[k] * (g_drag.anchorLocal[k] * s);
+                    float ratio = ScaleDragRatio(g_drag.extent0, g_drag.sign * t, snapEnabled ? snapStep : 0.0f);
+                    // Alt = uniform scale about the pivot. Both paths derive from the stored start
+                    // state every frame, so pressing/releasing Alt mid-drag switches cleanly.
+                    if (io.KeyAlt) {
+                        sel->transform.scale = UniformScaleFrom(g_drag.startScale, ratio);
+                        sel->transform.SetWorldPosition(g_drag.startPos);
+                        char buf[48];
+                        std::snprintf(buf, sizeof(buf), "Uniform x%.2f", ratio);
+                        ImGui::GetForegroundDrawList()->AddText(ImVec2(io.MousePos.x + 16, io.MousePos.y + 12), IM_COL32(255, 160, 40, 255), buf);
+                    } else {
+                        sel->transform.scale = g_drag.startScale;
+                        sel->transform.scale[ax] = std::max(1e-4f, g_drag.startScale[ax] * ratio);
+                        // Keep the opposite face fixed while one side extends: put the anchor's local
+                        // point back where it started using the new scale.
+                        Vec3 off;
+                        for (int k = 0; k < 3; ++k) {
+                            float s = g_drag.startWorldScale[k] * (k == ax ? ratio : 1.0f);
+                            off += axes[k] * (g_drag.anchorLocal[k] * s);
+                        }
+                        sel->transform.SetWorldPosition(g_drag.anchor - off);
                     }
-                    sel->transform.SetWorldPosition(g_drag.anchor - off);
                     MarkEdited();
                 } else {
                     g_drag.accum += io.MouseDelta.x * 0.5f;
@@ -563,6 +579,10 @@ void EditorApp::DrawViewport() {
             else std::snprintf(hud, sizeof hud, "%s  %d / %d", weapon->printName.c_str(), weapon->ammoInClip, weapon->reserveAmmo);
             dl->AddText(ImVec2(origin.x + 14, origin.y + h - 28), IM_COL32(255, 255, 255, 220), hud);
         }
+    }
+    if (sceneMode && showViewportHelp) {
+        const char* help = "RMB look  |  WASD fly  |  Alt: uniform scale";
+        dl->AddText(ImVec2(origin.x + 10, origin.y + h - 22), IM_COL32(255, 255, 255, 150), help);
     }
     if (showFps) {
         char buf[64];

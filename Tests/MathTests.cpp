@@ -6,6 +6,24 @@
 
 using namespace strata;
 
+TEST(math_scale_drag_ratio) {
+    CHECK_NEAR(ScaleDragRatio(2.0f, 1.0f, 0.0f), 1.5f, 1e-6);
+    CHECK_NEAR(ScaleDragRatio(2.0f, -10.0f, 0.0f), 0.005f, 1e-6);   // clamped to 0.01 extent
+    CHECK_NEAR(ScaleDragRatio(2.0f, 0.3f, 0.5f), 2.5f / 2.0f, 1e-6); // snapped to grid
+    CHECK_NEAR(ScaleDragRatio(2.0f, -1.9f, 0.5f), 0.5f / 2.0f, 1e-6); // never below one step
+}
+
+TEST(math_uniform_scale_from) {
+    Vec3 s = UniformScaleFrom(Vec3(1, 2, 4), 1.5f);
+    CHECK_NEAR(s.x, 1.5f, 1e-6); CHECK_NEAR(s.y, 3.0f, 1e-6); CHECK_NEAR(s.z, 6.0f, 1e-6);
+    // Proportions survive the minimum clamp.
+    Vec3 t = UniformScaleFrom(Vec3(1, 2, 4), 0.0f, 0.01f);
+    CHECK_NEAR(t.x, 0.01f, 1e-6); CHECK_NEAR(t.y, 0.02f, 1e-6); CHECK_NEAR(t.z, 0.04f, 1e-6);
+    // Re-deriving from the start state is exact (Alt toggling mid-drag relies on this).
+    Vec3 u = UniformScaleFrom(Vec3(1, 2, 4), 1.0f);
+    CHECK_NEAR(u.y, 2.0f, 1e-6);
+}
+
 TEST(math_vec_basics) {
     Vec3 a(1, 2, 3), b(4, 5, 6);
     CHECK_NEAR(Dot(a, b), 32, 1e-6);

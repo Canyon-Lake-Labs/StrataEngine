@@ -298,7 +298,9 @@ void EditorApp::Frame() {
     } else {
         DrawToolbar();
         SetupDockspace();
+        viewportVisible = false;
         DrawViewport();
+        DrawViewportTools();
         DrawHierarchy();
         DrawInspector();
         DrawBrowser();

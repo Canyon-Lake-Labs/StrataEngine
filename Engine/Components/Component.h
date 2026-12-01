@@ -50,6 +50,7 @@ public:
     Material material;
     bool castShadows = true;
     bool receiveShadows = true;
+    bool doubleSided = false;   // two-sided rasterization (no backface culling); same mesh, no extra geometry
 };
 
 class CameraComponent : public Component {

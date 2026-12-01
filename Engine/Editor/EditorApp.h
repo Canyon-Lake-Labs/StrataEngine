@@ -82,6 +82,11 @@ public:
     int viewMode = 0;              // 0 perspective, 1 top, 2 front, 3 right
     int entityPalette = 0;
     bool localSpace = false;
+    bool showViewportTools = true;      // floating tool palette over the Viewport
+    bool showViewportHelp = true;       // controls hint text in the Viewport
+    bool resetViewportToolsPos = false;
+    bool viewportVisible = false, viewportSceneMode = false;   // set by DrawViewport each frame
+    float viewportOrigin[2] = {0, 0};
     bool snapEnabled = false;
     float snapStep = 0.5f, angleStep = 15.0f;
     ThemeKind theme = ThemeKind::Dark;
@@ -155,6 +160,7 @@ public:
     void ApplyTheme();                 // EditorTheme.cpp
     void DrawMenuBar();                // EditorMenus.cpp
     void DrawToolbar();
+    void DrawViewportTools();          // EditorMenus.cpp
     void DrawViewport();               // EditorViewport.cpp
     void DrawHierarchy();              // EditorHierarchy.cpp
     void DrawInspector();              // EditorInspector.cpp

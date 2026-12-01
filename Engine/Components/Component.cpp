@@ -102,6 +102,7 @@ Json MeshRenderer::ToJson() const {
     j["mesh"] = meshPath;
     j["castShadows"] = castShadows;
     j["receiveShadows"] = receiveShadows;
+    j["doubleSided"] = doubleSided;
     j["albedo"] = strata::ToJson(material.albedo);
     j["emissive"] = strata::ToJson(material.emissive);
     j["specular"] = material.specular;
@@ -116,6 +117,7 @@ void MeshRenderer::FromJson(const Json& j) {
     meshPath = GetOr<std::string>(j, "mesh", "builtin:cube");
     castShadows = GetOr(j, "castShadows", true);
     receiveShadows = GetOr(j, "receiveShadows", true);
+    doubleSided = GetOr(j, "doubleSided", false);
     material.albedo = GetVec3(j, "albedo", material.albedo);
     material.emissive = GetVec3(j, "emissive", material.emissive);
     material.specular = GetOr(j, "specular", 0.3f);

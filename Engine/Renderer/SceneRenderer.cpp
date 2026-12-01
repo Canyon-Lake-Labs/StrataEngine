@@ -29,6 +29,7 @@ struct Drawable {
     Material material;
     bool castShadows = true;
     bool receiveShadows = true;
+    bool doubleSided = false;
 };
 
 std::vector<Drawable> Collect(Scene& scene, bool forRender) {
@@ -40,7 +41,7 @@ std::vector<Drawable> Collect(Scene& scene, bool forRender) {
         if (forRender && !o->VisibleInHierarchy()) continue;
         Mesh* mesh = nullptr;
         Material material;
-        bool cast = true, receive = true;
+        bool cast = true, receive = true, twoSided = false;
         if (auto* terrain = o->Get<DisplacementComponent>()) {
             if (!terrain->enabled) continue;
             terrain->EnsureMesh();
@@ -53,9 +54,10 @@ std::vector<Drawable> Collect(Scene& scene, bool forRender) {
             material = mr->material;
             cast = mr->castShadows;
             receive = mr->receiveShadows;
+            twoSided = mr->doubleSided;
         }
         if (!mesh || !mesh->Uploaded()) continue;
-        out.push_back({o, mesh, o->transform.WorldMatrix(), material, cast, receive});
+        out.push_back({o, mesh, o->transform.WorldMatrix(), material, cast, receive, twoSided});
     }
     return out;
 }
@@ -170,7 +172,9 @@ void SceneRenderer::ShadowPass(Scene& scene, const Vec3& lightDir, Mat4& lightVP
     for (auto& d : items) {
         if (!d.castShadows) continue;
         m_depth.SetMat4("uModel", d.world);
+        if (d.doubleSided) glDisable(GL_CULL_FACE);
         d.mesh->Draw();
+        if (d.doubleSided) glEnable(GL_CULL_FACE);
         ++m_drawCalls;
     }
     glDisable(GL_POLYGON_OFFSET_FILL);
@@ -258,6 +262,7 @@ void SceneRenderer::DrawViewModel(const Camera& cam, Scene& scene) {
     m_lit.SetInt("uShadowLight", -1);
     m_lit.SetInt("uReceiveShadow", 0);
     m_lit.SetFloat("uFlat", 0.0f);
+    m_lit.SetFloat("uSelection", 0.0f);   // never rim-light the viewmodel
     const Material& m = m_viewmodel.material;
     m_lit.SetVec3("uAlbedo", m.albedo);
     m_lit.SetVec3("uEmissive", m.emissive);
@@ -370,6 +375,7 @@ void SceneRenderer::PostProcess(Framebuffer& target, const RenderSettings& rs) {
     m_post.SetFloat("uExposure", rs.exposure);
     m_post.SetFloat("uBloomStrength", rs.bloom ? rs.bloomStrength : 0.0f);
     m_post.SetFloat("uFXAA", rs.fxaa ? 1.0f : 0.0f);
+    m_post.SetFloat("uSharpen", rs.sharpen ? 0.35f : 0.0f);
     m_post.SetFloat("uVignette", 0.16f);
     glBindVertexArray(m_emptyVao);
     glDrawArrays(GL_TRIANGLES, 0, 3);
@@ -477,10 +483,15 @@ void SceneRenderer::Render(Scene& scene, const Camera& cam, Framebuffer& target,
         m_lit.SetFloat("uRoughness", rs.wireframe ? 1.0f : m.roughness);
         m_lit.SetFloat("uUVScale", m.uvScale);
         m_lit.SetInt("uReceiveShadow", d.receiveShadows ? 1 : 0);
+        m_lit.SetFloat("uSelection", (!rs.wireframe && scene.IsSelected(d.obj)) ? 1.0f : 0.0f);
         Texture* tex = m.texturePath.empty() ? nullptr : AssetManager::Get().GetTexture(m.texturePath);
         if (tex && tex->Id()) { tex->Bind(0); m_lit.SetInt("uUseTex", 1); }
         else m_lit.SetInt("uUseTex", 0);
+        // Wireframe mode already disables culling for everything.
+        bool toggleCull = d.doubleSided && !rs.wireframe;
+        if (toggleCull) glDisable(GL_CULL_FACE);
         d.mesh->Draw();
+        if (toggleCull) glEnable(GL_CULL_FACE);
         ++m_drawCalls;
     }
     glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
@@ -488,17 +499,18 @@ void SceneRenderer::Render(Scene& scene, const Camera& cam, Framebuffer& target,
 
     if (rs.grid) DrawGrid(cam);
 
-    // Selection outline (inverted hull).
+    // Optional selection outline (inverted hull). Skipped for double-sided
+    // meshes: with culling off the shell would show through as inner lines.
     if (rs.outline && !scene.Selection().empty()) {
         glCullFace(GL_FRONT);
         m_outline.Bind();
         m_outline.SetMat4("uViewProj", vp);
         m_outline.SetVec3("uColor", Vec3(1.0f, 0.62f, 0.12f));
         for (auto& d : items) {
-            if (!scene.IsSelected(d.obj)) continue;
+            if (!scene.IsSelected(d.obj) || d.doubleSided) continue;
             m_outline.SetMat4("uModel", d.world);
             SetMat3(m_outline, "uNormalMat", d.world.NormalMatrix());
-            float w = 0.025f * std::max(1.0f, Length(cam.position - d.world.TransformPoint({0, 0, 0})) * 0.12f);
+            float w = 0.012f * std::max(1.0f, Length(cam.position - d.world.TransformPoint({0, 0, 0})) * 0.08f);
             m_outline.SetFloat("uWidth", w);
             d.mesh->Draw();
             ++m_drawCalls;

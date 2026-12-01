@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+- MeshRenderer `doubleSided` option (Inspector > "Double Sided"; serialized and cloned, default off). Backface culling is disabled for that object's lit and shadow draws and it is skipped by the optional hull outline.
+- Selection highlight: the lit shader adds an orange fresnel rim (`uSelection`) to selected objects. The inverted-hull outline is now off by default (Debug > Selection Outline) and is thinner. The viewmodel pass sets `uSelection=0`. The rim is added before SSAO is applied in post, so AO darkens it only inside occluded creases.
+- Optional Sharpen toggle (View > Render Settings): a clamped 4-tap unsharp mask after FXAA. It is a post filter, not real anti-aliasing.
+- Alt while dragging a Scale handle scales uniformly on all three axes about the pivot (works if Alt is pressed or released mid-drag; snapping applies to the dragged axis extent). New `ScaleDragRatio` / `UniformScaleFrom` math helpers with tests.
+- Move/Rotate/Scale, Select/Block/Entity, Carve, Local/Global, Grid and Snap now live in a floating, draggable, closable "Viewport Tools" window over the Viewport (Window > Viewport Tools reopens and re-docks it to the corner). The main toolbar keeps Save/Undo/Redo/Play/Pause/Step and the view combo.
+- "Show Colliders" toggle (collider/light gizmos) and a viewport help hint toggle.
+
 ## 0.2.2
 - Screen-space ambient occlusion (SSAO) pass: view-space reconstruction from a sampleable HDR depth texture, derivative normals, 12-sample hemisphere kernel. Toggle and strength in View > Render Settings. It is screen-space only (not ray-traced): off-screen/hidden occluders are missed, there is no denoise blur, and it is skipped for sky, wireframe and the viewmodel.
 - Added an original procedural shotgun viewmodel (`builtin:viewmodel_shotgun`) as weapon slot 3 in the first-person and test chamber templates.

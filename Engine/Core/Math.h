@@ -466,4 +466,24 @@ inline Vec3 QuatToDirection(float pitchDeg, float yawDeg) {
     return {std::cos(p) * std::cos(y), std::sin(p), std::cos(p) * std::sin(y)};
 }
 
+// --- Scale-drag helpers (used by the editor scale gizmo) ---------------------
+// Ratio newExtent/extent0 for a drag of `delta` world units along the dragged
+// axis. The new extent never collapses below 0.01 and, when `snapStep` > 0, is
+// rounded to the grid (but not below one step).
+inline float ScaleDragRatio(float extent0, float delta, float snapStep) {
+    extent0 = std::max(extent0, 1e-4f);
+    float e = std::max(0.01f, extent0 + delta);
+    if (snapStep > 0.0f) e = std::max(snapStep, std::round(e / snapStep) * snapStep);
+    return e / extent0;
+}
+
+// Multiplies all three components by `ratio` (uniform scale about the pivot),
+// clamping the ratio so no component falls below `minScale`. Preserves
+// proportions even at the clamp.
+inline Vec3 UniformScaleFrom(const Vec3& start, float ratio, float minScale = 1e-4f) {
+    float smallest = std::max(std::min({std::fabs(start.x), std::fabs(start.y), std::fabs(start.z)}), 1e-6f);
+    ratio = std::max(ratio, minScale / smallest);
+    return {start.x * ratio, start.y * ratio, start.z * ratio};
+}
+
 } // namespace strata

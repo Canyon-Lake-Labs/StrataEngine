@@ -150,6 +150,8 @@ void EditorApp::DrawInspector() {
                 ed |= AssetField(*this, "Texture", m->material.texturePath, AssetKind::Texture, {"checker"});
                 ed |= ImGui::Checkbox("Cast Shadows", &m->castShadows);
                 ed |= ImGui::Checkbox("Receive Shadows", &m->receiveShadows);
+                ed |= ImGui::Checkbox("Double Sided", &m->doubleSided);
+                if (ImGui::IsItemHovered()) ImGui::SetTooltip("Disable backface culling for this object (lit and shadow draws).");
                 break;
             }
             case ComponentType::Camera: {
