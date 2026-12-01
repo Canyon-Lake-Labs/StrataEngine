@@ -161,7 +161,8 @@ endif()
 # ---------------------------------------------------------------------------
 if(WIN32)
   enable_language(RC)
-  file(TO_NATIVE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/Resources/Branding/strata.ico" STRATA_ICON_PATH)
+  # Keep forward slashes: RC treats backslash escapes in quoted paths on Windows.
+  set(STRATA_ICON_PATH "${CMAKE_CURRENT_SOURCE_DIR}/Resources/Branding/strata.ico")
   set(STRATA_ICON_RC "${CMAKE_CURRENT_BINARY_DIR}/StrataIcon.rc")
   configure_file(
     "${CMAKE_CURRENT_SOURCE_DIR}/Resources/Branding/Strata.rc.in"
