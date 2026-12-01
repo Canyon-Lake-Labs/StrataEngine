@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.2.3
+- Replaced the limited AABB physics with an original Box3D-inspired oriented-box solver: SAT manifolds, contact points, inertia, friction, restitution, warm starting, quaternion integration, sleeping, oriented raycasts and a static floor plane.
+- Fixed first-person body rotation: the body yaw follows the camera world forward, W is always view-forward, A/D are view-right/left, and arrow turning is no longer overwritten by the camera script.
+- Gameplay input now only reaches Lua/weapons while the running Game View is hovered and focused; clicking the editor UI cannot fire the gun or move the player.
+- Scene Editor right-click look captures the cursor only while RMB is held over the Viewport and releases on release/tab change/focus loss.
+- Added double-sided MeshRenderer rendering (no backface culling, no duplicated geometry), Alt uniform scaling in the scale gizmo, a smooth selection rim, optional sharpen, draggable Viewport Tools, and a real Show Colliders toggle.
+- Moved Select/Block/Entity and Move/Rotate/Scale into the draggable top-left Viewport Tools palette.
+- Guns now use project `.strweapon` assets (`Assets/Weapons`) with load/save, browser assignment, inspector reload, template examples and cached fallback values.
+- 76 tests passing.
+
 ## Unreleased
 - Input focus gating: `Input::SetGameplayBlocked`/`GameplayBlocked`. In the editor, gameplay input (keys, buttons, mouse delta, scroll) reaches Lua and weapons only while the Game View is hovered/focused and the window is focused; Hammer camera input and Tools overlay clicks are unaffected. StrataPlayer is never blocked. Input is restored on returning to the Game View and on Play/Stop.
 - View-relative WASD in the first-person template and `TemplateBuilder` script: the whole body yaws with the view (forward is -Z at yaw 0), the camera only pitches locally. New `ViewMoveXZ` helper with a test.

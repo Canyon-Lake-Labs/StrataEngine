@@ -276,9 +276,18 @@ void EditorApp::Frame() {
     fps = fps * 0.9f + io.Framerate * 0.1f;
     float dt = std::min(io.DeltaTime, 0.1f);
 
-    // Gameplay input is gated by last frame's Game View hover and the window focus. It is
-    // re-armed by DrawViewport each frame, so any panel that covers or steals focus blocks it.
-    Input::SetGameplayBlocked(!(gameplayInputActive && Input::IsWindowFocused()));
+    // Gameplay input is gated by last frame's Game View hover PLUS the current cursor
+    // position, so the click that leaves the Game View is blocked immediately instead of
+    // firing the gun once. It is re-armed by DrawViewport each frame.
+    bool inGameRect = false;
+    if (play != PlayState::Edit && viewTab == ViewTab::Game && viewportVisible &&
+        viewportSize[0] > 0 && viewportSize[1] > 0) {
+        Vec2 mp = Input::MousePosition();
+        inGameRect = mp.x >= viewportOrigin[0] && mp.y >= viewportOrigin[1] &&
+                     mp.x <= viewportOrigin[0] + viewportSize[0] &&
+                     mp.y <= viewportOrigin[1] + viewportSize[1];
+    }
+    Input::SetGameplayBlocked(!(gameplayInputActive && inGameRect && Input::IsWindowFocused()));
     gameplayInputActive = false;
     if (lookCaptured && (!viewportVisible || play != PlayState::Edit)) SetLookCapture(false);
 

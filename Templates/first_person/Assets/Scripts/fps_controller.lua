@@ -1,6 +1,11 @@
 -- fps_controller.lua : first-person movement with a void respawn.
 local speed = 5.0
 local spawnX, spawnY, spawnZ = 0, 1.05, 4
+local camera
+
+function init(self)
+  camera = Scene.find("Main Camera")
+end
 
 function update(self, dt)
   local x, y, z = self:getPosition()
@@ -9,9 +14,15 @@ function update(self, dt)
     self:setVelocity(0, 0, 0)
     return
   end
-  -- Stay upright: the body only yaws, whatever the scene or physics did to x/z.
-  local _, bodyYaw = self:getRotation()
-  self:setRotation(0, bodyYaw, 0)
+  -- Match the camera/view yaw and keep the body upright. The camera is a child of
+  -- the player, so forward() is the authoritative world view direction.
+  local yawDeg = select(2, self:getRotation())
+  local fx, fy, fz = 0, 0, 0
+  if camera then fx, fy, fz = camera:forward() end
+  if math.abs(fx) + math.abs(fz) > 1e-5 then
+    yawDeg = math.deg(math.atan2(-fx, -fz))
+  end
+  self:setRotation(0, yawDeg, 0)
   local fwdIn, rightIn = 0, 0
   if Input.keyDown("w") then fwdIn = fwdIn + 1 end
   if Input.keyDown("s") then fwdIn = fwdIn - 1 end
@@ -22,7 +33,7 @@ function update(self, dt)
   if fwdIn ~= 0 or rightIn ~= 0 then
     -- View-relative: camera forward is -Z at yaw 0 and yaw turns about +Y, so
     -- forward = (-sin, -cos) and right = (cos, -sin).
-    local yaw = math.rad(select(2, self:getRotation()))
+    local yaw = math.rad(yawDeg)
     local sx = rightIn * math.cos(yaw) - fwdIn * math.sin(yaw)
     local sz = -rightIn * math.sin(yaw) - fwdIn * math.cos(yaw)
     local len = math.sqrt(sx * sx + sz * sz)

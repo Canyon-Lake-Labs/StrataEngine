@@ -1,5 +1,5 @@
 {
-  "engineVersion": "0.2.2",
+  "engineVersion": "0.2.3",
   "format": "strataproj",
   "name": "basic",
   "startScene": "Assets/Scenes/Main.strscene",

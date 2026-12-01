@@ -158,7 +158,7 @@ void LightComponent::FromJson(const Json& j) {
 
 // --- Rigidbody --------------------------------------------------------------
 Json Rigidbody::ToJson() const {
-    return Json{{"mass", mass}, {"static", isStatic}, {"useGravity", useGravity}, {"drag", drag},
+    return Json{{"mass", mass}, {"static", isStatic}, {"useGravity", useGravity}, {"gravityScale", gravityScale}, {"drag", drag},
                 {"restitution", restitution}, {"friction", friction}, {"angularDrag", angularDrag},
                 {"lockRotation", lockRotation}, {"angularVelocity", strata::ToJson(angularVelocity)},
                 {"mask", collisionMask}};
@@ -167,6 +167,7 @@ void Rigidbody::FromJson(const Json& j) {
     mass = GetOr(j, "mass", 1.0f);
     isStatic = GetOr(j, "static", false);
     useGravity = GetOr(j, "useGravity", true);
+    gravityScale = GetOr(j, "gravityScale", 1.0f);
     drag = GetOr(j, "drag", 0.05f);
     restitution = GetOr(j, "restitution", 0.3f);
     friction = GetOr(j, "friction", 0.4f);

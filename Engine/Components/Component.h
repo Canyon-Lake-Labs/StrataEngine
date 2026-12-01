@@ -95,6 +95,7 @@ public:
     float mass = 1.0f;
     bool isStatic = false;      // immovable, participates in collisions
     bool useGravity = true;
+    float gravityScale = 1.0f;   // multiplies scene gravity (when useGravity)
     float drag = 0.05f;
     float restitution = 0.3f;
     float friction = 0.4f;

@@ -1,9 +1,9 @@
-# Development Status — 0.2.2
+# Development Status — 0.2.3
 
 ## Working
 
 - Linux build and the editor.
-- `StrataTests`: 55 tests, 0 failed.
+- `StrataTests`: 76 tests, 0 failed.
 - Scene Editor and Game View tabs; Play switches to Game View and Stop returns to Scene Editor.
 - Free-fly Scene camera (RMB look, WASD, Q/E vertical, Shift boost) and Hammer-style Block/Entity tools.
 - HDR forward renderer with PBR/GGX materials, ACES tonemapping, bloom, FXAA, fog, sun/sky shading and shadow maps.
@@ -35,7 +35,7 @@
 - Rotate and scale gizmos need more testing.
 - Hierarchy drag-and-drop, Create Child, browser rename/delete and console tab completion have not been tried by hand.
 - Display `:0` hits an X MIT-SHM `BadValue`; `:1` works. It appeared once on `:1`.
-- Physics is a simple solver, not a production physics engine.
+- Physics is an original Box3D-inspired oriented-body solver; it is not a full Box3D port (no CCD, joints, vehicles, cloth, multithreading).
 - Imports cover built-in meshes and OBJ. FBX, glTF, GLB, thumbnails and dependency tracking are not implemented.
 - VMF import is brush-bounds/point-entity level; full BSP/VVIS/VRAD, general polygon CSG, Source displacement sewing/painting, full FGD keyvalue tool schemas, full entity I/O graphs, and lightmap baking are still not implemented. Axis-aligned CSG carve, visgroups, basic entity I/O, orthographic grids, FGD class lists, and height-field terrain surfaces are implemented.
 - GDScript is a translated common subset, not a full Godot-compatible VM.

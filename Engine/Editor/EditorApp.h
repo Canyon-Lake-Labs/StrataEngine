@@ -87,6 +87,7 @@ public:
     bool resetViewportToolsPos = false;
     bool viewportVisible = false, viewportSceneMode = false;   // set by DrawViewport each frame
     float viewportOrigin[2] = {0, 0};
+    float viewportSize[2] = {0, 0};
     bool gameplayInputActive = false;   // set by DrawViewport: Game View is running and hovered
     bool lookCaptured = false;          // RMB look has locked the cursor in the Scene Editor
     void SetLookCapture(bool on);       // EditorViewport.cpp

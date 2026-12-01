@@ -186,3 +186,184 @@ TEST(physics_edge_tipping_skips_locked_rotation) {
     CHECK_NEAR(cube->transform.euler.z, 0.0, 1e-6);
     CHECK_NEAR(cube->transform.position.x, 2.2, 0.01);
 }
+
+// ---------------------------------------------------------------------------
+// Rigid body solver tests
+// ---------------------------------------------------------------------------
+static GameObject* MakeBox(Scene& s, Vec3 pos, Vec3 scale = Vec3(1, 1, 1), Vec3 euler = Vec3()) {
+    auto* o = s.CreatePrimitive("cube", "Box");
+    o->transform.position = pos;
+    o->transform.scale = scale;
+    o->transform.euler = euler;
+    o->Add<Rigidbody>();
+    return o;
+}
+
+static void Run(PhysicsWorld& w, Scene& s, int steps) {
+    for (int i = 0; i < steps; ++i) w.Step(s, s.settings.fixedTimestep);
+}
+
+TEST(physics_rotated_box_lands_flat_on_floor) {
+    Scene s;
+    s.settings.floorEnabled = true;
+    auto* b = MakeBox(s, Vec3(0, 3, 0), Vec3(1, 1, 1), Vec3(20, 30, 15));
+    PhysicsWorld w;
+    Run(w, s, 600);
+    Quat q = b->transform.WorldRotation();
+    CHECK_NEAR((q * Vec3(0, 1, 0)).y, 1.0, 0.01);          // came to rest on a face
+    CHECK_NEAR(b->transform.position.y, 0.5, 0.03);
+    CHECK(PhysicsWorld::ColliderBounds(*b).Valid());
+}
+
+TEST(physics_oriented_box_uses_rotation) {
+    // A box yawed 45 degrees has a wider footprint, so a sphere that would clear
+    // an axis-aligned box still touches the rotated corner.
+    Scene s;
+    s.settings.floorEnabled = false;
+    auto* plat = MakeBox(s, Vec3(0, 0, 0), Vec3(2, 1, 2), Vec3(0, 45, 0));
+    plat->Get<Rigidbody>()->isStatic = true;
+    auto* ball = MakeBall(s, Vec3(1.2f, 1.2f, 0));   // over the rotated corner (reach ~1.41)
+    PhysicsWorld w;
+    Run(w, s, 120);
+    CHECK(ball->transform.position.y > 0.9f);          // supported by the rotated corner region
+    auto* ball2 = MakeBall(s, Vec3(1.2f, 1.2f, 1.2f));   // beyond the diamond edge
+    ball2->Get<Rigidbody>()->useGravity = true;
+    Run(w, s, 120);
+    CHECK(ball2->transform.position.y < 0.0f);
+}
+
+TEST(physics_stack_of_boxes_is_stable_and_sleeps) {
+    Scene s;
+    s.settings.floorEnabled = true;
+    std::vector<GameObject*> boxes;
+    for (int i = 0; i < 5; ++i) boxes.push_back(MakeBox(s, Vec3(0, 0.5f + i * 1.0f, 0)));
+    PhysicsWorld w;
+    Run(w, s, 600);
+    for (int i = 0; i < 5; ++i) {
+        CHECK_NEAR(boxes[i]->transform.position.y, 0.5 + i, 0.06);
+        CHECK(std::fabs(boxes[i]->transform.position.x) < 0.05f);
+        CHECK(std::fabs(boxes[i]->transform.position.z) < 0.05f);
+    }
+    CHECK(w.Stats().sleeping == 5);
+}
+
+TEST(physics_offset_stack_does_not_explode) {
+    Scene s;
+    s.settings.floorEnabled = true;
+    auto* a = MakeBox(s, Vec3(0, 0.5f, 0));
+    auto* b = MakeBox(s, Vec3(0.3f, 1.6f, 0.1f), Vec3(1, 1, 1), Vec3(0, 20, 0));
+    PhysicsWorld w;
+    Run(w, s, 600);
+    CHECK(std::isfinite(a->transform.position.y) && std::isfinite(b->transform.position.y));
+    CHECK_NEAR(b->transform.position.y, 1.5, 0.1);
+}
+
+TEST(physics_friction_slows_sliding_box) {
+    auto slide = [](float mu) {
+        Scene s;
+        s.settings.floorEnabled = true;
+        s.settings.floorFriction = mu;
+        auto* b = MakeBox(s, Vec3(0, 0.5f, 0));
+        b->Get<Rigidbody>()->friction = mu;
+        b->Get<Rigidbody>()->velocity = Vec3(5, 0, 0);
+        PhysicsWorld w;
+        Run(w, s, 120);
+        return b->transform.position.x;
+    };
+    float slippery = slide(0.05f), grippy = slide(0.8f);
+    CHECK(grippy < slippery - 1.0f);
+    CHECK(grippy > 0.3f);
+}
+
+TEST(physics_sphere_rests_on_box_top) {
+    Scene s;
+    s.settings.floorEnabled = false;
+    auto* ground = MakeBox(s, Vec3(0, 0, 0), Vec3(6, 1, 6));
+    ground->Get<Rigidbody>()->isStatic = true;
+    auto* ball = MakeBall(s, Vec3(0.5f, 3, 0.2f));
+    PhysicsWorld w;
+    Run(w, s, 600);
+    CHECK_NEAR(ball->transform.position.y, 1.0, 0.03);   // top 0.5 + radius 0.5
+}
+
+TEST(physics_box_edge_overhang_tips_with_real_torque) {
+    Scene s;
+    s.settings.floorEnabled = false;
+    auto* plat = MakeBox(s, Vec3(0, 0, 0), Vec3(4, 1, 4));
+    plat->Get<Rigidbody>()->isStatic = true;
+    auto* cube = MakeBox(s, Vec3(2.4f, 0.99f, 0));
+    PhysicsWorld w;
+    float maxTilt = 0;
+    for (int i = 0; i < 240; ++i) {
+        w.Step(s, s.settings.fixedTimestep);
+        maxTilt = std::max(maxTilt, std::fabs(cube->transform.euler.z));
+    }
+    CHECK(maxTilt > 20.0f);
+    CHECK(cube->transform.position.y < 0.0f);
+    // A cube whose center is supported stays level.
+    auto* ok = MakeBox(s, Vec3(1.5f, 1.0f, 3.0f - 3.0f));
+    Run(w, s, 120);
+    CHECK_NEAR(ok->transform.euler.z, 0.0, 0.1);
+}
+
+TEST(physics_lock_rotation_keeps_upright_on_collision) {
+    Scene s;
+    s.settings.floorEnabled = true;
+    auto* p = MakeBox(s, Vec3(0, 0.5f, 0));
+    p->Get<Rigidbody>()->lockRotation = true;
+    auto* hit = MakeBox(s, Vec3(-3, 0.9f, 0));
+    hit->Get<Rigidbody>()->velocity = Vec3(8, 0, 0);
+    PhysicsWorld w;
+    Run(w, s, 180);
+    CHECK_NEAR(p->transform.euler.x, 0.0, 1e-4);
+    CHECK_NEAR(p->transform.euler.z, 0.0, 1e-4);
+    CHECK(p->transform.position.x > 0.2f);   // was pushed
+}
+
+TEST(physics_raycast_oriented_box_and_sphere) {
+    Scene s;
+    auto* b = s.CreatePrimitive("cube", "Rot");
+    b->transform.position = Vec3(0, 0, -5);
+    b->transform.euler = Vec3(0, 45, 0);
+    PhysicsWorld w;
+    RaycastHit hit;
+    CHECK(w.Raycast(s, Ray{Vec3(0, 0, 0), Vec3(0, 0, -1)}, 100, hit));
+    CHECK_NEAR(hit.distance, 5.0 - std::sqrt(0.5), 1e-3);   // diamond corner, not the AABB face
+    // Passes the diamond's corner region that the AABB would still catch.
+    CHECK(!w.Raycast(s, Ray{Vec3(0.8f, 0, 0), Vec3(0, 0, -1)}, 100, hit) || hit.object != b || hit.distance > 5.0f);
+    Scene s2;
+    auto* sp = s2.CreatePrimitive("sphere", "Ball");
+    sp->transform.position = Vec3(0, 0, -5);
+    CHECK(w.Raycast(s2, Ray{Vec3(0, 0, 0), Vec3(0, 0, -1)}, 100, hit));
+    CHECK_NEAR(hit.distance, 4.5, 1e-3);
+    CHECK(!w.Raycast(s2, Ray{Vec3(0.49f, 0.49f, 0), Vec3(0, 0, -1)}, 100, hit));   // inside the bounds box, outside the sphere
+}
+
+TEST(physics_sleep_and_wake) {
+    Scene s;
+    s.settings.floorEnabled = true;
+    auto* b = MakeBox(s, Vec3(0, 0.5f, 0));
+    PhysicsWorld w;
+    Run(w, s, 120);
+    CHECK(w.Stats().sleeping == 1);
+    b->Get<Rigidbody>()->velocity = Vec3(0, 6, 0);   // a script launches it
+    Run(w, s, 10);
+    CHECK(b->transform.position.y > 1.0f);
+    CHECK(w.Stats().sleeping == 0);
+}
+
+TEST(physics_invalid_inputs_are_safe) {
+    Scene s;
+    s.settings.floorEnabled = true;
+    auto* a = MakeBox(s, Vec3(0, 2, 0), Vec3(0, 1, 1));   // degenerate: zero-width box
+    auto* b = MakeBox(s, Vec3(1, 2, 0));
+    b->Get<Rigidbody>()->velocity = Vec3(std::nanf(""), 0, 0);
+    auto* c = MakeBox(s, Vec3(3, 2, 0));
+    c->Get<Rigidbody>()->mass = 0.0f;                      // treated as immovable
+    PhysicsWorld w;
+    Run(w, s, 300);
+    CHECK(std::isfinite(b->transform.position.x) && std::isfinite(b->transform.position.y));
+    CHECK_NEAR(a->transform.position.y, 2.0, 1e-6);       // skipped body is untouched
+    CHECK_NEAR(c->transform.position.y, 2.0, 1e-6);
+    w.Reset();
+}

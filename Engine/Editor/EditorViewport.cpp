@@ -176,6 +176,7 @@ void EditorApp::DrawViewport() {
     ImVec2 origin = ImGui::GetCursorScreenPos();
     int w = std::max(16, (int)size.x), h = std::max(16, (int)size.y);
     viewportOrigin[0] = origin.x; viewportOrigin[1] = origin.y;
+    viewportSize[0] = (float)w; viewportSize[1] = (float)h;
     if (viewFbo.Width() != w || viewFbo.Height() != h) viewFbo.Resize(w, h);
 
     bool playing = play != PlayState::Edit;
@@ -310,9 +311,10 @@ void EditorApp::DrawViewport() {
     }
 
     RenderSettings r = rs;
-    // Collider/light gizmos are gated by rs.overlays above; the block preview and ortho grid
-    // lines still need the line pass in scene mode.
-    if (sceneMode) r.overlays = true;
+    // The block preview and orthographic construction grid need the line pass even when
+    // the user turned debug overlays off; collider/light gizmos still obey rs.overlays.
+    r.overlays = rs.overlays || g_block.active;
+    if (sceneMode && viewMode != 0) r.overlays = true;
     if (sceneMode && viewMode != 0) {
         // The perspective renderer still uses one grid plane. Orthographic
         // Hammer-style views get an explicit construction grid on their plane.

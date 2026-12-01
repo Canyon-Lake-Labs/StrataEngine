@@ -58,15 +58,23 @@ end
 
 const char* kPlayerLua = R"(-- player_push.lua : WASD / arrow keys push a dynamic rigidbody, Space jumps.
 local force = 6.0
+local camera
 
 function init(self)
+  camera = Scene.find("Main Camera")
   log("Use WASD to push " .. self:getName() .. ", Space to jump")
 end
 
 function update(self, dt)
-  -- Stay upright: the body only yaws, whatever the scene or physics did to x/z.
-  local _, bodyYaw = self:getRotation()
-  self:setRotation(0, bodyYaw, 0)
+  -- Match the camera/view yaw and keep the body upright. The camera is a child of
+  -- the player, so forward() is the authoritative world view direction.
+  local yawDeg = select(2, self:getRotation())
+  local fx, fy, fz = 0, 0, 0
+  if camera then fx, fy, fz = camera:forward() end
+  if math.abs(fx) + math.abs(fz) > 1e-5 then
+    yawDeg = math.deg(math.atan2(-fx, -fz))
+  end
+  self:setRotation(0, yawDeg, 0)
   local dx, dz = 0, 0
   if Input.keyDown("w") or Input.keyDown("up") then dz = dz - 1 end
   if Input.keyDown("s") or Input.keyDown("down") then dz = dz + 1 end
@@ -130,6 +138,11 @@ GameObject* Wall(Scene& s, const char* name, Vec3 pos, Vec3 scale) {
 const char* kFpsLua = R"(-- fps_controller.lua : first-person movement with a void respawn.
 local speed = 5.0
 local spawnX, spawnY, spawnZ = 0, 1.05, 4
+local camera
+
+function init(self)
+  camera = Scene.find("Main Camera")
+end
 
 function update(self, dt)
   local x, y, z = self:getPosition()
@@ -138,9 +151,15 @@ function update(self, dt)
     self:setVelocity(0, 0, 0)
     return
   end
-  -- Stay upright: the body only yaws, whatever the scene or physics did to x/z.
-  local _, bodyYaw = self:getRotation()
-  self:setRotation(0, bodyYaw, 0)
+  -- Match the camera/view yaw and keep the body upright. The camera is a child of
+  -- the player, so forward() is the authoritative world view direction.
+  local yawDeg = select(2, self:getRotation())
+  local fx, fy, fz = 0, 0, 0
+  if camera then fx, fy, fz = camera:forward() end
+  if math.abs(fx) + math.abs(fz) > 1e-5 then
+    yawDeg = math.deg(math.atan2(-fx, -fz))
+  end
+  self:setRotation(0, yawDeg, 0)
   local fwdIn, rightIn = 0, 0
   if Input.keyDown("w") then fwdIn = fwdIn + 1 end
   if Input.keyDown("s") then fwdIn = fwdIn - 1 end
@@ -151,7 +170,7 @@ function update(self, dt)
   if fwdIn ~= 0 or rightIn ~= 0 then
     -- View-relative: camera forward is -Z at yaw 0 and yaw turns about +Y, so
     -- forward = (-sin, -cos) and right = (cos, -sin).
-    local yaw = math.rad(select(2, self:getRotation()))
+    local yaw = math.rad(yawDeg)
     local sx = rightIn * math.cos(yaw) - fwdIn * math.sin(yaw)
     local sz = -rightIn * math.sin(yaw) - fwdIn * math.cos(yaw)
     local len = math.sqrt(sx * sx + sz * sz)
@@ -176,10 +195,13 @@ function update(self, dt)
   if pitch < -80 then pitch = -80 end
   if pitch > 80 then pitch = 80 end
   self:setRotation(pitch, 0, 0)
-  -- The body yaws only (never roll/pitch); the camera owns local pitch.
-  local _, py = player:getRotation()
-  if dx ~= 0 then py = py - dx * 0.12 end
-  player:setRotation(0, py, 0)
+  -- The body yaws only (never roll/pitch); the camera owns local pitch. Only
+  -- touch the body when the mouse actually moved, so arrow-key turning is not
+  -- overwritten every frame.
+  if dx ~= 0 then
+    local _, py = player:getRotation()
+    player:setRotation(0, py - dx * 0.12, 0)
+  end
 end
 )";
 

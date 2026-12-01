@@ -1,14 +1,22 @@
 -- player_push.lua : WASD / arrow keys push a dynamic rigidbody, Space jumps.
 local force = 6.0
+local camera
 
 function init(self)
+  camera = Scene.find("Main Camera")
   log("Use WASD to push " .. self:getName() .. ", Space to jump")
 end
 
 function update(self, dt)
-  -- Stay upright: the body only yaws, whatever the scene or physics did to x/z.
-  local _, bodyYaw = self:getRotation()
-  self:setRotation(0, bodyYaw, 0)
+  -- Match the camera/view yaw and keep the body upright. The camera is a child of
+  -- the player, so forward() is the authoritative world view direction.
+  local yawDeg = select(2, self:getRotation())
+  local fx, fy, fz = 0, 0, 0
+  if camera then fx, fy, fz = camera:forward() end
+  if math.abs(fx) + math.abs(fz) > 1e-5 then
+    yawDeg = math.deg(math.atan2(-fx, -fz))
+  end
+  self:setRotation(0, yawDeg, 0)
   local dx, dz = 0, 0
   if Input.keyDown("w") or Input.keyDown("up") then dz = dz - 1 end
   if Input.keyDown("s") or Input.keyDown("down") then dz = dz + 1 end

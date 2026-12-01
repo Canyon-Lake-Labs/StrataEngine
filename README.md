@@ -2,9 +2,9 @@
 
 ![Strata Engine by Canyon Lake Labs](Resources/Branding/strata-banner.svg)
 
-Strata Engine is a native C++20 game engine and editor from Canyon Lake Labs. It uses OpenGL 3.3, GLFW, Dear ImGui, Lua 5.4, OpenAL and a small custom physics solver.
+Strata Engine is a native C++20 game engine and editor from Canyon Lake Labs. It uses OpenGL 3.3, GLFW, Dear ImGui, Lua 5.4, OpenAL and a Box3D-inspired custom rigid-body solver.
 
-Version 0.2.2 is the current release. [Development status](DEVELOPMENT_STATUS.md) lists what works and what still needs work.
+Version 0.2.3 is the current release. [Development status](DEVELOPMENT_STATUS.md) lists what works and what still needs work.
 
 ## Screenshots
 

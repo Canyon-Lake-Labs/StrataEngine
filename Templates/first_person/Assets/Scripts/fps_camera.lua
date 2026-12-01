@@ -13,8 +13,11 @@ function update(self, dt)
   if pitch < -80 then pitch = -80 end
   if pitch > 80 then pitch = 80 end
   self:setRotation(pitch, 0, 0)
-  -- The body yaws only (never roll/pitch); the camera owns local pitch.
-  local _, py = player:getRotation()
-  if dx ~= 0 then py = py - dx * 0.12 end
-  player:setRotation(0, py, 0)
+  -- The body yaws only (never roll/pitch); the camera owns local pitch. Only
+  -- touch the body when the mouse actually moved, so arrow-key turning is not
+  -- overwritten every frame.
+  if dx ~= 0 then
+    local _, py = player:getRotation()
+    player:setRotation(0, py - dx * 0.12, 0)
+  end
 end
