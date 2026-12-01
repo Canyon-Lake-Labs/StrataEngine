@@ -116,3 +116,45 @@ TEST(scene_bad_json_rejected) {
     CHECK(!s.FromJson(Json::parse("{\"format\":\"other\"}"), &err));
     CHECK(!err.empty());
 }
+
+TEST(scene_folder_serialization) {
+    Scene a;
+    auto* f = a.CreateObject("Props");
+    f->isFolder = true;
+    auto* c = a.CreatePrimitive("cube", "Crate", f);
+    CHECK(!f->Get<MeshRenderer>());
+    CHECK(f->isFolder && !c->isFolder);
+
+    Scene b;
+    CHECK(b.FromJson(a.ToJson()));
+    auto* f2 = b.Find("Props");
+    CHECK(f2 && f2->isFolder);
+    auto* c2 = b.Find("Crate");
+    CHECK(c2 && !c2->isFolder && c2->transform.parent == f2);
+
+    // Undo/redo snapshots keep the flag.
+    std::string snap = a.Snapshot();
+    a.Clear();
+    CHECK(a.Restore(snap));
+    CHECK(a.Find("Props") && a.Find("Props")->isFolder);
+
+    // Duplicate keeps it, along with the children.
+    auto* d = a.Duplicate(a.Find("Props"));
+    CHECK(d && d->isFolder && d->transform.children.size() == 1);
+}
+
+TEST(scene_folder_reparent_and_delete) {
+    Scene s;
+    auto* f = s.CreateObject("Folder");
+    f->isFolder = true;
+    auto* o = s.CreatePrimitive("sphere", "Ball");
+    o->transform.position = Vec3(2, 3, 4);
+    CHECK(s.SetParent(o, f));
+    CHECK(o->transform.parent == f);
+    CHECK(s.SetParent(o, nullptr));
+    CHECK(o->transform.parent == nullptr);
+    CHECK_NEAR(o->transform.WorldPosition().y, 3, 1e-4);
+    CHECK(s.SetParent(o, f));
+    s.Destroy(f);
+    CHECK(s.ObjectCount() == 0);
+}

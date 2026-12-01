@@ -114,6 +114,12 @@ bool WeaponSystem::BuildViewModel(Scene& scene, const Camera& cam, Mesh*& mesh, 
     material.roughness = 0.32f;
     material.albedo = w->kind == WeaponKind::PhysicsGun ? Vec3(0.16f, 0.45f, 0.62f) : Vec3(0.19f, 0.21f, 0.24f);
     material.emissive = w->kind == WeaponKind::PhysicsGun ? Vec3(0.015f, 0.08f, 0.12f) : Vec3(0.01f, 0.01f, 0.012f);
+    if (w->viewModelPath == "builtin:viewmodel_shotgun") {   // warm gunmetal for the shotgun
+        material.albedo = {0.34f, 0.25f, 0.17f};
+        material.metallic = 0.45f;
+        material.roughness = 0.5f;
+        material.emissive = {0.012f, 0.008f, 0.004f};
+    }
     return true;
 }
 

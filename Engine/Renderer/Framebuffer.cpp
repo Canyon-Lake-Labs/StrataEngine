@@ -17,12 +17,13 @@ void Framebuffer::Destroy() {
     m_fbo = m_color = m_depthRb = m_depthTex = 0;
 }
 
-void Framebuffer::Create(int w, int h, bool depthOnly, bool hdr) {
+void Framebuffer::Create(int w, int h, bool depthOnly, bool hdr, bool sampleDepth) {
     Destroy();
     m_w = w < 1 ? 1 : w;
     m_h = h < 1 ? 1 : h;
     m_depthOnly = depthOnly;
     m_hdr = hdr;
+    m_sampleDepth = sampleDepth && !depthOnly;
     glGenFramebuffers(1, &m_fbo);
     glBindFramebuffer(GL_FRAMEBUFFER, m_fbo);
     if (depthOnly) {
@@ -50,10 +51,21 @@ void Framebuffer::Create(int w, int h, bool depthOnly, bool hdr) {
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
         glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, m_color, 0);
-        glGenRenderbuffers(1, &m_depthRb);
-        glBindRenderbuffer(GL_RENDERBUFFER, m_depthRb);
-        glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH24_STENCIL8, m_w, m_h);
-        glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER, m_depthRb);
+        if (m_sampleDepth) {
+            glGenTextures(1, &m_depthTex);
+            glBindTexture(GL_TEXTURE_2D, m_depthTex);
+            glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH24_STENCIL8, m_w, m_h, 0, GL_DEPTH_STENCIL, GL_UNSIGNED_INT_24_8, nullptr);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+            glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_TEXTURE_2D, m_depthTex, 0);
+        } else {
+            glGenRenderbuffers(1, &m_depthRb);
+            glBindRenderbuffer(GL_RENDERBUFFER, m_depthRb);
+            glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH24_STENCIL8, m_w, m_h);
+            glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER, m_depthRb);
+        }
     }
     if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE)
         STRATA_ERROR("Framebuffer incomplete ({}x{})", m_w, m_h);
@@ -63,7 +75,7 @@ void Framebuffer::Create(int w, int h, bool depthOnly, bool hdr) {
 void Framebuffer::Resize(int w, int h) {
     if (w < 1 || h < 1) return;
     if (w == m_w && h == m_h && m_fbo) return;
-    Create(w, h, m_depthOnly, m_hdr);
+    Create(w, h, m_depthOnly, m_hdr, m_sampleDepth);
 }
 
 void Framebuffer::Bind() const {

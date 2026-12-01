@@ -9,7 +9,7 @@ namespace strata {
 class Framebuffer {
 public:
     ~Framebuffer();
-    void Create(int w, int h, bool depthOnly = false, bool hdr = false);
+    void Create(int w, int h, bool depthOnly = false, bool hdr = false, bool sampleDepth = false);
     void Resize(int w, int h);
     void Bind() const;                  // binds and sets viewport
     static void BindDefault(int w, int h);
@@ -21,12 +21,15 @@ public:
     int Width() const { return m_w; }
     int Height() const { return m_h; }
     bool IsHdr() const { return m_hdr; }
+    // Color targets created with sampleDepth keep depth+stencil in a texture.
+    bool HasDepthTexture() const { return m_depthTex != 0; }
 
 private:
     unsigned int m_fbo = 0, m_color = 0, m_depthRb = 0, m_depthTex = 0;
     int m_w = 0, m_h = 0;
     bool m_depthOnly = false;
     bool m_hdr = false;
+    bool m_sampleDepth = false;
 };
 
 } // namespace strata

@@ -9,6 +9,9 @@ function update(self, dt)
     self:setVelocity(0, 0, 0)
     return
   end
+  -- Stay upright: the body only yaws, whatever the scene or physics did to x/z.
+  local _, bodyYaw = self:getRotation()
+  self:setRotation(0, bodyYaw, 0)
   local dx, dz = 0, 0
   if Input.keyDown("w") then dz = dz - 1 end
   if Input.keyDown("s") then dz = dz + 1 end

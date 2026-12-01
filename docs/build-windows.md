@@ -17,6 +17,6 @@ After a MinGW cross-build, run:
 ./Scripts/package-windows.sh
 ```
 
-It creates `dist/windows/StrataEngine-0.2.1/` with the editor, player, Hub, required
+It creates `dist/windows/StrataEngine-0.2.2/` with the editor, player, Hub, required
 MinGW runtime DLLs, templates, resources, and licenses. This is a compile-level
 artifact; it has not been executed on Windows.

@@ -10,6 +10,7 @@
 #include "Core/Log.h"
 #include <glad/gl.h>
 #include <algorithm>
+#include <cmath>
 
 namespace strata {
 
@@ -71,7 +72,8 @@ bool SceneRenderer::Initialize() {
               m_line.Compile(shaders::kLineVS, shaders::kLineFS, "line") &&
               m_bright.Compile(shaders::kFullscreenVS, shaders::kBrightFS, "bright") &&
               m_blur.Compile(shaders::kFullscreenVS, shaders::kBlurFS, "blur") &&
-              m_post.Compile(shaders::kFullscreenVS, shaders::kPostFS, "post");
+              m_post.Compile(shaders::kFullscreenVS, shaders::kPostFS, "post") &&
+              m_ssao.Compile(shaders::kFullscreenVS, shaders::kSsaoFS, "ssao");
     if (!ok) { STRATA_ERROR("SceneRenderer: shader compilation failed"); return false; }
     m_shadow.Create(kShadowRes, kShadowRes, true);
     glGenVertexArrays(1, &m_emptyVao);
@@ -94,6 +96,7 @@ void SceneRenderer::Shutdown() {
     m_hdr.Destroy();
     m_bloomA.Destroy();
     m_bloomB.Destroy();
+    m_ao.Destroy();
     glDeleteVertexArrays(1, &m_emptyVao);
     glDeleteVertexArrays(1, &m_lineVao);
     glDeleteBuffers(1, &m_lineVbo);
@@ -273,11 +276,45 @@ void SceneRenderer::DrawViewModel(const Camera& cam, Scene& scene) {
     glEnable(GL_CULL_FACE);
 }
 
+void SceneRenderer::SsaoPass(const Camera& cam, const RenderSettings& rs) {
+    m_aoValid = false;
+    int w = m_hdr.Width(), h = m_hdr.Height();
+    if (!rs.ssao || rs.wireframe || rs.ssaoStrength <= 0.0f || !m_hdr.HasDepthTexture() || w < 1 || h < 1) return;
+    Mat4 proj = cam.Projection();
+    Mat4 inv = proj.Inverse();
+    // Degenerate projection (e.g. zero-size ortho): the inverse is non-finite.
+    for (int i = 0; i < 16; ++i)
+        if (!std::isfinite(inv.m[i]) || !std::isfinite(proj.m[i])) return;
+    if (m_ao.Width() != w || m_ao.Height() != h) m_ao.Create(w, h, false, false);
+    m_ao.Bind();
+    glDisable(GL_DEPTH_TEST);
+    glDepthMask(GL_FALSE);
+    glDisable(GL_BLEND);
+    glDisable(GL_CULL_FACE);
+    glClearColor(1, 1, 1, 1);
+    glClear(GL_COLOR_BUFFER_BIT);
+    m_ssao.Bind();
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, m_hdr.DepthTexture());
+    m_ssao.SetInt("uDepth", 0);
+    m_ssao.SetMat4("uProj", proj);
+    m_ssao.SetMat4("uInvProj", inv);
+    m_ssao.SetFloat("uRadius", std::max(rs.ssaoRadius, 0.01f));
+    m_ssao.SetFloat("uBias", 0.02f * std::max(rs.ssaoRadius, 0.01f));
+    glBindVertexArray(m_emptyVao);
+    glDrawArrays(GL_TRIANGLES, 0, 3);
+    glBindVertexArray(0);
+    glEnable(GL_DEPTH_TEST);
+    glDepthMask(GL_TRUE);
+    glEnable(GL_CULL_FACE);
+    m_aoValid = true;
+}
+
 void SceneRenderer::PostProcess(Framebuffer& target, const RenderSettings& rs) {
     int w = target.Width(), h = target.Height();
     if (w < 1 || h < 1) return;
     int bw = std::max(1, w / 2), bh = std::max(1, h / 2);
-    if (m_hdr.Width() != w || m_hdr.Height() != h) m_hdr.Create(w, h, false, true);
+    if (m_hdr.Width() != w || m_hdr.Height() != h) m_hdr.Create(w, h, false, true, true);
     if (m_bloomA.Width() != bw || m_bloomA.Height() != bh) {
         m_bloomA.Create(bw, bh, false, true);
         m_bloomB.Create(bw, bh, false, true);
@@ -322,6 +359,11 @@ void SceneRenderer::PostProcess(Framebuffer& target, const RenderSettings& rs) {
     glBindTexture(GL_TEXTURE_2D, m_hdr.ColorTexture());
     glActiveTexture(GL_TEXTURE1);
     glBindTexture(GL_TEXTURE_2D, m_bloomA.ColorTexture());
+    glActiveTexture(GL_TEXTURE2);
+    glBindTexture(GL_TEXTURE_2D, m_aoValid ? m_ao.ColorTexture() : 0);
+    glActiveTexture(GL_TEXTURE0);
+    m_post.SetInt("uAO", 2);
+    m_post.SetFloat("uAOStrength", m_aoValid ? Clamp(rs.ssaoStrength, 0.0f, 1.0f) : 0.0f);
     m_post.SetInt("uScene", 0);
     m_post.SetInt("uBloom", 1);
     m_post.SetVec2("uTexel", {1.0f / (float)w, 1.0f / (float)h});
@@ -383,7 +425,7 @@ void SceneRenderer::Render(Scene& scene, const Camera& cam, Framebuffer& target,
     if (haveShadow) ShadowPass(scene, lights[(size_t)shadowIdx].dir, lightVP);
 
     int targetW = target.Width(), targetH = target.Height();
-    if (m_hdr.Width() != targetW || m_hdr.Height() != targetH) m_hdr.Create(targetW, targetH, false, true);
+    if (m_hdr.Width() != targetW || m_hdr.Height() != targetH) m_hdr.Create(targetW, targetH, false, true, true);
     m_hdr.Bind();
     glClearColor(0.04f, 0.045f, 0.055f, 1.0f);
     glDepthMask(GL_TRUE);
@@ -468,6 +510,16 @@ void SceneRenderer::Render(Scene& scene, const Camera& cam, Framebuffer& target,
     if (rs.overlays) FlushLines(cam); else m_lines.clear();
     glEnable(GL_CULL_FACE);
 
+    // SSAO sees the world only. Alpha is then cleared so the viewmodel pass
+    // (which writes alpha 1) can be told apart and left un-occluded in post.
+    SsaoPass(cam, rs);
+    m_hdr.Bind();
+    if (m_aoValid) {
+        glColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_TRUE);
+        glClearColor(0, 0, 0, 0);
+        glClear(GL_COLOR_BUFFER_BIT);
+        glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+    }
     DrawViewModel(cam, scene);
     PostProcess(target, rs);
 }

@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Canyon Lake Labs
 // Strata Engine - Canyon Lake Labs
 // Main menu bar, toolbar and keyboard shortcuts.
+#include "Core/UiFont.h"
 #include "Editor/EditorApp.h"
 #include "Core/Log.h"
 #include <imgui.h>
@@ -10,15 +11,16 @@ namespace strata {
 
 void EditorApp::HandleShortcuts() {
     ImGuiIO& io = ImGui::GetIO();
-    if (io.WantTextInput) return;
     bool ctrl = io.KeyCtrl, shift = io.KeyShift;
+    if (ctrl && shift && ImGui::IsKeyPressed(ImGuiKey_P, false)) { OpenCommandPalette(); return; }
+    if (io.WantTextInput) return;
     bool editing = play == PlayState::Edit;
     if (ctrl && ImGui::IsKeyPressed(ImGuiKey_S, false)) SaveScene();
     if (ctrl && ImGui::IsKeyPressed(ImGuiKey_N, false) && inProject) NewScene();
     if (ctrl && !shift && ImGui::IsKeyPressed(ImGuiKey_Z)) Undo();
     if ((ctrl && ImGui::IsKeyPressed(ImGuiKey_Y)) || (ctrl && shift && ImGui::IsKeyPressed(ImGuiKey_Z))) Redo();
     if (ctrl && ImGui::IsKeyPressed(ImGuiKey_D, false) && editing) DuplicateSelection();
-    if (ctrl && ImGui::IsKeyPressed(ImGuiKey_P, false)) { if (editing) Play(); else Stop(); }
+    if (ctrl && !shift && ImGui::IsKeyPressed(ImGuiKey_P, false)) { if (editing) Play(); else Stop(); }
     if (ImGui::IsKeyPressed(ImGuiKey_Delete, false) && editing && !ImGui::IsAnyItemActive()) DeleteSelection();
     if (editing && !ctrl && !io.MouseDown[1]) {
         // Hammer-style tool keys. Move/Rotate/Scale deliberately avoid WASD.
@@ -78,6 +80,9 @@ void EditorApp::DrawMenuBar() {
     if (ImGui::BeginMenu("GameObject")) {
         bool e = inProject && editing;
         if (ImGui::MenuItem("Create Empty", nullptr, false, e)) CreateObject("empty");
+        if (ImGui::MenuItem("New Folder", nullptr, false, e)) CreateObject("folder");
+        if (ImGui::MenuItem("Create Prefab from Selection", nullptr, false, e && scene.PrimarySelection()))
+            CreatePrefabFromSelection();
         if (ImGui::BeginMenu("3D Object", e)) {
             if (ImGui::MenuItem("Cube")) CreateObject("cube");
             if (ImGui::MenuItem("Sphere")) CreateObject("sphere");
@@ -96,6 +101,7 @@ void EditorApp::DrawMenuBar() {
         if (ImGui::BeginMenu("Weapons / Tools", e)) {
             if (ImGui::MenuItem("Rifle")) CreateObject("weapon_rifle");
             if (ImGui::MenuItem("Physics Gun")) CreateObject("weapon_physgun");
+            if (ImGui::MenuItem("Shotgun")) CreateObject("weapon_shotgun");
             ImGui::EndMenu();
         }
         if (ImGui::MenuItem("Game Menu", nullptr, false, e)) CreateObject("game_menu");
@@ -140,6 +146,32 @@ void EditorApp::DrawMenuBar() {
         if (ImGui::MenuItem("Show All")) {
             for (const auto& g : scene.AllVisgroups()) scene.SetVisgroupHidden(g, false);
         }
+        ImGui::EndMenu();
+    }
+    if (ImGui::BeginMenu("View")) {
+        bool boldItalic = UiFontBoldItalic();
+        ImGui::BeginDisabled(!UiFontHasBoldItalic());
+        if (ImGui::MenuItem("Bold Italic UI Font", nullptr, boldItalic)) SetUiFontBoldItalic(!boldItalic);
+        ImGui::EndDisabled();
+        if (!UiFontHasBoldItalic() && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+            ImGui::SetTooltip("Arial Bold Italic is not installed on this system.");
+        ImGui::Separator();
+        if (ImGui::BeginMenu("Render Settings")) {
+            ImGui::MenuItem("Shadows", nullptr, &rs.shadows);
+            ImGui::MenuItem("Bloom", nullptr, &rs.bloom);
+            ImGui::MenuItem("FXAA", nullptr, &rs.fxaa);
+            ImGui::MenuItem("Fog", nullptr, &rs.fog);
+            ImGui::MenuItem("SSAO", nullptr, &rs.ssao);
+            ImGui::BeginDisabled(!rs.ssao);
+            ImGui::SetNextItemWidth(100);
+            ImGui::DragFloat("SSAO Strength", &rs.ssaoStrength, 0.01f, 0.0f, 1.0f, "%.2f");
+            ImGui::EndDisabled();
+            ImGui::MenuItem("Grid", nullptr, &rs.grid);
+            ImGui::MenuItem("Overlays", nullptr, &rs.overlays);
+            ImGui::EndMenu();
+        }
+        ImGui::Separator();
+        if (ImGui::MenuItem("Command Palette...", "Ctrl+Shift+P")) OpenCommandPalette();
         ImGui::EndMenu();
     }
     if (ImGui::BeginMenu("Window")) {

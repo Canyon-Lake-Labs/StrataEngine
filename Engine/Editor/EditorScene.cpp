@@ -10,6 +10,7 @@
 #include "Map/Fgd.h"
 #include "Map/Vmf.h"
 #include "Physics/Physics.h"
+#include "Scene/Prefab.h"
 #include <algorithm>
 
 namespace strata {
@@ -348,6 +349,11 @@ GameObject* EditorApp::CreateObject(const std::string& kind) {
     GameObject* o = nullptr;
     Vec3 base = PlacementPoint();
     if (kind == "empty") o = scene.CreateObject(scene.UniqueName("GameObject"));
+    else if (kind == "folder") {
+        o = scene.CreateObject(scene.UniqueName("Folder"));
+        o->isFolder = true;
+        pendingRename = o->id;
+    }
     else if (kind == "cube" || kind == "sphere" || kind == "cylinder" || kind == "plane") {
         o = scene.CreatePrimitive(kind);
         o->transform.position = base;
@@ -386,9 +392,10 @@ GameObject* EditorApp::CreateObject(const std::string& kind) {
         menu->title = "STRATA ENGINE";
         menu->subtitle = "Canyon Lake Labs";
         o->transform.position = base;
-    } else if (kind == "weapon_rifle" || kind == "weapon_physgun") {
+    } else if (kind == "weapon_rifle" || kind == "weapon_physgun" || kind == "weapon_shotgun") {
         bool phys = kind == "weapon_physgun";
-        o = scene.CreateObject(scene.UniqueName(phys ? "Physics Gun" : "Rifle"));
+        bool shotgun = kind == "weapon_shotgun";
+        o = scene.CreateObject(scene.UniqueName(phys ? "Physics Gun" : shotgun ? "Shotgun" : "Rifle"));
         auto* w = o->Add<WeaponComponent>();
         w->kind = phys ? WeaponKind::PhysicsGun : WeaponKind::Hitscan;
         w->printName = phys ? "Physics Gun" : "Rifle";
@@ -400,7 +407,26 @@ GameObject* EditorApp::CreateObject(const std::string& kind) {
         w->grabDistance = 9.0f;
         w->viewModelOffset = phys ? Vec3(0.22f, -0.22f, 0.60f) : Vec3(0.20f, -0.20f, 0.55f);
         w->viewModelScale = phys ? Vec3(0.18f) : Vec3(0.16f);
-                o->transform.position = base;
+        if (shotgun) {
+            w->printName = "Shotgun";
+            w->slot = 3;
+            w->viewModelPath = "builtin:viewmodel_shotgun";
+            w->automatic = false;
+            w->cycleTime = 0.85f;
+            w->damage = 8.0f;
+            w->range = 40.0f;
+            w->spreadDeg = 3.0f;
+            w->pellets = 8;
+            w->impulse = 3.0f;
+            w->clipSize = w->defaultClip = 6;
+            w->reserveAmmo = 24;
+            w->reloadTime = 2.2f;
+            w->recoil = 3.5f;
+            w->viewModelOffset = {0.20f, -0.22f, 0.62f};
+            w->viewModelScale = Vec3(0.14f);
+            w->muzzleOffset = {0.0f, 0.02f, -0.9f};
+        }
+        o->transform.position = base;
         auto* mr = o->Add<MeshRenderer>();
         mr->meshPath = "builtin:cube";
         mr->material.albedo = phys ? Vec3(0.18f, 0.5f, 0.7f) : Vec3(0.22f, 0.24f, 0.27f);
@@ -432,6 +458,35 @@ void EditorApp::DuplicateSelection() {
         if (auto* o = scene.FindById(id))
             if (auto* d = scene.Duplicate(o)) scene.Select(d, true);
     MarkEdited();
+}
+
+// --- Prefabs -----------------------------------------------------------------
+bool EditorApp::CreatePrefabFromSelection() {
+    if (play != PlayState::Edit) { STRATA_WARN("Stop play mode first"); return false; }
+    if (!inProject) { STRATA_WARN("Open a project to save prefabs"); return false; }
+    GameObject* sel = scene.PrimarySelection();
+    if (!sel) { STRATA_WARN("Select an object to make a prefab from"); return false; }
+    fs::Path dir = project.AssetsDir() / "Prefabs";
+    std::string base = SanitizePrefabName(sel->name);
+    fs::Path file = dir / (base + ".strprefab");
+    for (int i = 2; fs::Exists(file); ++i) file = dir / (base + "_" + std::to_string(i) + ".strprefab");
+    std::string err;
+    if (!SavePrefab(scene, sel, file.string(), &err)) { STRATA_ERROR("Prefab save failed: {}", err); return false; }
+    STRATA_INFO("Saved prefab {}", AssetManager::Get().MakeRelative(file));
+    return true;
+}
+
+GameObject* EditorApp::InstantiatePrefab(const std::string& relPath, GameObject* parent) {
+    if (play != PlayState::Edit) { STRATA_WARN("Stop play mode first"); return nullptr; }
+    fs::Path file = fs::Path(relPath).is_absolute() ? fs::Path(relPath) : project.root / relPath;
+    std::string err;
+    GameObject* o = InstantiatePrefabFile(scene, file.string(), parent, &err);
+    if (!o) { STRATA_ERROR("Cannot instantiate prefab '{}': {}", relPath, err); return nullptr; }
+    o->name = scene.UniqueName(o->name);
+    scene.Select(o);
+    MarkEdited();
+    STRATA_INFO("Instantiated '{}'", o->name);
+    return o;
 }
 
 // --- Play mode ---------------------------------------------------------------

@@ -63,6 +63,9 @@ function init(self)
 end
 
 function update(self, dt)
+  -- Stay upright: the body only yaws, whatever the scene or physics did to x/z.
+  local _, bodyYaw = self:getRotation()
+  self:setRotation(0, bodyYaw, 0)
   local dx, dz = 0, 0
   if Input.keyDown("w") or Input.keyDown("up") then dz = dz - 1 end
   if Input.keyDown("s") or Input.keyDown("down") then dz = dz + 1 end
@@ -134,6 +137,9 @@ function update(self, dt)
     self:setVelocity(0, 0, 0)
     return
   end
+  -- Stay upright: the body only yaws, whatever the scene or physics did to x/z.
+  local _, bodyYaw = self:getRotation()
+  self:setRotation(0, bodyYaw, 0)
   local dx, dz = 0, 0
   if Input.keyDown("w") then dz = dz - 1 end
   if Input.keyDown("s") then dz = dz + 1 end
@@ -160,15 +166,15 @@ end
 function update(self, dt)
   if not player then return end
   local dx, dy = Input.mouseDelta()
-  local rx, ry, rz = self:getRotation()
+  local rx = self:getRotation()
   local pitch = rx - dy * 0.12
   if pitch < -80 then pitch = -80 end
   if pitch > 80 then pitch = 80 end
   self:setRotation(pitch, 0, 0)
-  if dx ~= 0 then
-    local px, py, pz = player:getRotation()
-    player:setRotation(px, py - dx * 0.12, pz)
-  end
+  -- The body yaws only (never roll/pitch); the camera owns local pitch.
+  local _, py = player:getRotation()
+  if dx ~= 0 then py = py - dx * 0.12 end
+  player:setRotation(0, py, 0)
 end
 )";
 
@@ -195,6 +201,30 @@ GameObject* MakeCamera(Scene& s, const char* name, Vec3 position, Vec3 euler = {
     c->transform.position = position;
     c->transform.euler = euler;
     return c;
+}
+
+// Original pump-action shotgun in the third weapon slot (key 3).
+void ConfigureShotgun(WeaponComponent* w) {
+    w->printName = "Shotgun";
+    w->slot = 3;
+    w->kind = WeaponKind::Hitscan;
+    w->viewModelPath = "builtin:viewmodel_shotgun";
+    w->automatic = false;
+    w->cycleTime = 0.85f;
+    w->damage = 8.0f;
+    w->range = 40.0f;
+    w->spreadDeg = 3.0f;
+    w->pellets = 8;
+    w->impulse = 3.0f;
+    w->clipSize = 6;
+    w->defaultClip = 6;
+    w->reserveAmmo = 24;
+    w->reloadTime = 2.2f;
+    w->recoil = 3.5f;
+    w->viewKick = 0.06f;
+    w->viewModelOffset = {0.20f, -0.22f, 0.62f};
+    w->viewModelScale = {0.14f, 0.14f, 0.14f};
+    w->muzzleOffset = {0.0f, 0.02f, -0.9f};
 }
 
 void BuildBasic3D(Scene& s) {
@@ -246,6 +276,7 @@ void BuildFirstPerson(Scene& s) {
     player->transform.position = {0, 1.05f, 4};
     player->transform.scale = {0.7f, 1.8f, 0.7f};
     AddBody(player, 1);
+    if (auto* prb = player->Get<Rigidbody>()) prb->lockRotation = true;   // yaw is script-driven only
     SetColor(player, 0.15f, 0.75f, 0.55f);
     AddScript(player, "Assets/Scripts/fps_controller.lua");
 
@@ -276,6 +307,7 @@ void BuildFirstPerson(Scene& s) {
     physgun->kind = WeaponKind::PhysicsGun;
     physgun->viewModelPath = "builtin:viewmodel_physgun";
     physgun->infiniteAmmo = true;
+    ConfigureShotgun(cam->Add<WeaponComponent>());
     auto* menuObj = s.CreateObject("Game Menu");
     auto* menu = menuObj->Add<MenuComponent>();
     menu->title = "STRATA ENGINE";
@@ -353,6 +385,7 @@ void BuildTestChamber(Scene& s) {
     demoPhysgun->kind = WeaponKind::PhysicsGun;
     demoPhysgun->viewModelPath = "builtin:viewmodel_physgun";
     demoPhysgun->infiniteAmmo = true;
+    ConfigureShotgun(cam->Add<WeaponComponent>());
 
     // Room: floor + three walls (open front so the camera sees in).
     auto* floor = s.CreatePrimitive("plane", "Floor");

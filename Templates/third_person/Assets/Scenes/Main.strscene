@@ -20,7 +20,8 @@
           "type": "Light"
         }
       ],
-      "id": "1c9c7d5af5b2600f",
+      "id": "2f9c0dd3be6c6e95",
+      "isFolder": false,
       "layer": 0,
       "name": "Sun",
       "parent": "",
@@ -102,7 +103,8 @@
           "useGravity": true
         }
       ],
-      "id": "761485ca40abff5c",
+      "id": "9ea767683e8f9221",
+      "isFolder": false,
       "layer": 0,
       "name": "Start Platform",
       "parent": "",
@@ -180,7 +182,8 @@
           "useGravity": true
         }
       ],
-      "id": "f9b5830c8ab7dc9e",
+      "id": "48b7246a875c21cb",
+      "isFolder": false,
       "layer": 0,
       "name": "Player",
       "parent": "",
@@ -221,7 +224,8 @@
           "type": "Script"
         }
       ],
-      "id": "228823ce2179dfdd",
+      "id": "02be6875b46f4127",
+      "isFolder": false,
       "layer": 0,
       "name": "Main Camera",
       "parent": "",

@@ -24,6 +24,22 @@ enum class EditorTool { Select, Block, Entity };
 enum class ViewTab { Scene, Game };
 enum class ThemeKind { Dark, Light, Industrial };
 
+// One console command as shown in the command palette.
+struct CommandInfo {
+    const char* name;
+    const char* args;   // "" when the command needs no arguments, e.g. "<path>"
+    const char* desc;
+    bool needsArgs;     // true when running it bare would only print a usage hint
+};
+
+struct PaletteState {
+    bool open = false;
+    bool focus = false;
+    std::string query;
+    int selected = 0;
+    std::string hint;   // shown when a command still needs arguments
+};
+
 struct ConsoleState {
     std::string input;
     std::string filter;
@@ -110,6 +126,9 @@ public:
     void ImportFgd();
     void CreateFgdEntity(const FgdEntity& entity);
     GameObject* CreateObject(const std::string& kind);
+    // Prefabs (EditorScene.cpp): plain copies saved under Assets/Prefabs.
+    bool CreatePrefabFromSelection();
+    GameObject* InstantiatePrefab(const std::string& relPath, GameObject* parent = nullptr);
     GameObject* CreateObjectAt(const std::string& kind, const Vec3& position);
     GameObject* CreateBlock(const Vec3& a, const Vec3& b);
     void CarveSelection();
@@ -143,6 +162,8 @@ public:
     void DrawScriptEditor();           // EditorScriptEditor.cpp
     void OpenScriptEditor(const fs::Path& path);
     void DrawConsole();                // EditorConsole.cpp
+    void DrawCommandPalette();         // EditorConsole.cpp
+    void OpenCommandPalette();
     void DrawProjectManager();         // EditorProjectManager.cpp
     void DrawMisc();                   // about / physics settings / stats
     void HandleShortcuts();
@@ -150,6 +171,9 @@ public:
     // --- Console commands (EditorConsole.cpp)
     void ExecCommand(const std::string& line);
     std::vector<std::string> CommandNames() const;
+    static const std::vector<CommandInfo>& CommandTable();
+    PaletteState palette;
+    UUID pendingRename = UUID(0);      // Hierarchy starts renaming this object next frame
 
     // Native file dialog (zenity/kdialog). Returns "" when cancelled or unavailable.
     static std::string NativeDialog(bool save, bool folder, const std::string& title);

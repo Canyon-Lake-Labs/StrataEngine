@@ -33,7 +33,12 @@ struct PhysicsStats {
 
 // Deterministic fixed-timestep rigid body simulation.
 //  - Colliders: box and sphere. Boxes are world-axis-aligned (the box is the
-//    AABB of the rotated local box); rotation is never simulated.
+//    AABB of the rotated local box). This is an AABB solver, not a convex
+//    rigid-body solver: there are no oriented contacts, torques or inertia.
+//    The one rotational behavior is targeted edge tipping: a dynamic box
+//    (not lockRotation) resting on a static box with its center of mass past
+//    the support edge pivots about that edge and slides off. Other
+//    rotation only comes from Rigidbody.angularVelocity, integrated as-is.
 //  - A collider without a Rigidbody is static. Rigidbody.isStatic does the same.
 //  - Layers: A and B collide only if A.mask has bit B.layer and B.mask has bit A.layer.
 //    Colliders without a Rigidbody accept every layer.

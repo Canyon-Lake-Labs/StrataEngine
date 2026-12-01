@@ -13,7 +13,7 @@ cmake --build build-make -j4
 ./build-make/StrataTests
 ```
 
-Result: build succeeded. `30 tests, 0 failed, 0 failed checks`.
+Result: build succeeded. `55 tests, 0 failed, 0 failed checks`.
 
 ## Editor and runtime
 

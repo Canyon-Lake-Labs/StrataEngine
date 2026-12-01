@@ -41,6 +41,7 @@ Mesh* AssetManager::GetMesh(const std::string& ref) {
         else if (kind == "plane") mesh.reset(Mesh::CreatePlane());
         else if (kind == "viewmodel_rifle") mesh.reset(Mesh::CreateViewmodelRifle());
         else if (kind == "viewmodel_physgun") mesh.reset(Mesh::CreateViewmodelPhysgun());
+        else if (kind == "viewmodel_shotgun") mesh.reset(Mesh::CreateViewmodelShotgun());
         else if (!m_failed[ref]) { m_failed[ref] = true; STRATA_WARN("unknown builtin mesh '{}'", ref); }
     } else if (!ref.empty()) {
         std::vector<Vertex> v;
@@ -114,6 +115,7 @@ std::string AssetManager::Import(const fs::Path& source, const std::string& subd
         case AssetKind::Audio: sub = "Audio"; break;
         case AssetKind::Script: sub = "Scripts"; break;
         case AssetKind::Scene: sub = "Scenes"; break;
+        case AssetKind::Prefab: sub = "Prefabs"; break;
         default: sub = ""; break;
         }
     }

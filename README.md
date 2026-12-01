@@ -4,7 +4,7 @@
 
 Strata Engine is a native C++20 game engine and editor from Canyon Lake Labs. It uses OpenGL 3.3, GLFW, Dear ImGui, Lua 5.4, OpenAL and a small custom physics solver.
 
-Version 0.2.1 is the current release. [Development status](DEVELOPMENT_STATUS.md) lists what works and what still needs work.
+Version 0.2.2 is the current release. [Development status](DEVELOPMENT_STATUS.md) lists what works and what still needs work.
 
 ## Screenshots
 
@@ -49,6 +49,10 @@ The export contains the project, `Assets/`, the player, `run.sh` and `run.bat`. 
 ```
 
 Templates: Empty, Basic 3D, First-Person Prototype, Third-Person Prototype, and Strata Test Chamber. You can open `Templates/test_chamber/test_chamber.strataproj` directly or create a project from the start screen.
+
+## Editor highlights
+
+Hierarchy folders, a Ctrl+Shift+P command palette, simple `.strprefab` prefabs (plain copies, no overrides), View > Render Settings, and an original procedural shotgun on weapon slot 3. See [Editor](docs/editor.md).
 
 ## Docs
 

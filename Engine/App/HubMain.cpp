@@ -31,7 +31,7 @@
 #endif
 
 #ifndef STRATA_VERSION
-#define STRATA_VERSION "0.2.1"
+#define STRATA_VERSION "0.2.2"
 #endif
 
 #include "third_party/stb/stb_image_write.h"
@@ -316,6 +316,12 @@ int main(int argc, char** argv) {
                 ImGui::TextDisabled("Canyon Lake Labs");
                 ImGui::TextWrapped("Manage Strata projects, create from templates, and launch the editor.");
                 ImGui::TextWrapped("This hub is local. Projects are opened in StrataEditor from the same folder.");
+                ImGui::Separator();
+                bool boldItalic = UiFontBoldItalic();
+                ImGui::BeginDisabled(!UiFontHasBoldItalic());
+                if (ImGui::Checkbox("Bold Italic UI Font", &boldItalic)) SetUiFontBoldItalic(boldItalic);
+                ImGui::EndDisabled();
+                if (!UiFontHasBoldItalic()) ImGui::TextDisabled("Arial Bold Italic is not installed on this system.");
                 ImGui::EndTabItem();
             }
             ImGui::EndTabBar();

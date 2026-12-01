@@ -20,7 +20,8 @@
           "type": "Light"
         }
       ],
-      "id": "a9e05afe087f9905",
+      "id": "e1fb7e9f4f45bd5c",
+      "isFolder": false,
       "layer": 0,
       "name": "Sun",
       "parent": "",
@@ -102,7 +103,8 @@
           "useGravity": true
         }
       ],
-      "id": "df715ac1df65e82b",
+      "id": "9624d3db06387f70",
+      "isFolder": false,
       "layer": 0,
       "name": "Start Platform",
       "parent": "",
@@ -175,7 +177,7 @@
           "drag": 0.05000000074505806,
           "enabled": true,
           "friction": 0.4000000059604645,
-          "lockRotation": false,
+          "lockRotation": true,
           "mask": 4294967295,
           "mass": 1.0,
           "restitution": 0.30000001192092896,
@@ -189,7 +191,8 @@
           "type": "Script"
         }
       ],
-      "id": "3d035a64d0e6fa2d",
+      "id": "45c57cbcac12db5b",
+      "isFolder": false,
       "layer": 0,
       "name": "Player",
       "parent": "",
@@ -362,12 +365,80 @@
             0.1599999964237213
           ],
           "worldModel": ""
+        },
+        {
+          "animationSpeed": 1.0,
+          "automatic": false,
+          "beamColor": [
+            0.25,
+            0.75,
+            1.0
+          ],
+          "clipSize": 6,
+          "crosshair": true,
+          "cycleTime": 0.8500000238418579,
+          "damage": 8.0,
+          "defaultClip": 6,
+          "enabled": true,
+          "fireStages": [],
+          "grabDamping": 22.0,
+          "grabDistance": 9.0,
+          "grabForce": 1100.0,
+          "grabTorque": 75.0,
+          "grabWhileHolding": true,
+          "impulse": 3.0,
+          "infiniteAmmo": false,
+          "kind": 0,
+          "muzzle": [
+            0.0,
+            0.019999999552965164,
+            -0.8999999761581421
+          ],
+          "pellets": 8,
+          "prebuiltDuration": 0.11999999731779099,
+          "prebuiltFire": true,
+          "prebuiltRaise": 0.23999999463558197,
+          "printName": "Shotgun",
+          "projectileGravity": 1.0,
+          "projectileRadius": 0.11999999731779099,
+          "projectileSpeed": 35.0,
+          "range": 40.0,
+          "recoil": 3.5,
+          "reloadTime": 2.200000047683716,
+          "reserveAmmo": 24,
+          "returnDuration": 0.10000000149011612,
+          "returnSpeed": 1.0,
+          "returnToNormal": true,
+          "slot": 3,
+          "spread": 3.0,
+          "throwImpulse": 14.0,
+          "type": "Weapon",
+          "viewKick": 0.05999999865889549,
+          "viewModel": "builtin:viewmodel_shotgun",
+          "vmFov": 54.0,
+          "vmOffset": [
+            0.20000000298023224,
+            -0.2199999988079071,
+            0.6200000047683716
+          ],
+          "vmRotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "vmScale": [
+            0.14000000059604645,
+            0.14000000059604645,
+            0.14000000059604645
+          ],
+          "worldModel": ""
         }
       ],
-      "id": "676a88d1af0e65a7",
+      "id": "a992cd07fd43652d",
+      "isFolder": false,
       "layer": 0,
       "name": "Main Camera",
-      "parent": "3d035a64d0e6fa2d",
+      "parent": "45c57cbcac12db5b",
       "position": [
         0.0,
         0.36000001430511475,
@@ -442,7 +513,8 @@
           "useGravity": true
         }
       ],
-      "id": "74fc9c2736ecb385",
+      "id": "ac67e32230fa8a55",
+      "isFolder": false,
       "layer": 0,
       "name": "Cube",
       "parent": "",
@@ -520,7 +592,8 @@
           "useGravity": true
         }
       ],
-      "id": "abc8c5da3e98d264",
+      "id": "576a1ce7cc44405c",
+      "isFolder": false,
       "layer": 0,
       "name": "Sphere",
       "parent": "",
@@ -557,7 +630,8 @@
           "useDefault": true
         }
       ],
-      "id": "7b0a5e97dabb0bbf",
+      "id": "e39181a470bde06b",
+      "isFolder": false,
       "layer": 0,
       "name": "Game Menu",
       "parent": "",

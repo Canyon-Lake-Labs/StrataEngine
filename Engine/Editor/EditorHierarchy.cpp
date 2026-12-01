@@ -36,6 +36,17 @@ bool Matches(const GameObject* o, const std::string& f) {
     return false;
 }
 
+// Lists Assets/Prefabs/*.strprefab; picking one instantiates it under `parent`.
+void DrawPrefabList(EditorApp& app, GameObject* parent) {
+    int n = 0;
+    for (auto& e : fs::ListDirectory(app.project.AssetsDir() / "Prefabs")) {
+        if (e.isDirectory || ClassifyAsset(e.path) != AssetKind::Prefab) continue;
+        ++n;
+        if (ImGui::MenuItem(e.name.c_str())) app.InstantiatePrefab(AssetManager::Get().MakeRelative(e.path), parent);
+    }
+    if (!n) ImGui::TextDisabled("No prefabs in Assets/Prefabs");
+}
+
 void DrawNode(HierarchyCtx& c, GameObject* o) {
     EditorApp& app = *c.app;
     if (!Matches(o, c.filter)) return;
@@ -44,11 +55,19 @@ void DrawNode(HierarchyCtx& c, GameObject* o) {
 
     ImGuiTreeNodeFlags f = ImGuiTreeNodeFlags_OpenOnArrow | ImGuiTreeNodeFlags_SpanAvailWidth |
                            ImGuiTreeNodeFlags_DefaultOpen | ImGuiTreeNodeFlags_FramePadding;
-    if (o->transform.children.empty()) f |= ImGuiTreeNodeFlags_Leaf;
+    if (o->transform.children.empty() && !o->isFolder) f |= ImGuiTreeNodeFlags_Leaf;
     if (app.scene.IsSelected(o)) f |= ImGuiTreeNodeFlags_Selected;
 
     bool dim = !o->active || !o->ActiveInHierarchy();
     if (dim) ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
+    else if (o->isFolder) ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.95f, 0.78f, 0.35f, 1.0f));
+
+    if (app.pendingRename == o->id && editing) {
+        c.renaming = o->id;
+        c.renameFocus = true;
+        std::snprintf(c.renameBuf, sizeof c.renameBuf, "%s", o->name.c_str());
+        app.pendingRename = UUID(0);
+    }
 
     bool renamingThis = c.renaming == o->id;
     bool open;
@@ -65,9 +84,9 @@ void DrawNode(HierarchyCtx& c, GameObject* o) {
             c.renaming = UUID(0);
         }
     } else {
-        open = ImGui::TreeNodeEx("##n", f, "%s", o->name.c_str());
+        open = ImGui::TreeNodeEx("##n", f, "%s%s", o->isFolder ? "[F] " : "", o->name.c_str());
     }
-    if (dim) ImGui::PopStyleColor();
+    if (dim || o->isFolder) ImGui::PopStyleColor();
 
     if (ImGui::IsItemClicked(0) && !ImGui::IsItemToggledOpen())
         app.scene.Select(o, ImGui::GetIO().KeyCtrl);
@@ -117,6 +136,11 @@ void DrawNode(HierarchyCtx& c, GameObject* o) {
         if (ImGui::MenuItem("Unparent", nullptr, false, editing && o->transform.parent)) {
             c.reparentObj = o; c.reparentTo = nullptr; c.doReparent = true;
         }
+        if (ImGui::MenuItem("Create Prefab from Selection", nullptr, false, editing && app.inProject)) app.CreatePrefabFromSelection();
+        if (ImGui::BeginMenu("Instantiate Prefab", editing && app.inProject)) {
+            DrawPrefabList(app, o);
+            ImGui::EndMenu();
+        }
         if (ImGui::MenuItem("Create Child", nullptr, false, editing)) {
             auto* ch = app.scene.CreateObject(app.scene.UniqueName("GameObject"), o);
             app.scene.Select(ch);
@@ -151,6 +175,8 @@ void EditorApp::DrawHierarchy() {
     ImGui::EndDisabled();
     if (ImGui::BeginPopup("create_menu")) {
         if (ImGui::MenuItem("Empty")) CreateObject("empty");
+        if (ImGui::MenuItem("New Folder")) CreateObject("folder");
+        ImGui::Separator();
         if (ImGui::MenuItem("Cube")) CreateObject("cube");
         if (ImGui::MenuItem("Sphere")) CreateObject("sphere");
         if (ImGui::MenuItem("Cylinder")) CreateObject("cylinder");
@@ -181,7 +207,12 @@ void EditorApp::DrawHierarchy() {
     if (ImGui::IsItemClicked(0)) scene.ClearSelection();
     if (inProject && editing && ImGui::BeginPopupContextItem("##emptyctx")) {
         if (ImGui::MenuItem("Create Empty")) CreateObject("empty");
+        if (ImGui::MenuItem("New Folder")) CreateObject("folder");
         if (ImGui::MenuItem("Create Cube")) CreateObject("cube");
+        if (ImGui::BeginMenu("Instantiate Prefab")) {
+            DrawPrefabList(*this, nullptr);
+            ImGui::EndMenu();
+        }
         ImGui::EndPopup();
     }
     ImGui::EndChild();

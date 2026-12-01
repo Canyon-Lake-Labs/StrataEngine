@@ -51,6 +51,10 @@ public:
     GameObject* CreateObject(const std::string& name, GameObject* parent = nullptr);
     GameObject* CreatePrimitive(const std::string& kind, const std::string& name = "", GameObject* parent = nullptr);
     GameObject* Duplicate(GameObject* obj);       // deep copy of the subtree; new UUIDs
+    // Subtree <-> JSON object array (same per-object schema as .strscene).
+    // Instantiate creates fresh UUIDs; the first entry becomes the root.
+    Json SubtreeToJson(const GameObject* obj) const;
+    GameObject* InstantiateObjects(const Json& objects, GameObject* rootParent = nullptr);
     void Destroy(GameObject* obj);                // immediate, recursive
     void QueueDestroy(GameObject* obj);           // deferred until FlushDestroyed()
     void FlushDestroyed();

@@ -239,4 +239,24 @@ Mesh* Mesh::CreateViewmodelPhysgun() {
     return m;
 }
 
+Mesh* Mesh::CreateViewmodelShotgun() {
+    std::vector<Vertex> verts;
+    std::vector<uint32_t> idx;
+    // Original pump-action silhouette: over/under barrel and magazine tube,
+    // sliding forend, boxy receiver and a straight stock. Muzzle points down -Z.
+    AppendBox(verts, idx, {0.0f, 0.04f, -0.55f}, {0.035f, 0.035f, 0.52f});   // barrel
+    AppendBox(verts, idx, {0.0f, -0.035f, -0.50f}, {0.032f, 0.032f, 0.42f}); // magazine tube
+    AppendBox(verts, idx, {0.0f, 0.04f, -1.06f}, {0.042f, 0.042f, 0.025f});  // muzzle collar
+    AppendBox(verts, idx, {0.0f, -0.035f, -0.62f}, {0.062f, 0.05f, 0.14f});  // pump forend
+    AppendBox(verts, idx, {0.0f, 0.0f, 0.0f}, {0.075f, 0.085f, 0.20f});      // receiver
+    AppendBox(verts, idx, {0.0f, -0.01f, 0.36f}, {0.06f, 0.075f, 0.18f});    // stock
+    AppendBox(verts, idx, {0.0f, -0.045f, 0.58f}, {0.065f, 0.105f, 0.04f});  // butt pad
+    AppendBox(verts, idx, {0.0f, -0.15f, 0.06f}, {0.04f, 0.09f, 0.045f});    // grip
+    AppendBox(verts, idx, {0.0f, 0.095f, -0.98f}, {0.012f, 0.02f, 0.014f});  // bead sight
+    auto* m = new Mesh();
+    m->name = "builtin:viewmodel_shotgun";
+    m->SetData(std::move(verts), std::move(idx));
+    return m;
+}
+
 } // namespace strata

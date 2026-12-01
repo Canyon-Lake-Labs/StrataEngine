@@ -72,6 +72,8 @@ void EditorApp::DrawBrowser() {
                 else if (kind == AssetKind::Scene) {
                     if (play == PlayState::Edit) OpenScene(AssetManager::Get().MakeRelative(e.path));
                     else STRATA_WARN("Stop play mode before opening a scene");
+                } else if (kind == AssetKind::Prefab) {
+                    InstantiatePrefab(AssetManager::Get().MakeRelative(e.path));
                 } else if (kind == AssetKind::Script) {
                     OpenScriptEditor(e.path);
                 }
@@ -85,6 +87,11 @@ void EditorApp::DrawBrowser() {
                 std::string err;
                 if (!project.Save(&err)) STRATA_ERROR("Cannot save project: {}", err);
             }
+            if (kind == AssetKind::Prefab && ImGui::MenuItem("Instantiate", nullptr, false, play == PlayState::Edit))
+                InstantiatePrefab(rel);
+            if (kind == AssetKind::Prefab && ImGui::MenuItem("Instantiate Under Selected", nullptr, false,
+                                                             play == PlayState::Edit && scene.PrimarySelection()))
+                InstantiatePrefab(rel, scene.PrimarySelection());
             if (kind == AssetKind::Script && ImGui::MenuItem("Edit Script")) OpenScriptEditor(e.path);
             GameObject* sel = scene.PrimarySelection();
             if (sel && play == PlayState::Edit && !e.isDirectory) {

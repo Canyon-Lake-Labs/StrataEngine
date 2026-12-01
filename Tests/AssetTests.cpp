@@ -27,7 +27,7 @@ TEST(assets_obj_rejects_empty) {
 TEST(assets_builtin_meshes) {
     auto& am = AssetManager::Get();
     for (const char* k : {"builtin:cube", "builtin:sphere", "builtin:cylinder", "builtin:plane",
-                          "builtin:viewmodel_rifle", "builtin:viewmodel_physgun"}) {
+                          "builtin:viewmodel_rifle", "builtin:viewmodel_physgun", "builtin:viewmodel_shotgun"}) {
         Mesh* m = am.GetMesh(k);
         CHECK(m != nullptr && !m->Indices().empty());
     }
@@ -165,4 +165,8 @@ TEST(build_export_rejects_missing_player_and_project) {
     CHECK(!r.ok && r.error.find("player") != std::string::npos);
     CHECK(!fs::Exists(t.base / "out" / "Demo.strataproj"));
     CHECK(!ExportStandalone(Project(), t.base / "out", t.exe).ok);
+}
+
+TEST(assets_classify_prefab) {
+    CHECK(ClassifyAsset("Assets/Prefabs/x.strprefab") == AssetKind::Prefab);
 }

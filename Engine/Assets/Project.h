@@ -30,7 +30,7 @@ struct Project {
 };
 
 // Asset kinds the browser/importer understand, derived from the extension.
-enum class AssetKind { Unknown, Scene, Mesh, Texture, Audio, Script, Folder };
+enum class AssetKind { Unknown, Scene, Mesh, Texture, Audio, Script, Prefab, Folder };
 AssetKind ClassifyAsset(const fs::Path& p);
 const char* AssetKindName(AssetKind k);
 

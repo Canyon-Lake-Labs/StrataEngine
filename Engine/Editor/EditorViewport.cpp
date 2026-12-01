@@ -4,6 +4,8 @@
 // 3D viewport: scene render, orbit/pan/zoom camera, picking, transform gizmos.
 #include "Editor/EditorApp.h"
 #include "Core/Log.h"
+#include "Assets/AssetManager.h"
+#include "Renderer/Mesh.h"
 #include "Runtime/MenuUI.h"
 #include <imgui.h>
 #include <algorithm>
@@ -24,6 +26,10 @@ struct GizmoDrag {
     Quat startRot;
     Vec3 axisDir;
     float accum = 0.0f;
+    Vec3 anchor;         // scale: world position of the fixed (opposite) face
+    Vec3 anchorLocal;    // scale: that face's point in local, unscaled bounds space
+    Vec3 startWorldScale;   // scale: world scale at drag start
+    float extent0 = 1.0f;   // scale: world-space size along the dragged axis at drag start
 };
 GizmoDrag g_drag;
 
@@ -98,6 +104,28 @@ float ClosestOnAxis(const Ray& r, const Vec3& p, const Vec3& a) {
     float denom = 1.0f - b * b;
     if (denom < 1e-4f) return 0.0f;
     return (e - b * d) / denom;
+}
+
+// Local (unscaled) bounds of what the user sees: the mesh, else the collider, else a unit cube.
+AABB LocalBounds(const GameObject& o) {
+    AABB b;
+    if (auto* mr = o.Get<MeshRenderer>()) {
+        if (Mesh* m = AssetManager::Get().GetMesh(mr->meshPath)) b = m->Bounds();
+    }
+    if (!b.Valid() || b.min.x > b.max.x) {
+        if (auto* bc = o.Get<BoxCollider>()) b = AABB(bc->center - bc->size * 0.5f, bc->center + bc->size * 0.5f);
+        else if (auto* sc = o.Get<SphereCollider>()) b = AABB(sc->center - Vec3(sc->radius), sc->center + Vec3(sc->radius));
+        else if (auto* mc = o.Get<MeshCollider>()) {
+            if (Mesh* m = AssetManager::Get().GetMesh(mc->meshPath)) {
+                b = m->Bounds();
+                b.min += mc->center; b.max += mc->center;
+            }
+        }
+    }
+    if (!b.Valid() || b.min.x > b.max.x) b = AABB(Vec3(-0.5f), Vec3(0.5f));
+    for (int k = 0; k < 3; ++k)   // keep degenerate axes (planes) grabbable
+        if (b.max[k] - b.min[k] < 1e-3f) { b.min[k] -= 0.0005f; b.max[k] += 0.0005f; }
+    return b;
 }
 
 float DistToSegment(ImVec2 p, ImVec2 a, ImVec2 b) {
@@ -335,19 +363,55 @@ void EditorApp::DrawViewport() {
             for (int i = 0; i < 3; ++i) if (i == g_drag.axis) axes[i] = g_drag.axisDir;
         }
 
+        // Real local bounds of the selection scaled to world size. Scale handles sit on
+        // the true faces; move arrows and rotate rings are sized to the extents.
+        const AABB lb = LocalBounds(*sel);
+        const Vec3 sw = Abs(sel->transform.WorldScale());
+        auto facePoint = [&](int axis, int sign) {
+            Vec3 f = lb.Center();
+            f[axis] = sign > 0 ? lb.max[axis] : lb.min[axis];
+            Vec3 p = pos;
+            for (int k = 0; k < 3; ++k) p += axes[k] * (f[k] * sw[k]);
+            return p;
+        };
+        // World-scaled distance from the pivot to the farthest bounds face on each axis.
+        Vec3 reach;
+        for (int k = 0; k < 3; ++k) reach[k] = std::max(std::fabs(lb.min[k]), std::fabs(lb.max[k])) * sw[k];
+
         struct Handle { int axis; int sign; ImVec2 tip; bool visible; };
         Handle handles[6];
         int handleCount = tool == GizmoTool::Scale ? 6 : 3;
-        const float handleLen = tool == GizmoTool::Scale ? len * 0.62f : len;
         for (int i = 0; i < 3; ++i) {
             if (tool == GizmoTool::Scale) {
                 handles[i * 2] = {i, 1, {}, false};
                 handles[i * 2 + 1] = {i, -1, {}, false};
-                handles[i * 2].visible = toPx(pos + axes[i] * handleLen, handles[i * 2].tip);
-                handles[i * 2 + 1].visible = toPx(pos - axes[i] * handleLen, handles[i * 2 + 1].tip);
-            } else {
+                handles[i * 2].visible = toPx(facePoint(i, 1), handles[i * 2].tip);
+                handles[i * 2 + 1].visible = toPx(facePoint(i, -1), handles[i * 2 + 1].tip);
+            } else if (tool == GizmoTool::Move) {
                 handles[i] = {i, 1, {}, false};
-                handles[i].visible = toPx(pos + axes[i] * handleLen, handles[i].tip);
+                float moveLen = std::max(len, std::min(reach[i] + len * 0.35f, len * 4.0f));
+                handles[i].visible = toPx(pos + axes[i] * moveLen, handles[i].tip);
+            } else {
+                // Rotate hit-testing uses rings, but the axis/sign pair is kept
+                // here so an active drag highlights the correct ring.
+                handles[i] = {i, 1, {}, false};
+            }
+        }
+
+        // Rotate rings: one projected polyline circle per axis, in the plane
+        // perpendicular to it, sized to the object's extents in that plane.
+        constexpr int kRingSegs = 64;
+        ImVec2 ring[3][kRingSegs + 1];
+        bool ringVis[3][kRingSegs + 1] = {};
+        if (tool == GizmoTool::Rotate) {
+            for (int i = 0; i < 3; ++i) {
+                int j = (i + 1) % 3, k = (i + 2) % 3;
+                float r = std::sqrt(reach[j] * reach[j] + reach[k] * reach[k]) * 1.05f;
+                r = std::clamp(r, len * 0.8f, len * 8.0f);
+                for (int s = 0; s <= kRingSegs; ++s) {
+                    float a = (float)s / kRingSegs * 6.2831853f;
+                    ringVis[i][s] = toPx(pos + (axes[j] * std::cos(a) + axes[k] * std::sin(a)) * r, ring[i][s]);
+                }
             }
         }
 
@@ -356,8 +420,14 @@ void EditorApp::DrawViewport() {
             if (!g_drag.active && hovered) {
                 float best = 10.0f;
                 for (int i = 0; i < handleCount; ++i) {
-                    if (!handles[i].visible) continue;
-                    float d = DistToSegment(mouse, c0, handles[i].tip);
+                    float d = 1e9f;
+                    if (tool == GizmoTool::Rotate) {
+                        for (int s = 0; s < kRingSegs; ++s)
+                            if (ringVis[i][s] && ringVis[i][s + 1]) d = std::min(d, DistToSegment(mouse, ring[i][s], ring[i][s + 1]));
+                    } else if (handles[i].visible) {
+                        d = tool == GizmoTool::Move ? DistToSegment(mouse, c0, handles[i].tip)
+                                                    : DistToSegment(mouse, handles[i].tip, handles[i].tip) - 2.0f;
+                    }
                     if (d < best) { best = d; hoverHandle = i; }
                 }
             }
@@ -377,15 +447,34 @@ void EditorApp::DrawViewport() {
                 ImVec2 p2(b.x - dx * 12.0f + dy * 5.0f, b.y - dy * 12.0f - dx * 5.0f);
                 dl->AddTriangleFilled(b, p1, p2, col);
             };
-            for (int i = 0; i < handleCount; ++i) {
-                if (!handles[i].visible) continue;
-                ImU32 col = (i == shown) ? IM_COL32(255, 230, 80, 255) : kAxisCol[handles[i].axis];
-                if (tool == GizmoTool::Move) arrow(c0, handles[i].tip, col);
-                else if (tool == GizmoTool::Scale) {
-                    dl->AddLine(c0, handles[i].tip, col, 2.0f);
-                    dl->AddRectFilled(ImVec2(handles[i].tip.x - 5, handles[i].tip.y - 5),
-                                      ImVec2(handles[i].tip.x + 5, handles[i].tip.y + 5), col);
-                } else dl->AddCircle(handles[i].tip, 8.0f, col, 16, 3.0f);
+            if (tool == GizmoTool::Scale) {
+                // Faint bounds box so the handles read as the object's real faces.
+                ImVec2 cp[8]; bool cv[8];
+                for (int c = 0; c < 8; ++c) {
+                    Vec3 f((c & 1) ? lb.max.x : lb.min.x, (c & 2) ? lb.max.y : lb.min.y, (c & 4) ? lb.max.z : lb.min.z);
+                    Vec3 p = pos;
+                    for (int k = 0; k < 3; ++k) p += axes[k] * (f[k] * sw[k]);
+                    cv[c] = toPx(p, cp[c]);
+                }
+                for (int c = 0; c < 8; ++c)
+                    for (int bit = 1; bit < 8; bit <<= 1)
+                        if (!(c & bit) && cv[c] && cv[c | bit]) dl->AddLine(cp[c], cp[c | bit], IM_COL32(255, 255, 255, 70), 1.0f);
+            }
+            if (tool == GizmoTool::Rotate) {
+                for (int i = 0; i < 3; ++i) {
+                    bool on = i == shown;
+                    ImU32 col = on ? IM_COL32(255, 230, 80, 255) : kAxisCol[i];
+                    for (int s = 0; s < kRingSegs; ++s)
+                        if (ringVis[i][s] && ringVis[i][s + 1]) dl->AddLine(ring[i][s], ring[i][s + 1], col, on ? 4.0f : 2.5f);
+                }
+            } else {
+                for (int i = 0; i < handleCount; ++i) {
+                    if (!handles[i].visible) continue;
+                    ImU32 col = (i == shown) ? IM_COL32(255, 230, 80, 255) : kAxisCol[handles[i].axis];
+                    if (tool == GizmoTool::Move) arrow(c0, handles[i].tip, col);
+                    else dl->AddRectFilled(ImVec2(handles[i].tip.x - 5, handles[i].tip.y - 5),
+                                           ImVec2(handles[i].tip.x + 5, handles[i].tip.y + 5), col);
+                }
             }
             dl->AddCircleFilled(c0, 4.0f, IM_COL32(255, 255, 255, 220));
         }
@@ -402,6 +491,16 @@ void EditorApp::DrawViewport() {
             g_drag.startPos = sel->transform.WorldPosition();
             g_drag.startScale = sel->transform.scale;
             g_drag.startRot = sel->transform.WorldRotation();
+            if (tool == GizmoTool::Scale) {
+                int a = g_drag.axis;
+                g_drag.startWorldScale = sw;
+                // Opposite face (fixed anchor) and current world-space size along the axis.
+                g_drag.anchor = facePoint(a, -g_drag.sign);
+                g_drag.extent0 = std::max((lb.max[a] - lb.min[a]) * sw[a], 1e-4f);
+                Vec3 fo = lb.Center();
+                fo[a] = g_drag.sign > 0 ? lb.min[a] : lb.max[a];
+                g_drag.anchorLocal = fo;
+            }
             g_drag.t0 = ClosestOnAxis(ray, g_drag.startPos, g_drag.axisDir);
         }
         if (g_drag.active) {
@@ -416,13 +515,20 @@ void EditorApp::DrawViewport() {
                     MarkEdited();
                 } else if (g_drag.tool == GizmoTool::Scale) {
                     float t = ClosestOnAxis(ray, g_drag.startPos, g_drag.axisDir) - g_drag.t0;
-                    float ns = g_drag.startScale[ax] + g_drag.sign * t;
-                    ns = std::max(0.01f, ns);
-                    if (snapEnabled) ns = std::max(snapStep, Snap(ns, snapStep));
-                    float delta = ns - g_drag.startScale[ax];
-                    sel->transform.scale[ax] = ns;
-                    // Keep the opposite face fixed while one side extends.
-                    sel->transform.SetWorldPosition(g_drag.startPos + axes[ax] * (g_drag.sign * delta * 0.5f));
+                    // t is measured from the pivot's closest point; the handle starts on the face,
+                    // so apply the drag delta to the world size of the object along this axis.
+                    float newExtent = std::max(0.01f, g_drag.extent0 + g_drag.sign * t);
+                    if (snapEnabled) newExtent = std::max(snapStep, Snap(newExtent, snapStep));
+                    float ratio = newExtent / g_drag.extent0;
+                    sel->transform.scale[ax] = std::max(1e-4f, g_drag.startScale[ax] * ratio);
+                    // Keep the opposite face fixed while one side extends: put the anchor's local
+                    // point back where it started using the new scale.
+                    Vec3 off;
+                    for (int k = 0; k < 3; ++k) {
+                        float s = g_drag.startWorldScale[k] * (k == ax ? ratio : 1.0f);
+                        off += axes[k] * (g_drag.anchorLocal[k] * s);
+                    }
+                    sel->transform.SetWorldPosition(g_drag.anchor - off);
                     MarkEdited();
                 } else {
                     g_drag.accum += io.MouseDelta.x * 0.5f;

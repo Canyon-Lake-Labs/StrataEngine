@@ -7,6 +7,8 @@
 #include <imgui.h>
 #include <misc/cpp/imgui_stdlib.h>
 #include <algorithm>
+#include <cctype>
+#include <cfloat>
 #include <sstream>
 
 namespace strata {
@@ -30,6 +32,35 @@ std::vector<std::string> EditorApp::CommandNames() const {
     return {"clear", "editor_reload", "help", "object_create", "object_delete", "object_list",
             "quit", "r_vsync", "r_wireframe", "scene_list", "scene_load", "scene_save",
             "show_fps", "status", "version"};
+}
+
+const std::vector<CommandInfo>& EditorApp::CommandTable() {
+    static const std::vector<CommandInfo> table = {
+        {"clear", "", "Clear the console log", false},
+        {"editor_reload", "", "Drop cached assets; scripts reload on next Play", false},
+        {"help", "", "List all console commands", false},
+        {"object_create", "[kind]", "Create an object: empty folder cube sphere cylinder plane light_dir light_point light_spot camera", false},
+        {"object_delete", "<name>", "Delete the object with this name", true},
+        {"object_list", "", "List every object in the scene", false},
+        {"quit", "", "Quit the editor", false},
+        {"r_vsync", "[0|1]", "Toggle or set vertical sync", false},
+        {"r_wireframe", "[0|1]", "Toggle or set wireframe rendering", false},
+        {"scene_list", "", "List scenes in the open project", false},
+        {"scene_load", "<path>", "Open a scene by project-relative path", true},
+        {"scene_save", "[path]", "Save the scene (optionally to a new path)", false},
+        {"show_fps", "[0|1]", "Toggle or set the FPS counter", false},
+        {"status", "", "Print project, scene, mode and frame stats", false},
+        {"version", "", "Print the engine version", false},
+    };
+    return table;
+}
+
+void EditorApp::OpenCommandPalette() {
+    palette.open = true;
+    palette.focus = true;
+    palette.query.clear();
+    palette.selected = 0;
+    palette.hint.clear();
 }
 
 void EditorApp::ExecCommand(const std::string& line) {
@@ -74,7 +105,7 @@ void EditorApp::ExecCommand(const std::string& line) {
         std::string kind = t.size() >= 2 ? t[1] : "empty";
         if (play != PlayState::Edit) { STRATA_WARN("Stop play mode first"); return; }
         if (auto* o = CreateObject(kind)) STRATA_INFO("Created '{}'", o->name);
-        else STRATA_WARN("Unknown kind '{}' (empty cube sphere cylinder plane light_dir light_point light_spot camera)", kind);
+        else STRATA_WARN("Unknown kind '{}' (empty folder cube sphere cylinder plane light_dir light_point light_spot camera)", kind);
     } else if (c == "object_delete") {
         if (t.size() < 2) { STRATA_WARN("usage: object_delete <name>"); return; }
         if (play != PlayState::Edit) { STRATA_WARN("Stop play mode first"); return; }
@@ -103,16 +134,102 @@ void EditorApp::ExecCommand(const std::string& line) {
     }
 }
 
+void EditorApp::DrawCommandPalette() {
+    if (!palette.open) return;
+    // Case-insensitive match on name or description; name prefix hits sort first.
+    auto lower = [](std::string v) {
+        for (auto& ch : v) ch = (char)std::tolower((unsigned char)ch);
+        return v;
+    };
+    std::string q = lower(palette.query);
+    std::vector<const CommandInfo*> hits;
+    for (const auto& c : CommandTable())
+        if (q.empty() || lower(c.name).find(q) != std::string::npos || lower(c.desc).find(q) != std::string::npos)
+            hits.push_back(&c);
+    std::stable_sort(hits.begin(), hits.end(), [&](const CommandInfo* a, const CommandInfo* b) {
+        return (lower(a->name).rfind(q, 0) == 0) > (lower(b->name).rfind(q, 0) == 0);
+    });
+    if (hits.empty()) palette.selected = 0;
+    else palette.selected = std::clamp(palette.selected, 0, (int)hits.size() - 1);
+
+    ImGuiViewport* vp = ImGui::GetMainViewport();
+    ImGui::SetNextWindowPos({vp->WorkPos.x + vp->WorkSize.x * 0.5f, vp->WorkPos.y + vp->WorkSize.y * 0.18f},
+                            ImGuiCond_Always, {0.5f, 0.0f});
+    ImGui::SetNextWindowSize({std::min(560.0f, vp->WorkSize.x * 0.9f), 0}, ImGuiCond_Always);
+    ImGuiWindowFlags fl = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoDocking |
+                          ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings;
+    ImGui::SetNextWindowFocus();
+    if (!ImGui::Begin("##command_palette", nullptr, fl)) { ImGui::End(); return; }
+
+    bool run = false, move = false;
+    if (ImGui::IsKeyPressed(ImGuiKey_Escape)) palette.open = false;
+    if (ImGui::IsKeyPressed(ImGuiKey_DownArrow)) { ++palette.selected; move = true; }
+    if (ImGui::IsKeyPressed(ImGuiKey_UpArrow)) { --palette.selected; move = true; }
+    if (!hits.empty()) palette.selected = std::clamp(palette.selected, 0, (int)hits.size() - 1);
+
+    if (palette.focus) { ImGui::SetKeyboardFocusHere(); palette.focus = false; }
+    ImGui::SetNextItemWidth(-1);
+    if (ImGui::InputTextWithHint("##palette_q", "Type a command...", &palette.query, ImGuiInputTextFlags_EnterReturnsTrue))
+        run = true;
+    if (ImGui::IsItemEdited()) palette.selected = 0;
+    ImGui::Separator();
+
+    const CommandInfo* chosen = nullptr;
+    ImGui::BeginChild("##palette_list", {0, ImGui::GetTextLineHeightWithSpacing() * 10.0f});
+    for (int i = 0; i < (int)hits.size(); ++i) {
+        const CommandInfo& c = *hits[i];
+        std::string label = std::string(c.name) + (c.args[0] ? std::string(" ") + c.args : "");
+        ImGui::PushID(i);
+        if (ImGui::Selectable(label.c_str(), i == palette.selected)) { palette.selected = i; chosen = &c; }
+        ImGui::SameLine(240);
+        ImGui::TextDisabled("%s", c.desc);
+        if (move && i == palette.selected) ImGui::SetScrollHereY();
+        ImGui::PopID();
+    }
+    if (hits.empty()) ImGui::TextDisabled("No matching commands");
+    ImGui::EndChild();
+    palette.hint.clear();
+    if (!hits.empty() && hits[palette.selected]->needsArgs)
+        palette.hint = std::string("Needs an argument: ") + hits[palette.selected]->name + " " +
+                       hits[palette.selected]->args + "  (Enter opens the console with it pre-typed)";
+    if (!palette.hint.empty()) ImGui::TextColored({1.0f, 0.8f, 0.3f, 1.0f}, "%s", palette.hint.c_str());
+    if (run && !hits.empty()) chosen = hits[palette.selected];
+
+    if (chosen) {
+        if (chosen->needsArgs) {
+            // Needs an argument: hand over to the console with the name pre-typed.
+            palette.open = false;
+            console.open = true;
+            console.focusInput = true;
+            console.input = std::string(chosen->name) + " ";
+            STRATA_INFO("{} {} - type the argument and press Enter", chosen->name, chosen->args);
+        } else {
+            palette.open = false;
+            ExecCommand(chosen->name);
+        }
+    }
+    ImGui::End();
+}
+
 void EditorApp::DrawConsole() {
     if (!console.open) return;
+    // A normal floating window: draggable, resizable, never docked. Position and
+    // size only seed the first use; after that the user (and the ini) own them.
     ImGuiViewport* vp = ImGui::GetMainViewport();
-    float h = vp->WorkSize.y * 0.4f;
-    ImGui::SetNextWindowPos({vp->WorkPos.x, vp->WorkPos.y + vp->WorkSize.y - h});
-    ImGui::SetNextWindowSize({vp->WorkSize.x, h});
-    ImGui::SetNextWindowBgAlpha(0.94f);
-    ImGuiWindowFlags fl = ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse |
-                          ImGuiWindowFlags_NoDocking;
-    if (!ImGui::Begin("Console  (~ to close)", &console.open, fl)) { ImGui::End(); return; }
+    ImVec2 initSize(vp->WorkSize.x * 0.62f, vp->WorkSize.y * 0.42f);
+    ImGui::SetNextWindowPos({vp->WorkPos.x + vp->WorkSize.x * 0.19f, vp->WorkPos.y + vp->WorkSize.y * 0.5f - initSize.y * 0.15f},
+                            ImGuiCond_FirstUseEver);
+    ImGui::SetNextWindowSize(initSize, ImGuiCond_FirstUseEver);
+    ImGui::SetNextWindowSizeConstraints({360, 160}, {FLT_MAX, FLT_MAX});
+    // Dark terminal look in the spirit of classic game consoles.
+    ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4(0.05f, 0.06f, 0.05f, 0.95f));
+    ImGui::PushStyleColor(ImGuiCol_ChildBg, ImVec4(0.02f, 0.03f, 0.02f, 0.90f));
+    ImGui::PushStyleColor(ImGuiCol_TitleBg, ImVec4(0.12f, 0.13f, 0.10f, 1.0f));
+    ImGui::PushStyleColor(ImGuiCol_TitleBgActive, ImVec4(0.20f, 0.22f, 0.15f, 1.0f));
+    ImGuiWindowFlags fl = ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoDocking;
+    bool visible = ImGui::Begin("Console  (~ to close)", &console.open, fl);
+    ImGui::PopStyleColor(4);
+    if (!visible) { ImGui::End(); return; }
 
     if (ImGui::Button("Clear")) Log::ClearHistory();
     ImGui::SameLine(); ImGui::Checkbox("Info", &console.showInfo);

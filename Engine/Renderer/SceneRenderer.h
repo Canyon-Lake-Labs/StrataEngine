@@ -25,8 +25,11 @@ struct RenderSettings {
     bool bloom = true;
     bool fxaa = true;
     bool fog = true;
+    bool ssao = true;         // screen-space ambient occlusion (not ray-traced)
     float exposure = 0.95f;
     float bloomStrength = 0.30f;
+    float ssaoRadius = 0.6f;    // view-space sample radius, world units
+    float ssaoStrength = 1.0f;  // 0 = no darkening, 1 = full AO
 };
 
 struct ViewModelDraw {
@@ -74,13 +77,15 @@ private:
     void FlushLines(const Camera& cam);
     void ShadowPass(Scene& scene, const Vec3& lightDir, Mat4& lightVP);
     void DrawViewModel(const Camera& cam, Scene& scene);
+    void SsaoPass(const Camera& cam, const RenderSettings& rs);
     void PostProcess(Framebuffer& target, const RenderSettings& rs);
 
     bool m_ready = false;
     Shader m_lit, m_depth, m_sky, m_grid, m_outline, m_line;
-    Shader m_post, m_bright, m_blur;
+    Shader m_post, m_bright, m_blur, m_ssao;
     Framebuffer m_shadow;
-    Framebuffer m_hdr, m_bloomA, m_bloomB;
+    Framebuffer m_hdr, m_bloomA, m_bloomB, m_ao;
+    bool m_aoValid = false;   // AO target holds this frame's result
     ViewModelDraw m_viewmodel;
     unsigned int m_emptyVao = 0, m_lineVao = 0, m_lineVbo = 0;
     struct LineVertex { Vec3 p; Vec3 c; };

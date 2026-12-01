@@ -255,7 +255,7 @@ void EditorApp::DrawInspector() {
                 ed |= ImGui::DragFloat("Recoil", &w->recoil, 0.05f, 0.0f, 20.0f);
                 if (ImGui::CollapsingHeader("Viewmodel")) {
                     ed |= AssetField(*this, "Viewmodel", w->viewModelPath, AssetKind::Mesh,
-                                     {"builtin:viewmodel_rifle", "builtin:viewmodel_physgun"});
+                                     {"builtin:viewmodel_rifle", "builtin:viewmodel_physgun", "builtin:viewmodel_shotgun"});
                     ed |= AssetField(*this, "World Model", w->worldModelPath, AssetKind::Mesh,
                                      {"builtin:cube", "builtin:cylinder"});
                     ed |= DragVec3("VM Offset", w->viewModelOffset, 0.005f);

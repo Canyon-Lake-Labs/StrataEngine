@@ -128,3 +128,61 @@ TEST(physics_raycast) {
     CHECK(hit.object == b);
     CHECK_NEAR(hit.distance, 4.5, 1e-4);
 }
+
+static GameObject* MakePlatform(Scene& s) {
+    auto* plat = s.CreatePrimitive("cube", "Platform");
+    plat->transform.scale = Vec3(4, 1, 4);   // top at y = 0.5, edge at x = 2
+    plat->Add<Rigidbody>()->isStatic = true;
+    return plat;
+}
+
+TEST(physics_edge_tipping_off_platform) {
+    Scene s;
+    s.settings.floorEnabled = false;
+    MakePlatform(s);
+    auto* cube = s.CreatePrimitive("cube", "Cube");
+    cube->transform.position = Vec3(2.2f, 1.0f, 0);   // center 0.2 past the edge
+    cube->Add<Rigidbody>();
+    PhysicsWorld w;
+    float maxTilt = 0;
+    for (int i = 0; i < 300; ++i) {
+        w.Step(s, s.settings.fixedTimestep);
+        maxTilt = std::max(maxTilt, std::fabs(cube->transform.euler.z));
+    }
+    CHECK(maxTilt > 5.0f);                       // it tipped about the edge
+    CHECK(cube->transform.position.x > 2.5f);    // and left the platform
+    CHECK(cube->transform.position.y < 0.5f);    // falling past the top surface
+}
+
+TEST(physics_centered_cube_stays_stable) {
+    Scene s;
+    s.settings.floorEnabled = false;
+    MakePlatform(s);
+    auto* cube = s.CreatePrimitive("cube", "Cube");
+    cube->transform.position = Vec3(1.0f, 1.0f, 0.5f);
+    cube->Add<Rigidbody>();
+    auto* top = s.CreatePrimitive("cube", "Top");   // stacked box, centered on the cube
+    top->transform.position = Vec3(1.0f, 2.0f, 0.5f);
+    top->Add<Rigidbody>();
+    PhysicsWorld w;
+    for (int i = 0; i < 300; ++i) w.Step(s, s.settings.fixedTimestep);
+    CHECK_NEAR(cube->transform.position.x, 1.0, 0.01);
+    CHECK_NEAR(cube->transform.position.y, 1.0, 0.03);
+    CHECK_NEAR(cube->transform.euler.z, 0.0, 0.01);
+    CHECK_NEAR(cube->transform.euler.x, 0.0, 0.01);
+    CHECK_NEAR(top->transform.position.y, 2.0, 0.05);
+    CHECK_NEAR(top->transform.euler.z, 0.0, 0.01);
+}
+
+TEST(physics_edge_tipping_skips_locked_rotation) {
+    Scene s;
+    s.settings.floorEnabled = false;
+    MakePlatform(s);
+    auto* cube = s.CreatePrimitive("cube", "Cube");
+    cube->transform.position = Vec3(2.2f, 1.0f, 0);
+    cube->Add<Rigidbody>()->lockRotation = true;
+    PhysicsWorld w;
+    for (int i = 0; i < 120; ++i) w.Step(s, s.settings.fixedTimestep);
+    CHECK_NEAR(cube->transform.euler.z, 0.0, 1e-6);
+    CHECK_NEAR(cube->transform.position.x, 2.2, 0.01);
+}

@@ -1,9 +1,9 @@
-# Development Status — 0.2.1
+# Development Status — 0.2.2
 
 ## Working
 
 - Linux build and the editor.
-- `StrataTests`: 45 tests, 0 failed.
+- `StrataTests`: 55 tests, 0 failed.
 - Scene Editor and Game View tabs; Play switches to Game View and Stop returns to Scene Editor.
 - Free-fly Scene camera (RMB look, WASD, Q/E vertical, Shift boost) and Hammer-style Block/Entity tools.
 - HDR forward renderer with PBR/GGX materials, ACES tonemapping, bloom, FXAA, fog, sun/sky shading and shadow maps.
@@ -21,6 +21,7 @@
 - Project templates: Empty, Basic 3D, First-Person Prototype, Third-Person Prototype, Strata Test Chamber, and GDScript Starter.
 - VMF brush/entity import, axis-aligned CSG carve, visgroups, entity I/O triggers/outputs, orthographic construction grids, FGD class parsing and displacement/terrain surfaces.
 - Strata Hub project launcher with Windows launch/reveal and native Windows file dialogs.
+- SSAO screen-space ambient occlusion, HDR depth texture, draggable console, command palette, hierarchy folders, simple prefabs, and original procedural shotgun.
 - In-app update download + staged installer for Windows and Linux; no PowerShell/curl/wget runtime dependency.
 - Arial UI font when installed, with the built-in ImGui font as the fallback.
 - Standalone project export, including `run.sh`/`run.bat`.

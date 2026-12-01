@@ -28,6 +28,16 @@ The Scene camera is a Hammer-style free-fly camera, not an orbit camera.
 
 Top, Front and Right orthographic views are available in the viewport toolbar. The camera still moves with WASD in those views.
 
+## Gizmos
+
+- **Move** — arrows from the pivot; arrow length grows with object bounds.
+- **Rotate** — three projected rings, one per axis (local or world, per the toolbar). Hover highlights the ring; dragging rotates about that axis. Ring size follows the object bounds.
+- **Scale** — handles sit at the real face extents of the mesh/collider bounds (including off-center bounds), scaled by world scale. Each ±X/±Y/±Z handle resizes that side alone while the opposite face stays fixed.
+
+## UI font
+
+The UI uses the system Arial Bold Italic when installed (falling back to regular Arial, then the ImGui default). Toggle it with **View > Bold Italic UI Font** (editor) or the Hub About tab. The setting is not saved between launches; the default is on.
+
 ## Tools
 
 - **Select** — click objects, use the move/rotate/scale gizmos.
@@ -45,21 +55,37 @@ Top, Front and Right orthographic views are available in the viewport toolbar. T
 - **Help → Check for Updates…** checks the public GitHub release endpoint and opens the release page.
 - **StrataHub** is the separate project launcher with Add, Remove, Delete, Create and Open actions.
 
+Play is `Ctrl+P` (Shift is no longer needed; `Ctrl+Shift+P` opens the command palette).
+
 Tool shortcuts: `1` Move, `2` Rotate, `3` Scale, `B` Block, `Shift+E` Entity, `Shift+S` Select.
 
 ## Rendering controls
 
-The Scene menu controls shadows, sky, bloom, FXAA, fog, exposure and bloom strength. Scene Settings exposes ambient, sky, fog and environment intensity. Materials expose PBR metalness/roughness as well as the legacy specular values.
+**View > Render Settings** toggles Shadows, Bloom, FXAA, Fog, SSAO (with a strength slider), Grid and Overlays. SSAO is a screen-space approximation computed from the depth buffer (12 hemisphere samples per pixel, deterministic per-pixel rotation, no blur pass); it is not ray-traced. It only sees what is on screen, so occluders off-screen or hidden behind other geometry are missed, thin objects can halo, and the result is slightly grainy. It is skipped for the sky, wireframe mode and the first-person viewmodel. The radius is `RenderSettings::ssaoRadius` (default 0.6 world units); it has no UI control yet. The Scene menu controls shadows, sky, bloom, FXAA, fog, exposure and bloom strength. Scene Settings exposes ambient, sky, fog and environment intensity. Materials expose PBR metalness/roughness as well as the legacy specular values.
 
 ## Weapons and viewmodels
 
 - Add a **Weapon** component through the Inspector or create a weapon from **GameObject > Weapons / Tools**.
 - The weapon inspector exposes hitscan/projectile/physics-gun behavior, magazine, damage, spread, impulse, reload, recoil and a separate viewmodel transform/FOV.
 - Viewmodels are rendered in Game View with a separate 54° (configurable) pass and a cleared depth buffer, the same idea as Source viewmodels.
-- Weapons placed on the camera or its parent are player weapons. Number keys `1`–`9` select by weapon slot. The Test Chamber has a rifle on slot 1 and a physics gun on slot 2.
+- Weapons placed on the camera or its parent are player weapons. Number keys `1`–`9` select by weapon slot. The Test Chamber and First-Person template have a rifle on slot 1, a physics gun on slot 2 and an original procedural shotgun (`builtin:viewmodel_shotgun`, 8 pellets) on slot 3. The shotgun mesh is generated in code; no third-party assets are used.
 - The physics gun grabs a dynamic body with LMB, holds it with a spring, throws/pushes with RMB, and tilts the held body with mouse movement.
 - Rigidbodies have angular velocity (degrees/sec), angular drag and a rotation lock. Angular motion is integrated by the physics step, so props can pitch, roll and yaw.
 - **Modular Fire Animation** in a Weapon component replaces the built-in recoil path: add named parts such as `animation1`, `animation2`, set additive offsets/rotation/scale, duration and `Near`, then choose speed and return behavior. **Prebuilt Raise** is the simple no-stage option that raises the viewmodel from below the player back to its aim spot.
+
+## Hierarchy folders
+
+**+ New / GameObject > New Folder** creates an empty organizational object (serialized `isFolder` flag) that is selected and ready to rename. Folders are shown distinctly in the Hierarchy. Drag objects in and out with the normal reparenting (world position is kept). Undo, delete and duplicate treat a folder like any object. A folder still has a transform, so moving it moves its children.
+
+## Command palette
+
+`Ctrl+Shift+P` (or **View > Command Palette...**) opens a searchable list of console commands with descriptions. Type to filter, Up/Down + Enter or click to run, Escape closes. Commands that need arguments open the console with the name pre-typed and a hint instead of running.
+
+## Prefabs
+
+Select an object and use **GameObject > Create Prefab from Selection** (edit mode, project required). The subtree is saved to `Assets/Prefabs/<Name>.strprefab` (JSON: `format`, `version`, `name`, `objects`); existing files are never overwritten (`_2`, `_3` suffixes). Instantiate by double-clicking a prefab in the Project Browser, its context menu, or the Hierarchy context menu. Instances get new UUIDs; hierarchy and components are preserved.
+
+Limitations: a prefab is a plain copy. There is no link to the file, no overrides and no propagation of later edits. The root is stored at its world position (rotation/scale stay local). References between objects (by id) are not remapped outside the prefab.
 
 ## Chapters
 
@@ -75,7 +101,7 @@ Open a script by double-clicking it in the Project Browser or using **Edit Scrip
 
 ## Console
 
-Toggle with `~`. Commands: help, clear, version, quit, status, scene_list, scene_load, scene_save, object_list, object_create, object_delete, show_fps, r_wireframe, r_vsync, editor_reload. Tab completes, Up/Down recalls history.
+Toggle with `~`. The console is a normal floating window: drag it by the title bar and resize it from any edge. It never docks. Ctrl+Shift+P opens the command palette. Commands: help, clear, version, quit, status, scene_list, scene_load, scene_save, object_list, object_create, object_delete, show_fps, r_wireframe, r_vsync, editor_reload. Tab completes, Up/Down recalls history.
 
 ## Launch flags
 

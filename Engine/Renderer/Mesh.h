@@ -45,6 +45,7 @@ public:
     static Mesh* CreatePlane(int subdivisions = 1);
     static Mesh* CreateViewmodelRifle();
     static Mesh* CreateViewmodelPhysgun();
+    static Mesh* CreateViewmodelShotgun();
 
 private:
     void Release();

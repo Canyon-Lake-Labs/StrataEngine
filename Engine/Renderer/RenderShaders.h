@@ -262,10 +262,66 @@ void main(){
 }
 )GLSL";
 
+// Screen-space ambient occlusion. Reconstructs view-space position from the
+// scene depth texture, normals from screen derivatives, then tests a small
+// hemisphere kernel (rotated per pixel by interleaved gradient noise, so the
+// result is deterministic and needs no noise texture). Outputs AO in [0,1]
+// (1 = unoccluded); sky/far depth and any failed reconstruction yield 1.
+inline const char* kSsaoFS = R"GLSL(#version 330 core
+in vec2 vUV; out vec4 FragColor;
+uniform sampler2D uDepth;
+uniform mat4 uProj; uniform mat4 uInvProj;
+uniform float uRadius; uniform float uBias;
+const int KERNEL = 12;
+vec3 viewPos(vec2 uv, float d){
+    vec4 p = uInvProj * vec4(uv*2.0-1.0, d*2.0-1.0, 1.0);
+    return p.xyz / (abs(p.w) > 1e-8 ? p.w : 1e-8);
+}
+void main(){
+    float d = texture(uDepth, vUV).r;
+    if(d >= 0.99999 || d <= 0.0){ FragColor = vec4(1.0); return; }
+    vec3 P = viewPos(vUV, d);
+    vec3 n = cross(dFdx(P), dFdy(P));
+    float nl = length(n);
+    if(!(nl > 1e-12) || any(isnan(P))){ FragColor = vec4(1.0); return; }
+    n /= nl;
+    // Per-pixel rotation angle (interleaved gradient noise, no textures).
+    float ang = 6.2831853 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+    vec3 rv = vec3(cos(ang), sin(ang), 0.0);
+    vec3 t = normalize(rv - n * dot(rv, n));
+    if(any(isnan(t))) t = normalize(cross(n, abs(n.x) > 0.9 ? vec3(0,1,0) : vec3(1,0,0)));
+    vec3 b = cross(n, t);
+    mat3 tbn = mat3(t, b, n);
+    float occ = 0.0;
+    for(int i = 0; i < KERNEL; ++i){
+        // Golden-angle hemisphere, samples bunched toward the origin.
+        float fi = (float(i) + 0.5) / float(KERNEL);
+        float phi = float(i) * 2.39996323;
+        float ct = sqrt(1.0 - fi);
+        float st = sqrt(fi);
+        vec3 k = vec3(cos(phi)*st, sin(phi)*st, ct);
+        float sc = mix(0.1, 1.0, fi*fi);
+        vec3 sp = P + tbn * k * (sc * uRadius);
+        vec4 clip = uProj * vec4(sp, 1.0);
+        if(abs(clip.w) < 1e-8) continue;
+        vec2 uv = clip.xy / clip.w * 0.5 + 0.5;
+        if(uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) continue;
+        float sd = texture(uDepth, uv).r;
+        if(sd >= 0.99999) continue;
+        float sz = viewPos(uv, sd).z;
+        // Scene surface in front of the sample point => the sample is occluded.
+        float range = smoothstep(0.0, 1.0, uRadius / max(abs(P.z - sz), 1e-4));
+        occ += (sz >= sp.z + uBias ? 1.0 : 0.0) * range;
+    }
+    float ao = 1.0 - occ / float(KERNEL);
+    FragColor = vec4(vec3(clamp(ao, 0.0, 1.0)), 1.0);
+}
+)GLSL";
+
 inline const char* kPostFS = R"GLSL(#version 330 core
 in vec2 vUV; out vec4 FragColor;
-uniform sampler2D uScene; uniform sampler2D uBloom;
-uniform vec2 uTexel;
+uniform sampler2D uScene; uniform sampler2D uBloom; uniform sampler2D uAO;
+uniform vec2 uTexel; uniform float uAOStrength;
 uniform float uExposure; uniform float uBloomStrength;
 uniform float uFXAA; uniform float uVignette;
 float luma(vec3 c){ return dot(c, vec3(0.2126,0.7152,0.0722)); }
@@ -286,6 +342,14 @@ void main(){
             vec3 avg = (n+s+e+w)*0.25;
             c = mix(c, avg, clamp((mx-mn)*0.6, 0.0, 0.55));
         }
+    }
+    // AO modulates the scene radiance before bloom/tonemapping. Scene alpha is
+    // 0 for world pixels and 1 for the viewmodel, which has no AO of its own.
+    if(uAOStrength > 0.0){
+        float a = texture(uScene, vUV).a;
+        float ao = texture(uAO, vUV).r;
+        ao = mix(clamp(ao, 0.0, 1.0), 1.0, a);
+        c *= mix(1.0, ao, uAOStrength);
     }
     c += texture(uBloom, vUV).rgb * uBloomStrength;
     c = aces(c * uExposure);

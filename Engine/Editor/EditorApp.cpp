@@ -305,6 +305,7 @@ void EditorApp::Frame() {
         if (play == PlayState::Edit) CommitEdits(ImGui::IsMouseDown(0));
     }
     DrawConsole();
+    DrawCommandPalette();
     DrawScriptEditor();
     DrawMisc();
     if (showFps) {
@@ -360,6 +361,10 @@ int EditorApp::Run(int argc, char** argv) {
         else if (a == "--view" && i + 1 < argc) {
             std::string v = argv[++i];
             startupView = v == "top" ? 1 : v == "front" ? 2 : v == "right" ? 3 : 0;
+        }
+        else if (a == "--tool" && i + 1 < argc) {
+            std::string v = argv[++i];
+            tool = v == "rotate" ? GizmoTool::Rotate : v == "scale" ? GizmoTool::Scale : GizmoTool::Move;
         }
         else if (a == "--script" && i + 1 < argc) scriptToOpen = argv[++i];
         else if (a == "--screenshot" && i + 1 < argc) shotPath = argv[++i];

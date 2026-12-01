@@ -185,6 +185,7 @@ Json Scene::SerializeObject(const GameObject* o) const {
     j["parent"] = o->transform.parent ? o->transform.parent->id.ToString() : "";
     j["active"] = o->active;
     j["visible"] = o->visible;
+    j["isFolder"] = o->isFolder;
     j["layer"] = o->layer;
     j["visgroups"] = o->visgroups;
     j["position"] = strata::ToJson(o->transform.position);
@@ -277,6 +278,7 @@ bool Scene::FromJson(const Json& j, std::string* error) {
         GameObject* o = AddRaw(id, GetOr<std::string>(oj, "name", "Object"));
         o->active = GetOr(oj, "active", true);
         o->visible = GetOr(oj, "visible", true);
+        o->isFolder = GetOr(oj, "isFolder", false);
         o->layer = Clamp(GetOr(oj, "layer", 0), 0, 31);
         if (oj.contains("visgroups") && oj["visgroups"].is_array())
             for (const auto& vg : oj["visgroups"])
@@ -345,10 +347,8 @@ void Scene::SerializeSubtree(const GameObject* o, Json& arr) const {
     for (auto* c : o->transform.children) SerializeSubtree(c, arr);
 }
 
-GameObject* Scene::Duplicate(GameObject* src) {
-    if (!src) return nullptr;
-    Json arr = Json::array();
-    SerializeSubtree(src, arr);
+GameObject* Scene::InstantiateObjects(const Json& arr, GameObject* rootParent) {
+    if (!arr.is_array() || arr.empty()) return nullptr;
     std::unordered_map<std::string, UUID> remap;
     GameObject* first = nullptr;
     std::vector<GameObject*> created;
@@ -356,36 +356,60 @@ GameObject* Scene::Duplicate(GameObject* src) {
         UUID id = UUID::Generate();
         remap[GetOr<std::string>(oj, "id", "")] = id;
         GameObject* o = AddRaw(id, GetOr<std::string>(oj, "name", "Object"));
-        if (!first) { first = o; o->name = UniqueName(src->name); }
+        if (!first) first = o;
         o->active = GetOr(oj, "active", true);
         o->visible = GetOr(oj, "visible", true);
-        o->layer = GetOr(oj, "layer", 0);
+        o->isFolder = GetOr(oj, "isFolder", false);
+        o->layer = Clamp(GetOr(oj, "layer", 0), 0, 31);
         if (oj.contains("visgroups") && oj["visgroups"].is_array())
             for (const auto& vg : oj["visgroups"])
                 if (vg.is_string()) o->visgroups.push_back(vg.get<std::string>());
         o->transform.position = GetVec3(oj, "position");
         o->transform.euler = GetVec3(oj, "rotation");
         o->transform.scale = GetVec3(oj, "scale", Vec3(1, 1, 1));
-        for (const Json& cj : oj["components"]) {
-            ComponentType t;
-            if (!ComponentTypeFromName(GetOr<std::string>(cj, "type", ""), t)) continue;
-            Component* c = o->Add(t);
-            c->FromJson(cj);
-            c->enabled = GetOr(cj, "enabled", true);
+        if (oj.contains("components") && oj["components"].is_array()) {
+            for (const Json& cj : oj["components"]) {
+                ComponentType t;
+                if (!ComponentTypeFromName(GetOr<std::string>(cj, "type", ""), t)) continue;
+                Component* c = o->Add(t);
+                c->FromJson(cj);
+                c->enabled = GetOr(cj, "enabled", true);
+            }
         }
         created.push_back(o);
     }
     for (size_t i = 0; i < created.size(); ++i) {
-        std::string pid = GetOr<std::string>(arr[i], "parent", "");
         GameObject* parent = nullptr;
-        if (i == 0) parent = src->transform.parent;
-        else if (remap.count(pid)) parent = FindById(remap[pid]);
+        if (i == 0) parent = rootParent;
+        else {
+            auto it = remap.find(GetOr<std::string>(arr[i], "parent", ""));
+            if (it != remap.end()) parent = FindById(it->second);
+        }
         if (parent) {
             created[i]->transform.parent = parent;
             parent->transform.children.push_back(created[i]);
         }
     }
     return first;
+}
+
+GameObject* Scene::Duplicate(GameObject* src) {
+    if (!src) return nullptr;
+    Json arr = Json::array();
+    SerializeSubtree(src, arr);
+    GameObject* first = InstantiateObjects(arr, src->transform.parent);
+    if (first) first->name = UniqueName(src->name);
+    return first;
+}
+
+Json Scene::SubtreeToJson(const GameObject* o) const {
+    Json arr = Json::array();
+    if (!o) return arr;
+    SerializeSubtree(o, arr);
+    // The root is stored detached; keep where it sits in the world.
+    arr[0]["parent"] = "";
+    arr[0]["position"] = strata::ToJson(o->transform.WorldPosition());
+    return arr;
 }
 
 } // namespace strata

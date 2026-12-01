@@ -13,6 +13,13 @@ namespace {
 constexpr int kMaxStepsPerUpdate = 8;
 constexpr float kSlop = 0.001f;
 constexpr float kRestThreshold = 0.6f;   // below this impact speed, restitution is ignored
+// Edge tipping (targeted, not a convex solver): a dynamic box whose center sits
+// past (or within kTipMargin of) the edge of the static box under it pivots
+// about that edge and slides off.
+constexpr float kTipMargin = 0.05f;      // fraction of the box half extent counted as "near the edge"
+constexpr float kTipRateBase = 60.0f;    // deg/s of pivot spin at the edge
+constexpr float kTipRateGain = 240.0f;   // extra deg/s per unit of overhang / half extent
+constexpr float kTipSlide = 0.5f;        // m/s horizontal bias toward the open side
 
 enum class Shape { Box, Sphere };
 }
@@ -29,6 +36,12 @@ struct PhysicsWorld::Body {
     uint32_t mask = 0xFFFFFFFFu;
     int layer = 0;
     Vec3 offset;       // collider center minus object origin (world axes)
+    // Edge-tipping bookkeeping, rebuilt every step.
+    bool supported = false;   // rests on something whose support covers the center of mass
+    bool tipping = false;     // rests on a static box edge with the center beyond it
+    int tipAxis = 0;          // 0: overhangs along x (pivot about z), 2: along z (pivot about x)
+    float tipSign = 0;        // side of the overhang
+    float tipOverhang = 0;    // overhang in units of the box half extent along tipAxis
 };
 
 bool PhysicsWorld::HasCollider(const GameObject& o) {
@@ -188,6 +201,28 @@ void PhysicsWorld::Step(Scene& scene, float dt) {
         return ((a.mask >> b.layer) & 1u) && ((b.mask >> a.layer) & 1u);
     };
 
+    // D rests on O when the contact normal (pointing out of O toward D, y part
+    // `ny`) is vertical. Static boxes that D overhangs mark a tipping candidate;
+    // anything else holding D up from below (dynamic bodies, spheres) counts as
+    // support, so stacks and boxes bridging two platforms are never tipped.
+    auto noteSupport = [](Body& D, const Body& O, float ny) {
+        if (D.invMass == 0 || !D.rb || D.rb->lockRotation || D.shape != Shape::Box) return;
+        if (ny < 0.9f) return;   // not resting on O
+        if (O.invMass != 0 || O.shape != Shape::Box) { D.supported = true; return; }
+        Vec3 d = D.center - O.center;
+        float ox = (std::fabs(d.x) - O.half.x) / std::max(D.half.x, 1e-4f);
+        float oz = (std::fabs(d.z) - O.half.z) / std::max(D.half.z, 1e-4f);
+        if (ox <= -kTipMargin && oz <= -kTipMargin) { D.supported = true; return; }
+        int axis = ox >= oz ? 0 : 2;
+        float over = axis == 0 ? ox : oz;
+        if (!D.tipping || over > D.tipOverhang) {
+            D.tipping = true;
+            D.tipAxis = axis;
+            D.tipSign = (axis == 0 ? d.x : d.z) >= 0 ? 1.0f : -1.0f;
+            D.tipOverhang = over;
+        }
+    };
+
     for (int iter = 0; iter < std::max(1, S.solverIterations); ++iter) {
         for (size_t i = 0; i < bodies.size(); ++i) {
             for (size_t j = i + 1; j < bodies.size(); ++j) {
@@ -214,6 +249,11 @@ void PhysicsWorld::Step(Scene& scene, float dt) {
                 }
                 if (trig) continue;
                 ++contacts;
+
+                if (iter == 0) {
+                    noteSupport(A, B, n.y);
+                    noteSupport(B, A, -n.y);
+                }
 
                 float wsum = A.invMass + B.invMass;
                 if (wsum <= 0) continue;
@@ -256,6 +296,7 @@ void PhysicsWorld::Step(Scene& scene, float dt) {
                 float bottom = b.center.y - (b.shape == Shape::Sphere ? b.radius : b.half.y);
                 if (bottom >= S.floorY) continue;
                 b.center.y += S.floorY - bottom;
+                b.supported = true;
                 Vec3& v = b.rb->velocity;
                 if (v.y < 0) {
                     float e = std::max(b.rb->restitution, S.floorRestitution);
@@ -271,6 +312,22 @@ void PhysicsWorld::Step(Scene& scene, float dt) {
                 }
                 ++contacts;
             }
+        }
+    }
+
+    // Edge tipping: spin about the support edge (applied by the angular
+    // integration of the next step) and nudge toward the open side.
+    for (auto& b : bodies) {
+        if (!b.tipping || b.supported) continue;
+        float rate = kTipRateBase + kTipRateGain * std::max(b.tipOverhang, 0.0f);
+        Vec3& av = b.rb->angularVelocity;
+        Vec3& v = b.rb->velocity;
+        if (b.tipAxis == 0) {   // overhangs along x: topple about z (falls toward +x when sign > 0)
+            av.z = -b.tipSign * rate;
+            if (v.x * b.tipSign < kTipSlide) v.x = b.tipSign * kTipSlide;
+        } else {                // overhangs along z: topple about x
+            av.x = b.tipSign * rate;
+            if (v.z * b.tipSign < kTipSlide) v.z = b.tipSign * kTipSlide;
         }
     }
 

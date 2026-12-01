@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.2.2
+- Screen-space ambient occlusion (SSAO) pass: view-space reconstruction from a sampleable HDR depth texture, derivative normals, 12-sample hemisphere kernel. Toggle and strength in View > Render Settings. It is screen-space only (not ray-traced): off-screen/hidden occluders are missed, there is no denoise blur, and it is skipped for sky, wireframe and the viewmodel.
+- Added an original procedural shotgun viewmodel (`builtin:viewmodel_shotgun`) as weapon slot 3 in the first-person and test chamber templates.
+- Hierarchy folders (`isFolder`, serialized), with New Folder, distinct styling and normal drag reparenting.
+- Command palette (Ctrl+Shift+P, View menu). Play is now Ctrl+P.
+- Simple prefabs: `.strprefab` files in Assets/Prefabs, create from selection, instantiate from browser/hierarchy. Plain copies; no link or overrides.
+- View > Render Settings submenu (Shadows, Bloom, FXAA, Fog, Grid, Overlays).
+- Tests for folder and prefab serialization.
+- First-person template: player Rigidbody has `lockRotation`; scripts force body x/z rotation to 0 (body yaws only, camera does local pitch only), so older scenes stay upright too. Physics props still tumble.
+- UI font: Arial Bold Italic (system font only) is the default when installed, with regular Arial/ImGui default fallback. Toggle at runtime via View > Bold Italic UI Font (editor) or the Hub About tab. The choice is not persisted between launches.
+- Rotate gizmo is now three projected rings (one per axis) sized from object bounds.
+- Scale gizmo handles sit at the real mesh/collider bounds faces; each face resizes independently with the opposite face held fixed. Move arrows lengthen for large objects.
+- Console is a normal floating, draggable, resizable window (still `~`, never docked).
+- Physics: targeted edge tipping for dynamic boxes resting on a static box with the center of mass past the edge. This is still an AABB solver, not a full convex rigid-body solver.
+
 ## 0.2.1
 - Added Windows Hub launch/reveal paths and native Windows open/save/folder dialogs.
 - Added in-app Update Now: downloads the matching release asset, verifies/extracts it, and launches a staged installer that replaces the portable folder and restarts the app.
