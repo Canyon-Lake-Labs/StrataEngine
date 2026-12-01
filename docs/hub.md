@@ -15,4 +15,4 @@ The Hub is local-only; it does not upload project data.
 
 ## Updater
 
-The editor's **Help → Check for Updates…** and the Hub's **Updates** tab use `Engine/Core/Updater.cpp`. They query the public GitHub release API and report the latest tag, notes and release URL. Network failure is reported without disabling the editor. The updater opens the release page rather than silently replacing binaries.
+The editor's **Help → Check for Updates…** and the Hub's **Updates** tab use `Engine/Core/Updater.cpp`. They query the public GitHub release API and report the latest tag, notes and release URL. The update check is in-process: WinHTTP on Windows and OpenSSL sockets on Linux. It does not spawn PowerShell, curl or wget. Network failure is reported without disabling the editor. The updater opens the release page rather than silently replacing binaries.

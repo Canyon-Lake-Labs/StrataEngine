@@ -246,6 +246,7 @@ int EditorApp::Run(int argc, char** argv) {
     bool noBloom = false, noFxaa = false;
     bool noViewModel = false;
     bool startGameView = false;
+    bool checkUpdates = false;
     int startupSlot = 1;
     int startupView = 0;
     std::string scriptToOpen;
@@ -259,6 +260,7 @@ int EditorApp::Run(int argc, char** argv) {
         else if (a == "--no-fxaa") noFxaa = true;
         else if (a == "--no-viewmodel") noViewModel = true;
         else if (a == "--game-view") startGameView = true;
+        else if (a == "--check-updates") checkUpdates = true;
         else if (a == "--slot" && i + 1 < argc) startupSlot = std::atoi(argv[++i]);
         else if (a == "--view" && i + 1 < argc) {
             std::string v = argv[++i];
@@ -267,6 +269,14 @@ int EditorApp::Run(int argc, char** argv) {
         else if (a == "--script" && i + 1 < argc) scriptToOpen = argv[++i];
         else if (a == "--screenshot" && i + 1 < argc) shotPath = argv[++i];
         else if (a[0] != '-') openPath = a;
+    }
+
+    if (checkUpdates) {
+        UpdateInfo info = CheckForUpdates();
+        if (!info.ok) { STRATA_ERROR("Update check failed: {}", info.error); return 1; }
+        STRATA_INFO("Current {}  Latest {}  {}", info.current, info.latest,
+                    info.available ? "update available" : "up to date");
+        return 0;
     }
 
     WindowDesc wd;

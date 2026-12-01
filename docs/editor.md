@@ -73,7 +73,7 @@ Toggle with `~`. Commands: help, clear, version, quit, status, scene_list, scene
 
 ## Launch flags
 
-`--play`, `--frames N`, `--screenshot <png>`, `--game-view`, `--view top|front|right`, `--slot N`, `--script <path>`, `--no-shadows`, `--no-bloom`, `--no-fxaa`, `--no-viewmodel`, and `--export-templates <dir>`.
+`--play`, `--frames N`, `--screenshot <png>`, `--game-view`, `--view top|front|right`, `--slot N`, `--script <path>`, `--check-updates`, `--no-shadows`, `--no-bloom`, `--no-fxaa`, `--no-viewmodel`, and `--export-templates <dir>`.
 
 ## Templates
 
