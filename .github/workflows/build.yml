@@ -24,7 +24,7 @@ jobs:
 
   windows-msvc:
     name: Windows MSVC (compile only)
-    runs-on: windows-latest
+    runs-on: windows-2022
     # This job only proves the code compiles and the unit tests run under MSVC.
     # It does NOT test the editor/player runtime (no GPU, no display): Windows runtime is unverified.
     # Not yet run by the maintainers; treat a green result as "compiles", nothing more.
