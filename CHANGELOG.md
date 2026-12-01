@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.8
+- Ctrl+C no longer moves the editor camera down; the C camera-down key is ignored while Ctrl/Alt is held.
+- Paste now preserves the exact copied transform instead of adding a side offset.
+- Hierarchy drop targets are folders only; dropping onto a regular mesh no longer reparents and visually deforms the moved object.
+
 ## 0.2.7
 - Added a native-window/File > Exit unsaved-work prompt: **Save before leaving?** with Save and Exit, Discard and Exit, and Cancel. It covers scene edits and dirty script-editor text.
 - Viewport Tools is now brought above the Viewport content and clamped to the Viewport rectangle; Scene/Game tabs remain pinned at the top.

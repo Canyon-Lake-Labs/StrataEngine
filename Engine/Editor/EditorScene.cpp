@@ -482,7 +482,6 @@ void EditorApp::DeleteSelection() {
 void EditorApp::CopySelection() {
     if (play != PlayState::Edit) return;
     clipboard.clear();
-    pasteGeneration = 0;
     std::vector<GameObject*> roots;
     for (UUID id : scene.Selection()) {
         GameObject* o = scene.FindById(id);
@@ -509,10 +508,7 @@ void EditorApp::PasteClipboard() {
         if (arr.is_discarded()) continue;
         GameObject* o = scene.InstantiateObjects(arr, nullptr);
         if (!o) continue;
-        // Paste is a duplicate, never a relocation. Offset each paste slightly so
-        // an exact-overlap copy is visibly selected and immediately usable.
-        float offset = 0.5f * (float)(++pasteGeneration);
-        o->transform.position += Vec3(offset, 0.0f, offset);
+        // Paste is a duplicate, never a relocation. Keep the exact copied transform.
         o->name = scene.UniqueName(o->name);
         scene.Select(o, true);
         if (!first) first = o;

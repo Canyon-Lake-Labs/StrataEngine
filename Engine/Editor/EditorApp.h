@@ -155,7 +155,6 @@ public:
     void PasteClipboard();                // duplicate; never relocates objects
     std::vector<std::string> clipboard;  // serialized root subtrees
     bool hasClipboard = false;
-    int pasteGeneration = 0;             // small visible offset for successive pastes
     void ReselectAfterRestore(UUID primary);
     void SelectFirstRootIfNone();
 

@@ -108,7 +108,10 @@ void DrawNode(HierarchyCtx& c, GameObject* o) {
             if (auto* p = ImGui::AcceptDragDropPayload("STRATA_OBJ")) {
                 uint64_t v = *(const uint64_t*)p->Data;
                 GameObject* src = app.scene.FindById(UUID(v));
-                if (src && src != o && !o->IsDescendantOf(src)) {
+                // Only folders are grouping targets. Dropping an object onto an
+                // arbitrary mesh used to reparent it and inherit the target's
+                // scale/rotation, which made the moved object look deformed.
+                if (src && src != o && !o->IsDescendantOf(src) && o->isFolder) {
                     c.reparentObj = src; c.reparentTo = o; c.doReparent = true;
                 }
             }

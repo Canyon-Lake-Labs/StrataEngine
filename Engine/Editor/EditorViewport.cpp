@@ -231,7 +231,8 @@ void EditorApp::DrawViewport() {
         if (ImGui::IsKeyDown(ImGuiKey_D)) side += 1;
         if (ImGui::IsKeyDown(ImGuiKey_A)) side -= 1;
         if ((ImGui::IsKeyDown(ImGuiKey_E) && !io.KeyShift) || ImGui::IsKeyDown(ImGuiKey_Space)) up += 1;
-        if (ImGui::IsKeyDown(ImGuiKey_Q) || ImGui::IsKeyDown(ImGuiKey_C)) up -= 1;
+        if (!io.KeyCtrl && !io.KeyAlt &&
+            (ImGui::IsKeyDown(ImGuiKey_Q) || ImGui::IsKeyDown(ImGuiKey_C))) up -= 1;
         if (fwd || side || up) {
             float dt = std::min(io.DeltaTime, 0.05f);
             float mult = (io.KeyShift ? fly.boostMultiplier : 1.0f) * (io.KeyCtrl ? fly.slowMultiplier : 1.0f);
