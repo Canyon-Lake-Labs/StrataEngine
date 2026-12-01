@@ -67,3 +67,19 @@ TEST(math_aabb_transformed) {
     AABB t = box.Transformed(Mat4::TRS(Vec3(10, 0, 0), Quat(), Vec3(1, 1, 1)));
     CHECK_NEAR(t.Center().x, 10, 1e-5);
 }
+
+TEST(view_move_forward_matches_camera_forward) {
+    for (float yaw : {0.0f, 30.0f, 90.0f, -90.0f, 135.0f, 180.0f}) {
+        Vec3 fwd = Quat::FromEuler({0, yaw, 0}).Forward();
+        Vec3 right = Quat::FromEuler({0, yaw, 0}).Right();
+        float x, z;
+        ViewMoveXZ(yaw, 1, 0, x, z);          // W
+        CHECK_NEAR(x, fwd.x, 1e-4); CHECK_NEAR(z, fwd.z, 1e-4);
+        ViewMoveXZ(yaw, -1, 0, x, z);         // S
+        CHECK_NEAR(x, -fwd.x, 1e-4); CHECK_NEAR(z, -fwd.z, 1e-4);
+        ViewMoveXZ(yaw, 0, 1, x, z);          // D
+        CHECK_NEAR(x, right.x, 1e-4); CHECK_NEAR(z, right.z, 1e-4);
+        ViewMoveXZ(yaw, 0, -1, x, z);         // A
+        CHECK_NEAR(x, -right.x, 1e-4); CHECK_NEAR(z, -right.z, 1e-4);
+    }
+}

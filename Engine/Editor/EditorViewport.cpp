@@ -3,6 +3,7 @@
 // Strata Engine - Canyon Lake Labs
 // 3D viewport: scene render, orbit/pan/zoom camera, picking, transform gizmos.
 #include "Editor/EditorApp.h"
+#include "Platform/Input.h"
 #include "Core/Log.h"
 #include "Assets/AssetManager.h"
 #include "Renderer/Mesh.h"
@@ -143,6 +144,12 @@ float Snap(float v, float step) { return std::round(v / step) * step; }
 
 } // namespace
 
+void EditorApp::SetLookCapture(bool on) {
+    if (lookCaptured == on) return;
+    lookCaptured = on;
+    Input::SetMouseCaptured(on);
+}
+
 void EditorApp::DrawViewport() {
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, 0));
     bool open = ImGui::Begin("Viewport", nullptr, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
@@ -161,7 +168,7 @@ void EditorApp::DrawViewport() {
     ImGui::SameLine();
     viewTabButton("Game View", ViewTab::Game);
     ImGui::SameLine();
-    ImGui::TextDisabled(viewTab == ViewTab::Scene ? "editor camera  |  RMB look, WASD fly"
+    ImGui::TextDisabled(viewTab == ViewTab::Scene ? "editor camera  |  hold RMB: look (cursor captured), WASD fly"
                                                    : (play == PlayState::Edit ? "game camera preview" : "running"));
     ImGui::Separator();
 
@@ -198,12 +205,21 @@ void EditorApp::DrawViewport() {
 
     ImGuiIO& io = ImGui::GetIO();
     bool hovered = ImGui::IsWindowHovered(ImGuiHoveredFlags_ChildWindows);
+    // Hovered is false while another window (the tools overlay, a popup) covers the pointer,
+    // so a right-click that begins there never starts a look capture.
+    if (lookCaptured && (!sceneMode || !io.MouseDown[1] || !Input::IsWindowFocused())) SetLookCapture(false);
+    else if (!lookCaptured && sceneMode && hovered && !io.WantTextInput && !g_drag.active &&
+             ImGui::IsMouseClicked(1) && Input::IsWindowFocused())
+        SetLookCapture(true);
+    // Gameplay input (read by Lua and WeaponSystem through Input) is live only while the
+    // running Game View is hovered; Frame() also requires the app window to be focused.
+    gameplayInputActive = gameView && playing && hovered && !io.WantTextInput;
     ImVec2 mouse = io.MousePos;
     float u = (mouse.x - origin.x) / (float)w, v = (mouse.y - origin.y) / (float)h;
 
     // --- Hammer-style camera navigation and block/entity tools.
     // RMB = look, WASD = fly, Q/E/Ctrl/Space = vertical, Shift = boost.
-    if (sceneMode && hovered && !io.WantTextInput) {
+    if (sceneMode && (hovered || lookCaptured) && !io.WantTextInput) {
         if (io.MouseDown[1] && !g_drag.active) fly.Look(io.MouseDelta.x, io.MouseDelta.y);
         if (io.MouseWheel != 0.0f) fly.Zoom(io.MouseWheel, viewMode != 0);
 
@@ -581,7 +597,7 @@ void EditorApp::DrawViewport() {
         }
     }
     if (sceneMode && showViewportHelp) {
-        const char* help = "RMB look  |  WASD fly  |  Alt: uniform scale";
+        const char* help = "Hold RMB: look (cursor captured)  |  WASD fly  |  Alt: uniform scale";
         dl->AddText(ImVec2(origin.x + 10, origin.y + h - 22), IM_COL32(255, 255, 255, 150), help);
     }
     if (showFps) {

@@ -276,6 +276,12 @@ void EditorApp::Frame() {
     fps = fps * 0.9f + io.Framerate * 0.1f;
     float dt = std::min(io.DeltaTime, 0.1f);
 
+    // Gameplay input is gated by last frame's Game View hover and the window focus. It is
+    // re-armed by DrawViewport each frame, so any panel that covers or steals focus blocks it.
+    Input::SetGameplayBlocked(!(gameplayInputActive && Input::IsWindowFocused()));
+    gameplayInputActive = false;
+    if (lookCaptured && (!viewportVisible || play != PlayState::Edit)) SetLookCapture(false);
+
     if (play == PlayState::Playing) {
         runtime.Update(dt);
         std::string nextScene;

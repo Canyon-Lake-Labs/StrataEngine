@@ -3,6 +3,7 @@
 // Strata Engine - Canyon Lake Labs
 // Scene/project operations, undo/redo and play mode for the editor.
 #include "Editor/EditorApp.h"
+#include "Assets/WeaponAsset.h"
 #include "Audio/AudioSystem.h"
 #include "Core/Log.h"
 #include "Core/Time.h"
@@ -54,10 +55,31 @@ bool EditorApp::OpenScene(const std::string& ref) {
         return false;
     }
     scene.filePath = p.string();
+    ResolveSceneWeapons(scene);   // weapon assets win over cached scene values; missing ones fall back
     sceneModified = false;
     ResetHistory();
     STRATA_INFO("Opened scene '{}' ({} objects)", scene.name, scene.ObjectCount());
     return true;
+}
+
+GameObject* EditorApp::CreateWeaponFromAsset(const std::string& assetRef) {
+    fs::Path file = AssetManager::Get().Resolve(assetRef);
+    WeaponComponent tmp;
+    std::string err;
+    if (!LoadWeaponAsset(file, tmp, &err)) {
+        STRATA_ERROR("Cannot create weapon from '{}': {}", assetRef, err);
+        return nullptr;
+    }
+    CommitEdits(false);
+    auto* o = scene.CreateObject(scene.UniqueName(tmp.printName.empty() ? "Weapon" : tmp.printName));
+    auto* w = o->Add<WeaponComponent>();
+    *w = tmp;
+    w->owner = o;
+    w->weaponAssetPath = assetRef;
+    if (auto* sel = scene.PrimarySelection()) scene.SetParent(o, sel);
+    scene.Select(o);
+    MarkEdited();
+    return o;
 }
 
 bool EditorApp::SaveScene() {
@@ -426,6 +448,13 @@ GameObject* EditorApp::CreateObject(const std::string& kind) {
             w->viewModelScale = Vec3(0.14f);
             w->muzzleOffset = {0.0f, 0.02f, -0.9f};
         }
+        {   // Prefer the project's weapon asset over the built-in stats above.
+            std::string ref = std::string("Assets/Weapons/") + (phys ? "physgun" : shotgun ? "shotgun" : "rifle") + ".strweapon";
+            if (fs::Exists(AssetManager::Get().Resolve(ref))) {
+                w->weaponAssetPath = ref;
+                ResolveWeaponAsset(*w);
+            }
+        }
         o->transform.position = base;
         auto* mr = o->Add<MeshRenderer>();
         mr->meshPath = "builtin:cube";
@@ -493,6 +522,8 @@ GameObject* EditorApp::InstantiatePrefab(const std::string& relPath, GameObject*
 void EditorApp::Play() {
     if (play == PlayState::Paused) { Pause(); return; }
     if (play != PlayState::Edit) return;
+    SetLookCapture(false);
+    gameplayInputActive = false;
     CommitEdits(false);
     playSnapshot = scene.Snapshot();
     runtime.Start(scene);
@@ -515,6 +546,8 @@ void EditorApp::Stop() {
     if (play == PlayState::Edit) return;
     GameObject* sel = scene.PrimarySelection();
     UUID id = sel ? sel->id : UUID(0);
+    gameplayInputActive = false;
+    SetLookCapture(false);
     runtime.Stop();
     AudioSystem::Get().StopAll(scene);
     scene.Restore(playSnapshot);

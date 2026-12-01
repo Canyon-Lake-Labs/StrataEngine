@@ -87,6 +87,9 @@ public:
     bool resetViewportToolsPos = false;
     bool viewportVisible = false, viewportSceneMode = false;   // set by DrawViewport each frame
     float viewportOrigin[2] = {0, 0};
+    bool gameplayInputActive = false;   // set by DrawViewport: Game View is running and hovered
+    bool lookCaptured = false;          // RMB look has locked the cursor in the Scene Editor
+    void SetLookCapture(bool on);       // EditorViewport.cpp
     bool snapEnabled = false;
     float snapStep = 0.5f, angleStep = 15.0f;
     ThemeKind theme = ThemeKind::Dark;
@@ -117,6 +120,7 @@ public:
     // --- Scene / project operations (EditorScene.cpp)
     void NewScene();
     bool OpenScene(const std::string& projectRelativeOrAbs);
+    GameObject* CreateWeaponFromAsset(const std::string& assetRef);
     bool SaveScene();
     bool SaveSceneAs(const std::string& relPath);
     bool OpenProject(const std::string& projFile);

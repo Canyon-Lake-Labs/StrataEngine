@@ -20,7 +20,7 @@
           "type": "Light"
         }
       ],
-      "id": "e1fb7e9f4f45bd5c",
+      "id": "21437dafa1f9b051",
       "isFolder": false,
       "layer": 0,
       "name": "Sun",
@@ -53,6 +53,7 @@
             0.3799999952316284
           ],
           "castShadows": true,
+          "doubleSided": false,
           "emissive": [
             0.0,
             0.0,
@@ -103,7 +104,7 @@
           "useGravity": true
         }
       ],
-      "id": "9624d3db06387f70",
+      "id": "fbf0e0138ec6296b",
       "isFolder": false,
       "layer": 0,
       "name": "Start Platform",
@@ -136,6 +137,7 @@
             0.550000011920929
           ],
           "castShadows": true,
+          "doubleSided": false,
           "emissive": [
             0.0,
             0.0,
@@ -191,7 +193,7 @@
           "type": "Script"
         }
       ],
-      "id": "45c57cbcac12db5b",
+      "id": "1278ff50d1662ee5",
       "isFolder": false,
       "layer": 0,
       "name": "Player",
@@ -297,6 +299,7 @@
             0.1599999964237213,
             0.1599999964237213
           ],
+          "weaponAsset": "Assets/Weapons/rifle.strweapon",
           "worldModel": ""
         },
         {
@@ -364,6 +367,7 @@
             0.1599999964237213,
             0.1599999964237213
           ],
+          "weaponAsset": "Assets/Weapons/physgun.strweapon",
           "worldModel": ""
         },
         {
@@ -431,14 +435,15 @@
             0.14000000059604645,
             0.14000000059604645
           ],
+          "weaponAsset": "Assets/Weapons/shotgun.strweapon",
           "worldModel": ""
         }
       ],
-      "id": "a992cd07fd43652d",
+      "id": "0734be96e0c2d872",
       "isFolder": false,
       "layer": 0,
       "name": "Main Camera",
-      "parent": "45c57cbcac12db5b",
+      "parent": "1278ff50d1662ee5",
       "position": [
         0.0,
         0.36000001430511475,
@@ -467,6 +472,7 @@
             0.11999999731779099
           ],
           "castShadows": true,
+          "doubleSided": false,
           "emissive": [
             0.0,
             0.0,
@@ -513,7 +519,7 @@
           "useGravity": true
         }
       ],
-      "id": "ac67e32230fa8a55",
+      "id": "56aceeb5eba5d5ee",
       "isFolder": false,
       "layer": 0,
       "name": "Cube",
@@ -546,6 +552,7 @@
             0.800000011920929
           ],
           "castShadows": true,
+          "doubleSided": false,
           "emissive": [
             0.0,
             0.0,
@@ -592,7 +599,7 @@
           "useGravity": true
         }
       ],
-      "id": "576a1ce7cc44405c",
+      "id": "ea268f6adc440eae",
       "isFolder": false,
       "layer": 0,
       "name": "Sphere",
@@ -630,7 +637,7 @@
           "useDefault": true
         }
       ],
-      "id": "e39181a470bde06b",
+      "id": "57117f3e42423875",
       "isFolder": false,
       "layer": 0,
       "name": "Game Menu",

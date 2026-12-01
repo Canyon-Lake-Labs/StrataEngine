@@ -3,6 +3,7 @@
 // Strata Engine - Canyon Lake Labs
 #include "Runtime/Runtime.h"
 #include "Assets/AssetManager.h"
+#include "Assets/WeaponAsset.h"
 #include "Audio/AudioSystem.h"
 #include "Core/FileSystem.h"
 #include "Core/Log.h"
@@ -119,6 +120,7 @@ void Runtime::Start(Scene& scene) {
     m_menuOpen = false;
     m_pendingIO.clear();
     m_requestedScene.clear();
+    ResolveSceneWeapons(scene);
     for (auto& o : scene.Objects())
         if (auto* io = o->Get<EntityIOComponent>()) io->fired = false;
     for (auto& o : scene.Objects()) {

@@ -226,6 +226,7 @@ void ScriptComponent::FromJson(const Json& j) { scriptPath = GetOr<std::string>(
 // --- Weapon -----------------------------------------------------------------
 Json WeaponComponent::ToJson() const {
     return Json{
+        {"weaponAsset", weaponAssetPath},
         {"printName", printName}, {"kind", (int)kind}, {"viewModel", viewModelPath},
         {"worldModel", worldModelPath}, {"slot", slot}, {"automatic", automatic},
         {"cycleTime", cycleTime}, {"damage", damage}, {"range", range},
@@ -256,6 +257,7 @@ Json WeaponComponent::ToJson() const {
         {"crosshair", crosshair}};
 }
 void WeaponComponent::FromJson(const Json& j) {
+    weaponAssetPath = GetOr<std::string>(j, "weaponAsset", "");
     printName = GetOr<std::string>(j, "printName", "Rifle");
     kind = (WeaponKind)Clamp(GetOr(j, "kind", 0), 0, 3);
     viewModelPath = GetOr<std::string>(j, "viewModel", "builtin:viewmodel_rifle");

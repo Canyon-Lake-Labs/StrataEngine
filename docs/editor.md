@@ -72,7 +72,13 @@ Tool shortcuts: `1` Move, `2` Rotate, `3` Scale, `B` Block, `Shift+E` Entity, `S
 
 **View > Render Settings** toggles Shadows, Bloom, FXAA, Fog, SSAO (with a strength slider), Grid and Overlays. SSAO is a screen-space approximation computed from the depth buffer (12 hemisphere samples per pixel, deterministic per-pixel rotation, no blur pass); it is not ray-traced. It only sees what is on screen, so occluders off-screen or hidden behind other geometry are missed, thin objects can halo, and the result is slightly grainy. It is skipped for the sky, wireframe mode and the first-person viewmodel. The radius is `RenderSettings::ssaoRadius` (default 0.6 world units); it has no UI control yet. The Scene menu controls shadows, sky, bloom, FXAA, fog, exposure and bloom strength. Scene Settings exposes ambient, sky, fog and environment intensity. Materials expose PBR metalness/roughness as well as the legacy specular values.
 
+## Input focus and look capture
+- Gameplay input is active only while the Game View is hovered/focused and the window has focus. Otherwise Lua and weapons see no input; the Hammer camera and ImGui widgets are unaffected.
+- In the Scene Editor, holding RMB that started over the Viewport captures the cursor for mouse-look. It releases on RMB up, leaving the viewport, changing tabs, Stop, or window focus loss. The Game View and StrataPlayer do not capture on RMB.
+- The first-person template's WASD is view-relative: the body yaws with the view and the camera only pitches.
+
 ## Weapons and viewmodels
+- Weapon definitions live in project assets: `Assets/Weapons/*.strweapon` (JSON). A Weapon component's **Weapon Asset** field points at one; **Reload From Asset** reapplies it and **Save To Asset** writes it back. Scene values are only a cached fallback if the file is missing or invalid. The Asset Browser can create a weapon object or assign a weapon to the selection. Shared sources are in `Templates/Weapons`.
 
 - Add a **Weapon** component through the Inspector or create a weapon from **GameObject > Weapons / Tools**.
 - The weapon inspector exposes hitscan/projectile/physics-gun behavior, magazine, damage, spread, impulse, reload, recoil and a separate viewmodel transform/FOV.

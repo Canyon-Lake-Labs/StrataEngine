@@ -1,6 +1,10 @@
 # Changelog
 
 ## Unreleased
+- Input focus gating: `Input::SetGameplayBlocked`/`GameplayBlocked`. In the editor, gameplay input (keys, buttons, mouse delta, scroll) reaches Lua and weapons only while the Game View is hovered/focused and the window is focused; Hammer camera input and Tools overlay clicks are unaffected. StrataPlayer is never blocked. Input is restored on returning to the Game View and on Play/Stop.
+- View-relative WASD in the first-person template and `TemplateBuilder` script: the whole body yaws with the view (forward is -Z at yaw 0), the camera only pitches locally. New `ViewMoveXZ` helper with a test.
+- Scene Editor RMB look capture: starts only when the click begins over the Viewport; released on RMB up, leaving the viewport, tab change, Stop and window focus loss. No capture in Game View or the Player.
+- `.strweapon` gun module: new `AssetKind::Weapon` (JSON, `format: "strweapon"`). Weapon definitions and stats now live in project assets (`Assets/Weapons/*.strweapon`; sources in `Templates/Weapons`). WeaponComponent has a `weaponAsset` path; scene values are a cached fallback if the asset is missing or invalid, and procedural fallback meshes are kept. Asset Browser can create/assign weapons; the Inspector has an asset field with Reload/Save buttons. Templates reference rifle, physgun and shotgun assets.
 - MeshRenderer `doubleSided` option (Inspector > "Double Sided"; serialized and cloned, default off). Backface culling is disabled for that object's lit and shadow draws and it is skipped by the optional hull outline.
 - Selection highlight: the lit shader adds an orange fresnel rim (`uSelection`) to selected objects. The inverted-hull outline is now off by default (Debug > Selection Outline) and is thinner. The viewmodel pass sets `uSelection=0`. The rim is added before SSAO is applied in post, so AO darkens it only inside occluded creases.
 - Optional Sharpen toggle (View > Render Settings): a clamped 4-tap unsharp mask after FXAA. It is a post filter, not real anti-aliasing.

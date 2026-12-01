@@ -12,17 +12,21 @@ function update(self, dt)
   -- Stay upright: the body only yaws, whatever the scene or physics did to x/z.
   local _, bodyYaw = self:getRotation()
   self:setRotation(0, bodyYaw, 0)
-  local dx, dz = 0, 0
-  if Input.keyDown("w") then dz = dz - 1 end
-  if Input.keyDown("s") then dz = dz + 1 end
-  if Input.keyDown("a") then dx = dx - 1 end
-  if Input.keyDown("d") then dx = dx + 1 end
+  local fwdIn, rightIn = 0, 0
+  if Input.keyDown("w") then fwdIn = fwdIn + 1 end
+  if Input.keyDown("s") then fwdIn = fwdIn - 1 end
+  if Input.keyDown("d") then rightIn = rightIn + 1 end
+  if Input.keyDown("a") then rightIn = rightIn - 1 end
   if Input.keyDown("left") then self:setRotation(0, (select(2, self:getRotation())) + 90 * dt, 0) end
   if Input.keyDown("right") then self:setRotation(0, (select(2, self:getRotation())) - 90 * dt, 0) end
-  if dx ~= 0 or dz ~= 0 then
+  if fwdIn ~= 0 or rightIn ~= 0 then
+    -- View-relative: camera forward is -Z at yaw 0 and yaw turns about +Y, so
+    -- forward = (-sin, -cos) and right = (cos, -sin).
     local yaw = math.rad(select(2, self:getRotation()))
-    local sx = dx * math.cos(yaw) - dz * math.sin(yaw)
-    local sz = dx * math.sin(yaw) + dz * math.cos(yaw)
+    local sx = rightIn * math.cos(yaw) - fwdIn * math.sin(yaw)
+    local sz = -rightIn * math.sin(yaw) - fwdIn * math.cos(yaw)
+    local len = math.sqrt(sx * sx + sz * sz)
+    if len > 1 then sx, sz = sx / len, sz / len end
     self:setPosition(x + sx * speed * dt, y, z + sz * speed * dt)
   end
 end

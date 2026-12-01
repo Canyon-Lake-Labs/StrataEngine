@@ -17,6 +17,7 @@ Vec2 Input::s_mousePrev;
 Vec2 Input::s_scroll;
 bool Input::s_focused = true;
 bool Input::s_captured = false;
+bool Input::s_gameplayBlocked = false;
 bool Input::s_firstMouse = true;
 Window* Input::s_window = nullptr;
 
@@ -69,23 +70,27 @@ void Input::Reset() {
     s_scroll = Vec2();
 }
 
-bool Input::IsKeyDown(Key key) { return s_down[(size_t)key]; }
-bool Input::IsKeyPressed(Key key) { return s_down[(size_t)key] && !s_prev[(size_t)key]; }
-bool Input::IsKeyReleased(Key key) { return !s_down[(size_t)key] && s_prev[(size_t)key]; }
-bool Input::IsMouseDown(MouseButton b) { return s_mouseDown[(size_t)b]; }
-bool Input::IsMousePressed(MouseButton b) { return s_mouseDown[(size_t)b] && !s_mouseButtonPrev[(size_t)b]; }
-bool Input::IsMouseReleased(MouseButton b) { return !s_mouseDown[(size_t)b] && s_mouseButtonPrev[(size_t)b]; }
+bool Input::IsKeyDown(Key key) { return !s_gameplayBlocked && s_down[(size_t)key]; }
+bool Input::IsKeyPressed(Key key) { return !s_gameplayBlocked && s_down[(size_t)key] && !s_prev[(size_t)key]; }
+bool Input::IsKeyReleased(Key key) { return !s_gameplayBlocked && !s_down[(size_t)key] && s_prev[(size_t)key]; }
+bool Input::IsMouseDown(MouseButton b) { return !s_gameplayBlocked && s_mouseDown[(size_t)b]; }
+bool Input::IsMousePressed(MouseButton b) { return !s_gameplayBlocked && s_mouseDown[(size_t)b] && !s_mouseButtonPrev[(size_t)b]; }
+bool Input::IsMouseReleased(MouseButton b) { return !s_gameplayBlocked && !s_mouseDown[(size_t)b] && s_mouseButtonPrev[(size_t)b]; }
 Vec2 Input::MousePosition() { return s_mouse; }
-Vec2 Input::MouseDelta() { return s_mouse - s_mousePrev; }
-Vec2 Input::ScrollDelta() { return s_scroll; }
+Vec2 Input::MouseDelta() { return s_gameplayBlocked ? Vec2() : s_mouse - s_mousePrev; }
+Vec2 Input::ScrollDelta() { return s_gameplayBlocked ? Vec2() : s_scroll; }
 float Input::MouseX() { return s_mouse.x; }
 float Input::MouseY() { return s_mouse.y; }
 bool Input::IsWindowFocused() { return s_focused; }
 bool Input::IsMouseCaptured() { return s_captured; }
 bool Input::AnyKeyDown() {
+    if (s_gameplayBlocked) return false;
     for (bool d : s_down) if (d) return true;
     return false;
 }
+
+void Input::SetGameplayBlocked(bool blocked) { s_gameplayBlocked = blocked; }
+bool Input::GameplayBlocked() { return s_gameplayBlocked; }
 
 void Input::SetMouseCaptured(bool captured) {
     s_captured = captured;

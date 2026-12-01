@@ -20,6 +20,13 @@ constexpr float EPSILON = 1e-6f;
 
 inline float Radians(float d) { return d * DEG2RAD; }
 inline float Degrees(float r) { return r * RAD2DEG; }
+// Horizontal move direction for a yaw (degrees about +Y; camera forward is -Z at yaw 0).
+// fwdIn/rightIn are the signed W-S and D-A inputs. Mirrors the first-person Lua scripts.
+inline void ViewMoveXZ(float yawDeg, float fwdIn, float rightIn, float& outX, float& outZ) {
+    float c = std::cos(yawDeg * DEG2RAD), s = std::sin(yawDeg * DEG2RAD);
+    outX = rightIn * c - fwdIn * s;
+    outZ = -rightIn * s - fwdIn * c;
+}
 template <typename T> inline T Clamp(T v, T lo, T hi) { return v < lo ? lo : (v > hi ? hi : v); }
 template <typename T> inline T Saturate(T v) { return Clamp(v, T(0), T(1)); }
 template <typename T> inline T Lerp(const T& a, const T& b, float t) { return a + (b - a) * t; }

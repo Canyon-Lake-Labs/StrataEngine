@@ -1,0 +1,68 @@
+{
+  "format": "strweapon",
+  "version": 1,
+  "name": "Physics Gun",
+  "printName": "Physics Gun",
+  "kind": "physicsGun",
+  "viewModel": "builtin:viewmodel_physgun",
+  "worldModel": "",
+  "slot": 2,
+  "automatic": true,
+  "cycleTime": 0.11,
+  "damage": 12.0,
+  "range": 120.0,
+  "spread": 0.35,
+  "pellets": 1,
+  "projectileSpeed": 35.0,
+  "projectileRadius": 0.12,
+  "projectileGravity": 1.0,
+  "impulse": 9.0,
+  "clipSize": 30,
+  "defaultClip": 30,
+  "reserveAmmo": 90,
+  "infiniteAmmo": true,
+  "reloadTime": 1.8,
+  "recoil": 1.4,
+  "viewKick": 0.035,
+  "vmOffset": [
+    0.2,
+    -0.2,
+    0.55
+  ],
+  "vmRotation": [
+    0,
+    0,
+    0
+  ],
+  "vmScale": [
+    0.16,
+    0.16,
+    0.16
+  ],
+  "vmFov": 54.0,
+  "prebuiltFire": true,
+  "returnToNormal": true,
+  "animationSpeed": 1.0,
+  "returnSpeed": 1.0,
+  "returnDuration": 0.1,
+  "prebuiltRaise": 0.24,
+  "prebuiltDuration": 0.12,
+  "fireStages": [],
+  "muzzle": [
+    0,
+    0.02,
+    -0.52
+  ],
+  "grabDistance": 9.0,
+  "grabForce": 1100.0,
+  "grabDamping": 22.0,
+  "grabTorque": 75.0,
+  "throwImpulse": 14.0,
+  "grabWhileHolding": true,
+  "beamColor": [
+    0.25,
+    0.75,
+    1.0
+  ],
+  "crosshair": true
+}

@@ -3,6 +3,8 @@
 // Strata Engine - Canyon Lake Labs
 // Inspector: editable transform and component properties for the primary selection.
 #include "Editor/EditorApp.h"
+#include "Assets/WeaponAsset.h"
+#include "Core/Log.h"
 #include <imgui.h>
 #include <misc/cpp/imgui_stdlib.h>
 #include <algorithm>
@@ -231,6 +233,20 @@ void EditorApp::DrawInspector() {
             }
             case ComponentType::Weapon: {
                 auto* w = static_cast<WeaponComponent*>(c);
+                ed |= ImGui::InputText("Weapon Asset", &w->weaponAssetPath);
+                if (ImGui::IsItemHovered()) ImGui::SetTooltip("Project-relative .strweapon. Stats come from this asset; the values below are the cached fallback.");
+                if (ImGui::Button("Reload From Asset")) {
+                    std::string werr;
+                    if (w->weaponAssetPath.empty()) STRATA_WARN("Weapon has no asset path to reload");
+                    else if (ResolveWeaponAsset(*w, &werr)) { ed = true; STRATA_INFO("Reloaded weapon from '{}'", w->weaponAssetPath); }
+                }
+                ImGui::SameLine();
+                if (ImGui::Button("Save To Asset") && !w->weaponAssetPath.empty()) {
+                    std::string werr;
+                    if (SaveWeaponAsset(AssetManager::Get().Resolve(w->weaponAssetPath), *w, &werr))
+                        STRATA_INFO("Saved weapon asset '{}'", w->weaponAssetPath);
+                    else STRATA_ERROR("Save weapon asset failed: {}", werr);
+                }
                 ed |= ImGui::InputText("Name", &w->printName);
                 int kind = (int)w->kind;
                 if (ImGui::Combo("Behavior", &kind, "Hitscan\0Projectile\0Physics Gun\0Melee\0")) {

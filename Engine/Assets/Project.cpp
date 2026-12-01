@@ -63,6 +63,7 @@ AssetKind ClassifyAsset(const fs::Path& p) {
     std::string e = fs::Extension(p);
     if (e == "strscene") return AssetKind::Scene;
     if (e == "strprefab") return AssetKind::Prefab;
+    if (e == "strweapon") return AssetKind::Weapon;
     if (e == "obj") return AssetKind::Mesh;
     if (e == "png" || e == "jpg" || e == "jpeg" || e == "tga" || e == "bmp") return AssetKind::Texture;
     if (e == "wav" || e == "mp3" || e == "ogg") return AssetKind::Audio;
@@ -78,6 +79,7 @@ const char* AssetKindName(AssetKind k) {
     case AssetKind::Audio: return "Audio";
     case AssetKind::Script: return "Script";
     case AssetKind::Prefab: return "Prefab";
+    case AssetKind::Weapon: return "Weapon";
     case AssetKind::Folder: return "Folder";
     default: return "File";
     }

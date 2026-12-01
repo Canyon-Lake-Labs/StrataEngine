@@ -205,6 +205,10 @@ public:
     void FromJson(const Json& j) override;
     std::unique_ptr<Component> Clone() const override;
 
+    // Project-relative .strweapon this weapon's stats come from. Empty = stats
+    // live only in the scene (legacy). The scene fields stay as the cached
+    // fallback when the asset is missing or invalid.
+    std::string weaponAssetPath;
     std::string printName = "Rifle";
     WeaponKind kind = WeaponKind::Hitscan;
     std::string viewModelPath = "builtin:viewmodel_rifle";

@@ -170,3 +170,109 @@ TEST(build_export_rejects_missing_player_and_project) {
 TEST(assets_classify_prefab) {
     CHECK(ClassifyAsset("Assets/Prefabs/x.strprefab") == AssetKind::Prefab);
 }
+
+// --- .strweapon -------------------------------------------------------------
+#include "Assets/WeaponAsset.h"
+#include "Platform/Input.h"
+
+static fs::Path WeaponTmp(const char* name) {
+    fs::Path d = std::filesystem::temp_directory_path() / "strata_weapon_tests";
+    std::filesystem::create_directories(d);
+    return d / name;
+}
+
+TEST(weapon_asset_roundtrip) {
+    WeaponComponent a;
+    a.printName = "Test Cannon"; a.kind = WeaponKind::Projectile; a.slot = 4; a.pellets = 3;
+    a.damage = 77.5f; a.clipSize = a.defaultClip = 5; a.viewModelOffset = {0.1f, -0.3f, 0.7f};
+    ViewmodelStage st; st.name = "kick"; st.duration = 0.2f; a.fireStages.push_back(st);
+    fs::Path f = WeaponTmp("cannon.strweapon");
+    std::string err;
+    CHECK(SaveWeaponAsset(f, a, &err));
+    WeaponComponent b;
+    CHECK(LoadWeaponAsset(f, b, &err));
+    CHECK(b.printName == "Test Cannon");
+    CHECK(b.kind == WeaponKind::Projectile);
+    CHECK(b.slot == 4 && b.pellets == 3 && b.clipSize == 5 && b.ammoInClip == 5);
+    CHECK_NEAR(b.damage, 77.5f, 1e-4);
+    CHECK_NEAR(b.viewModelOffset.z, 0.7f, 1e-4);
+    CHECK(b.fireStages.size() == 1 && b.fireStages[0].name == "kick");
+    CHECK(ClassifyAsset(f) == AssetKind::Weapon);
+}
+
+TEST(weapon_asset_invalid_keeps_cached_values) {
+    WeaponComponent w;
+    w.printName = "Cached"; w.damage = 33.0f; w.weaponAssetPath = "Assets/Weapons/missing.strweapon";
+    std::string err;
+    CHECK(!ResolveWeaponAsset(w, &err));
+    CHECK(w.printName == "Cached" && w.damage == 33.0f);
+    fs::Path bad = WeaponTmp("bad.strweapon");
+    fs::WriteText(bad, "{ not json");
+    CHECK(!LoadWeaponAsset(bad, w, &err));
+    fs::WriteText(bad, "{\"format\":\"strweapon\",\"version\":1,\"kind\":\"banana\"}");
+    CHECK(!LoadWeaponAsset(bad, w, &err));
+    fs::WriteText(bad, "{\"format\":\"other\"}");
+    CHECK(!LoadWeaponAsset(bad, w, &err));
+    CHECK(w.printName == "Cached" && w.damage == 33.0f);
+}
+
+TEST(weapon_component_old_scene_compat) {
+    // A scene saved before weaponAsset existed has no such key.
+    Json old = Json{{"printName", "Old"}, {"kind", 1}, {"damage", 5.0}};
+    WeaponComponent w;
+    w.FromJson(old);
+    CHECK(w.weaponAssetPath.empty() && w.kind == WeaponKind::Projectile);
+    WeaponComponent w2;
+    w.weaponAssetPath = "Assets/Weapons/x.strweapon";
+    w2.FromJson(w.ToJson());
+    CHECK(w2.weaponAssetPath == "Assets/Weapons/x.strweapon");
+}
+
+TEST(weapon_template_assets_valid) {
+    for (const char* base : {"Templates/Weapons", "../Templates/Weapons", "../../Templates/Weapons"}) {
+        if (!fs::Exists(fs::Path(base) / "rifle.strweapon")) continue;
+        struct E { const char* f; WeaponKind k; int slot; int pellets; } exp[] = {
+            {"rifle.strweapon", WeaponKind::Hitscan, 1, 1},
+            {"physgun.strweapon", WeaponKind::PhysicsGun, 2, 1},
+            {"shotgun.strweapon", WeaponKind::Hitscan, 3, 8}};
+        for (auto& e : exp) {
+            WeaponComponent w; std::string err;
+            CHECK(LoadWeaponAsset(fs::Path(base) / e.f, w, &err));
+            CHECK(w.kind == e.k && w.slot == e.slot && w.pellets == e.pellets);
+        }
+        return;
+    }
+    CHECK(false);   // template weapons must be reachable from the test working directory
+}
+
+TEST(input_gameplay_gate) {
+    Input::SetGameplayBlocked(true);
+    CHECK(Input::GameplayBlocked());
+    CHECK(!Input::IsKeyDown(Key::W) && !Input::IsMouseDown(MouseButton::Left) && !Input::AnyKeyDown());
+    Input::SetGameplayBlocked(false);
+    CHECK(!Input::GameplayBlocked());
+}
+
+#include "Editor/EditorApp.h"
+
+TEST(weapon_templates_reference_assets) {
+    for (const char* id : {"first_person", "test_chamber"}) {
+        fs::Path dir = std::filesystem::temp_directory_path() / "strata_tpl_tests";
+        std::filesystem::remove_all(dir);
+        Project p; std::string err;
+        CHECK(Project::Create(dir, id, p, &err));
+        CHECK(PopulateTemplate(id, p, &err));
+        for (const char* f : {"rifle", "physgun", "shotgun"})
+            CHECK(fs::Exists(p.AssetsDir() / "Weapons" / (std::string(f) + ".strweapon")));
+        Scene s;
+        CHECK(s.Load((p.root / p.startScene).string(), &err));
+        int n = 0;
+        for (auto& o : s.Objects())
+            for (auto& c : o->components)
+                if (auto* w = dynamic_cast<WeaponComponent*>(c.get())) {
+                    CHECK(w->weaponAssetPath.rfind("Assets/Weapons/", 0) == 0);
+                    ++n;
+                }
+        CHECK(n == 3);
+    }
+}

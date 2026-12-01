@@ -53,6 +53,13 @@ public:
     static bool IsWindowFocused();
     static bool AnyKeyDown();
 
+    // Gameplay gate. While blocked, every gameplay-facing query (keys, buttons,
+    // mouse delta, scroll) reports nothing, so Lua bindings and WeaponSystem see
+    // no input. Raw state keeps updating so unblocking is seamless. The editor
+    // sets this from the Game View hover/focus state; StrataPlayer never does.
+    static void SetGameplayBlocked(bool blocked);
+    static bool GameplayBlocked();
+
     static void OnKey(int key, int scancode, int action, int mods);
     static void OnMouseButton(int button, int action, int mods);
     static void OnCursorPos(double x, double y);
@@ -73,6 +80,7 @@ private:
     static Vec2 s_scroll;
     static bool s_focused;
     static bool s_captured;
+    static bool s_gameplayBlocked;
     static bool s_firstMouse;
     static Window* s_window;
 };

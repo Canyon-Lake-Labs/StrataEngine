@@ -20,7 +20,7 @@
           "type": "Light"
         }
       ],
-      "id": "467a6037f5865b97",
+      "id": "1a893084b1a513dc",
       "isFolder": false,
       "layer": 0,
       "name": "Sun",
@@ -121,6 +121,7 @@
             0.1599999964237213,
             0.1599999964237213
           ],
+          "weaponAsset": "Assets/Weapons/rifle.strweapon",
           "worldModel": ""
         },
         {
@@ -188,6 +189,7 @@
             0.1599999964237213,
             0.1599999964237213
           ],
+          "weaponAsset": "Assets/Weapons/physgun.strweapon",
           "worldModel": ""
         },
         {
@@ -255,10 +257,11 @@
             0.14000000059604645,
             0.14000000059604645
           ],
+          "weaponAsset": "Assets/Weapons/shotgun.strweapon",
           "worldModel": ""
         }
       ],
-      "id": "ff07e3e9964576d1",
+      "id": "045301515ea266b7",
       "isFolder": false,
       "layer": 0,
       "name": "Main Camera",
@@ -291,6 +294,7 @@
             0.5
           ],
           "castShadows": true,
+          "doubleSided": false,
           "emissive": [
             0.0,
             0.0,
@@ -341,7 +345,7 @@
           "useGravity": true
         }
       ],
-      "id": "7eb0c9333ab64ef9",
+      "id": "ecd110dc085403da",
       "isFolder": false,
       "layer": 0,
       "name": "Floor",
@@ -374,6 +378,7 @@
             0.6800000071525574
           ],
           "castShadows": true,
+          "doubleSided": false,
           "emissive": [
             0.0,
             0.0,
@@ -424,7 +429,7 @@
           "useGravity": true
         }
       ],
-      "id": "85c889b843ff3e42",
+      "id": "127427dc5faf64e4",
       "isFolder": false,
       "layer": 0,
       "name": "Wall Back",
@@ -457,6 +462,7 @@
             0.6800000071525574
           ],
           "castShadows": true,
+          "doubleSided": false,
           "emissive": [
             0.0,
             0.0,
@@ -507,7 +513,7 @@
           "useGravity": true
         }
       ],
-      "id": "f194ed6f395d1580",
+      "id": "e3dc3b536665f084",
       "isFolder": false,
       "layer": 0,
       "name": "Wall Left",
@@ -540,6 +546,7 @@
             0.6800000071525574
           ],
           "castShadows": true,
+          "doubleSided": false,
           "emissive": [
             0.0,
             0.0,
@@ -590,7 +597,7 @@
           "useGravity": true
         }
       ],
-      "id": "8c6ccdd59b476bab",
+      "id": "a5a37b605b712f95",
       "isFolder": false,
       "layer": 0,
       "name": "Wall Right",
@@ -631,7 +638,7 @@
           "type": "Light"
         }
       ],
-      "id": "71419e9902355f1e",
+      "id": "d61592075964c832",
       "isFolder": false,
       "layer": 0,
       "name": "Warm Point Light",
@@ -672,7 +679,7 @@
           "type": "Light"
         }
       ],
-      "id": "5a981f88d1d1a168",
+      "id": "fa52e2c910f4ec64",
       "isFolder": false,
       "layer": 0,
       "name": "Spot Light",
@@ -705,6 +712,7 @@
             0.3799999952316284
           ],
           "castShadows": true,
+          "doubleSided": false,
           "emissive": [
             0.0,
             0.0,
@@ -755,7 +763,7 @@
           "useGravity": true
         }
       ],
-      "id": "4776e4c09687086d",
+      "id": "43c62453adb14d2e",
       "isFolder": false,
       "layer": 0,
       "name": "Pedestal",
@@ -788,6 +796,7 @@
             0.10000000149011612
           ],
           "castShadows": true,
+          "doubleSided": false,
           "emissive": [
             0.25,
             0.10000000149011612,
@@ -825,7 +834,7 @@
           "type": "Script"
         }
       ],
-      "id": "621b6a50f65d30f0",
+      "id": "c72b8477dfab9f09",
       "isFolder": false,
       "layer": 0,
       "name": "Spinning Cube",
@@ -858,6 +867,7 @@
             0.8999999761581421
           ],
           "castShadows": true,
+          "doubleSided": false,
           "emissive": [
             0.0,
             0.0,
@@ -891,7 +901,7 @@
           "type": "Script"
         }
       ],
-      "id": "ca2128bcfe1ccb53",
+      "id": "7f75eb29ba04d5a2",
       "isFolder": false,
       "layer": 0,
       "name": "Floating Orb",
@@ -924,6 +934,7 @@
             0.25
           ],
           "castShadows": true,
+          "doubleSided": false,
           "emissive": [
             0.0,
             0.0,
@@ -975,7 +986,7 @@
           "type": "Script"
         }
       ],
-      "id": "cb9708cc0a1f98cf",
+      "id": "8408cc19b207c843",
       "isFolder": false,
       "layer": 0,
       "name": "Player Ball",
@@ -1008,6 +1019,7 @@
             0.3499999940395355
           ],
           "castShadows": true,
+          "doubleSided": false,
           "emissive": [
             0.0,
             0.0,
@@ -1058,7 +1070,7 @@
           "useGravity": true
         }
       ],
-      "id": "c057da1e16889c52",
+      "id": "a43cf09ce5df6b8b",
       "isFolder": false,
       "layer": 0,
       "name": "Crate 1",
@@ -1091,6 +1103,7 @@
             0.3499999940395355
           ],
           "castShadows": true,
+          "doubleSided": false,
           "emissive": [
             0.0,
             0.0,
@@ -1141,7 +1154,7 @@
           "useGravity": true
         }
       ],
-      "id": "e1534495ae49193e",
+      "id": "07137bdd9e335cac",
       "isFolder": false,
       "layer": 0,
       "name": "Crate 2",
@@ -1174,6 +1187,7 @@
             0.3499999940395355
           ],
           "castShadows": true,
+          "doubleSided": false,
           "emissive": [
             0.0,
             0.0,
@@ -1224,7 +1238,7 @@
           "useGravity": true
         }
       ],
-      "id": "add1460e0fe6596e",
+      "id": "dd3f27d44bb61405",
       "isFolder": false,
       "layer": 0,
       "name": "Crate 3",
@@ -1257,6 +1271,7 @@
             0.3499999940395355
           ],
           "castShadows": true,
+          "doubleSided": false,
           "emissive": [
             0.0,
             0.0,
@@ -1307,7 +1322,7 @@
           "useGravity": true
         }
       ],
-      "id": "01c25f67c0a047ac",
+      "id": "aec78826e889ebf1",
       "isFolder": false,
       "layer": 0,
       "name": "Crate 4",
@@ -1340,6 +1355,7 @@
             0.3499999940395355
           ],
           "castShadows": true,
+          "doubleSided": false,
           "emissive": [
             0.0,
             0.0,
@@ -1390,7 +1406,7 @@
           "useGravity": true
         }
       ],
-      "id": "1e3c39e7471de626",
+      "id": "e62706d95bf45597",
       "isFolder": false,
       "layer": 0,
       "name": "Crate 5",
@@ -1423,6 +1439,7 @@
             0.4000000059604645
           ],
           "castShadows": true,
+          "doubleSided": false,
           "emissive": [
             0.0,
             0.0,
@@ -1469,7 +1486,7 @@
           "useGravity": true
         }
       ],
-      "id": "b668308cb06d96a3",
+      "id": "70363af1bb135c7e",
       "isFolder": false,
       "layer": 0,
       "name": "Bouncer 1",
@@ -1502,6 +1519,7 @@
             0.4000000059604645
           ],
           "castShadows": true,
+          "doubleSided": false,
           "emissive": [
             0.0,
             0.0,
@@ -1548,7 +1566,7 @@
           "useGravity": true
         }
       ],
-      "id": "2b75253aeb50ad60",
+      "id": "32db5c14f4ac7e0b",
       "isFolder": false,
       "layer": 0,
       "name": "Bouncer 2",
@@ -1581,6 +1599,7 @@
             0.4000000059604645
           ],
           "castShadows": true,
+          "doubleSided": false,
           "emissive": [
             0.0,
             0.0,
@@ -1627,7 +1646,7 @@
           "useGravity": true
         }
       ],
-      "id": "6b0d114e54ca9d7f",
+      "id": "61e1bee9690ab111",
       "isFolder": false,
       "layer": 0,
       "name": "Bouncer 3",
@@ -1659,7 +1678,7 @@
           "type": "Script"
         }
       ],
-      "id": "df123041a071de67",
+      "id": "bd553836a5b420e8",
       "isFolder": false,
       "layer": 0,
       "name": "Spawner",

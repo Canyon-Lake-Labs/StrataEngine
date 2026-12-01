@@ -12,4 +12,6 @@ The solver works on world-axis-aligned boxes and spheres (AABBs). It is not a fu
 The generated player Rigidbody sets `lockRotation`; `fps_controller.lua` yaws the body only and forces x/z rotation to 0 each frame (so older scenes also stay upright), while `fps_camera.lua` applies local pitch only.
 
 ## Weapons
+Weapon stats are loaded from `.strweapon` project assets at scene start (`Assets/Weapons/`); the component keeps cached values as a fallback and the procedural viewmodel meshes remain.
+
 The first-person and test-chamber templates include a rifle (slot 1), physics gun (slot 2) and an original procedural shotgun (slot 3, 8 pellets, built-in mesh `builtin:viewmodel_shotgun`). Pellet and spread values are editable on the Weapon component.

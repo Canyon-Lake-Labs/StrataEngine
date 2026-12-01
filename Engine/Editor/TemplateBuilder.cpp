@@ -3,6 +3,7 @@
 // Strata Engine - Canyon Lake Labs
 // Project templates. Scripts are original Lua and GDScript-style examples.
 #include "Editor/EditorApp.h"
+#include "Assets/WeaponAsset.h"
 #include "Core/Log.h"
 
 namespace strata {
@@ -140,17 +141,21 @@ function update(self, dt)
   -- Stay upright: the body only yaws, whatever the scene or physics did to x/z.
   local _, bodyYaw = self:getRotation()
   self:setRotation(0, bodyYaw, 0)
-  local dx, dz = 0, 0
-  if Input.keyDown("w") then dz = dz - 1 end
-  if Input.keyDown("s") then dz = dz + 1 end
-  if Input.keyDown("a") then dx = dx - 1 end
-  if Input.keyDown("d") then dx = dx + 1 end
+  local fwdIn, rightIn = 0, 0
+  if Input.keyDown("w") then fwdIn = fwdIn + 1 end
+  if Input.keyDown("s") then fwdIn = fwdIn - 1 end
+  if Input.keyDown("d") then rightIn = rightIn + 1 end
+  if Input.keyDown("a") then rightIn = rightIn - 1 end
   if Input.keyDown("left") then self:setRotation(0, (select(2, self:getRotation())) + 90 * dt, 0) end
   if Input.keyDown("right") then self:setRotation(0, (select(2, self:getRotation())) - 90 * dt, 0) end
-  if dx ~= 0 or dz ~= 0 then
+  if fwdIn ~= 0 or rightIn ~= 0 then
+    -- View-relative: camera forward is -Z at yaw 0 and yaw turns about +Y, so
+    -- forward = (-sin, -cos) and right = (cos, -sin).
     local yaw = math.rad(select(2, self:getRotation()))
-    local sx = dx * math.cos(yaw) - dz * math.sin(yaw)
-    local sz = dx * math.sin(yaw) + dz * math.cos(yaw)
+    local sx = rightIn * math.cos(yaw) - fwdIn * math.sin(yaw)
+    local sz = -rightIn * math.sin(yaw) - fwdIn * math.cos(yaw)
+    local len = math.sqrt(sx * sx + sz * sz)
+    if len > 1 then sx, sz = sx / len, sz / len end
     self:setPosition(x + sx * speed * dt, y, z + sz * speed * dt)
   end
 end
@@ -203,28 +208,66 @@ GameObject* MakeCamera(Scene& s, const char* name, Vec3 position, Vec3 euler = {
     return c;
 }
 
-// Original pump-action shotgun in the third weapon slot (key 3).
-void ConfigureShotgun(WeaponComponent* w) {
-    w->printName = "Shotgun";
-    w->slot = 3;
-    w->kind = WeaponKind::Hitscan;
-    w->viewModelPath = "builtin:viewmodel_shotgun";
-    w->automatic = false;
-    w->cycleTime = 0.85f;
-    w->damage = 8.0f;
-    w->range = 40.0f;
-    w->spreadDeg = 3.0f;
-    w->pellets = 8;
-    w->impulse = 3.0f;
-    w->clipSize = 6;
-    w->defaultClip = 6;
-    w->reserveAmmo = 24;
-    w->reloadTime = 2.2f;
-    w->recoil = 3.5f;
-    w->viewKick = 0.06f;
-    w->viewModelOffset = {0.20f, -0.22f, 0.62f};
-    w->viewModelScale = {0.14f, 0.14f, 0.14f};
-    w->muzzleOffset = {0.0f, 0.02f, -0.9f};
+// Weapon definitions live in project assets (Assets/Weapons/*.strweapon). The
+// checked-in sources are Templates/Weapons/; the builder only records which asset
+// a weapon uses and caches the loaded values in the scene as the fallback.
+struct WeaponSpec { const char* file; const char* printName; int slot; WeaponKind kind; const char* viewModel; bool infinite; };
+const WeaponSpec kRifleSpec{"rifle.strweapon", "Rifle", 1, WeaponKind::Hitscan, "builtin:viewmodel_rifle", false};
+const WeaponSpec kPhysgunSpec{"physgun.strweapon", "Physics Gun", 2, WeaponKind::PhysicsGun, "builtin:viewmodel_physgun", true};
+const WeaponSpec kShotgunSpec{"shotgun.strweapon", "Shotgun", 3, WeaponKind::Hitscan, "builtin:viewmodel_shotgun", false};
+
+fs::Path FindWeaponTemplateDir(const fs::Path& hint = {}) {
+    std::vector<fs::Path> candidates;
+    if (!hint.empty()) candidates.push_back(hint / "Weapons");
+    fs::Path exe = fs::ExecutableDirectory();
+    for (fs::Path base : {exe, exe.parent_path(), exe.parent_path().parent_path(), fs::Path(".")})
+        candidates.push_back(base / "Templates" / "Weapons");
+    for (auto& c : candidates)
+        if (fs::Exists(c / "rifle.strweapon")) return c;
+    return {};
+}
+
+fs::Path g_weaponSourceDir;   // set per PopulateTemplate/ExportTemplates call
+
+// Adds a weapon that references Assets/Weapons/<file>. The identity fields are
+// the minimal fallback; the asset (when found) supplies every stat.
+WeaponComponent* AddWeapon(GameObject* obj, const WeaponSpec& spec) {
+    auto* w = obj->Add<WeaponComponent>();
+    w->printName = spec.printName;
+    w->slot = spec.slot;
+    w->kind = spec.kind;
+    w->viewModelPath = spec.viewModel;
+    w->infiniteAmmo = spec.infinite;
+    w->weaponAssetPath = std::string("Assets/Weapons/") + spec.file;
+    if (!g_weaponSourceDir.empty()) {
+        std::string err;
+        if (!LoadWeaponAsset(g_weaponSourceDir / spec.file, *w, &err))
+            STRATA_WARN("template weapon '{}' not cached: {}", spec.file, err);
+    }
+    return w;
+}
+
+bool InstallWeaponAssets(const Project& project, std::string* error) {
+    const fs::Path dst = project.AssetsDir() / "Weapons";
+    fs::CreateDirectories(dst);
+    for (const WeaponSpec* spec : {&kRifleSpec, &kPhysgunSpec, &kShotgunSpec}) {
+        const fs::Path out = dst / spec->file;
+        bool ok = false;
+        if (!g_weaponSourceDir.empty() && fs::Exists(g_weaponSourceDir / spec->file))
+            ok = fs::Copy(g_weaponSourceDir / spec->file, out);
+        if (!ok) {   // sources not found: identity-only definition, defaults for stats
+            STRATA_WARN("Templates/Weapons/{} not found; writing a minimal definition", spec->file);
+            WeaponComponent w;
+            w.printName = spec->printName; w.slot = spec->slot; w.kind = spec->kind;
+            w.viewModelPath = spec->viewModel; w.infiniteAmmo = spec->infinite;
+            ok = SaveWeaponAsset(out, w);
+        }
+        if (!ok) {
+            if (error) *error = std::string("cannot write ") + spec->file;
+            return false;
+        }
+    }
+    return true;
 }
 
 void BuildBasic3D(Scene& s) {
@@ -297,17 +340,9 @@ void BuildFirstPerson(Scene& s) {
     cam->transform.position = {0, 0.36f, -0.55f};
     cam->Get<CameraComponent>()->primary = true;
     AddScript(cam, "Assets/Scripts/fps_camera.lua");
-    auto* weapon = cam->Add<WeaponComponent>();
-    weapon->printName = "Rifle";
-    weapon->viewModelPath = "builtin:viewmodel_rifle";
-    weapon->kind = WeaponKind::Hitscan;
-    auto* physgun = cam->Add<WeaponComponent>();
-    physgun->printName = "Physics Gun";
-    physgun->slot = 2;
-    physgun->kind = WeaponKind::PhysicsGun;
-    physgun->viewModelPath = "builtin:viewmodel_physgun";
-    physgun->infiniteAmmo = true;
-    ConfigureShotgun(cam->Add<WeaponComponent>());
+    AddWeapon(cam, kRifleSpec);
+    AddWeapon(cam, kPhysgunSpec);
+    AddWeapon(cam, kShotgunSpec);
     auto* menuObj = s.CreateObject("Game Menu");
     auto* menu = menuObj->Add<MenuComponent>();
     menu->title = "STRATA ENGINE";
@@ -376,16 +411,9 @@ void BuildTestChamber(Scene& s) {
     cam->Add<CameraComponent>();
     cam->transform.position = {0, 4.5f, 11};
     cam->transform.euler = {-14, 0, 0};
-    auto* demoWeapon = cam->Add<WeaponComponent>();
-    demoWeapon->printName = "Rifle";
-    demoWeapon->viewModelPath = "builtin:viewmodel_rifle";
-    auto* demoPhysgun = cam->Add<WeaponComponent>();
-    demoPhysgun->printName = "Physics Gun";
-    demoPhysgun->slot = 2;
-    demoPhysgun->kind = WeaponKind::PhysicsGun;
-    demoPhysgun->viewModelPath = "builtin:viewmodel_physgun";
-    demoPhysgun->infiniteAmmo = true;
-    ConfigureShotgun(cam->Add<WeaponComponent>());
+    AddWeapon(cam, kRifleSpec);
+    AddWeapon(cam, kPhysgunSpec);
+    AddWeapon(cam, kShotgunSpec);
 
     // Room: floor + three walls (open front so the camera sees in).
     auto* floor = s.CreatePrimitive("plane", "Floor");
@@ -461,6 +489,10 @@ void BuildTestChamber(Scene& s) {
 
 bool PopulateTemplate(const std::string& id, const Project& project, std::string* error) {
     Scene scene;
+    if (id == "first_person" || id == "test_chamber") {
+        if (g_weaponSourceDir.empty()) g_weaponSourceDir = FindWeaponTemplateDir();
+        if (!InstallWeaponAssets(project, error)) return false;
+    }
     if (id == "basic") {
         BuildBasic3D(scene);
     } else if (id == "first_person") {
@@ -523,6 +555,7 @@ bool PopulateTemplate(const std::string& id, const Project& project, std::string
 
 bool ExportTemplates(const fs::Path& dir) {
     bool ok = true;
+    g_weaponSourceDir = FindWeaponTemplateDir(dir);   // dir/Weapons survives the per-template wipe
     for (auto& t : ProjectTemplates()) {
         Project p;
         std::string err;
@@ -533,6 +566,7 @@ bool ExportTemplates(const fs::Path& dir) {
             ok = false;
         } else STRATA_INFO("Exported template '{}' to {}", t.id, out.string());
     }
+    g_weaponSourceDir.clear();
     return ok;
 }
 

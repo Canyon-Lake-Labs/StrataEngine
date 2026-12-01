@@ -3,6 +3,7 @@
 // Strata Engine - Canyon Lake Labs
 // Project browser: folder navigation, import, rename, delete, open scenes.
 #include "Editor/EditorApp.h"
+#include "Assets/WeaponAsset.h"
 #include "Core/Log.h"
 #include <imgui.h>
 #include <misc/cpp/imgui_stdlib.h>
@@ -93,12 +94,22 @@ void EditorApp::DrawBrowser() {
                                                              play == PlayState::Edit && scene.PrimarySelection()))
                 InstantiatePrefab(rel, scene.PrimarySelection());
             if (kind == AssetKind::Script && ImGui::MenuItem("Edit Script")) OpenScriptEditor(e.path);
+            if (kind == AssetKind::Weapon && play == PlayState::Edit && ImGui::MenuItem("Create Weapon Object")) {
+                CreateWeaponFromAsset(rel);
+            }
             GameObject* sel = scene.PrimarySelection();
             if (sel && play == PlayState::Edit && !e.isDirectory) {
                 if (kind == AssetKind::Script && ImGui::MenuItem("Assign To Selected")) {
                     auto* s = sel->Get<ScriptComponent>();
                     if (!s) s = sel->Add<ScriptComponent>();
                     s->scriptPath = rel; MarkEdited();
+                }
+                if (kind == AssetKind::Weapon && ImGui::MenuItem("Assign To Selected")) {
+                    auto* w = sel->Get<WeaponComponent>();
+                    if (!w) w = sel->Add<WeaponComponent>();
+                    w->weaponAssetPath = rel;
+                    ResolveWeaponAsset(*w);
+                    MarkEdited();
                 }
                 if (kind == AssetKind::Mesh && ImGui::MenuItem("Assign To Selected")) {
                     auto* m = sel->Get<MeshRenderer>();
