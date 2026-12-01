@@ -271,6 +271,52 @@ void EditorApp::DrawMisc() {
     }
 }
 
+bool EditorApp::HasUnsavedChanges() const {
+    return sceneModified || editDirty || scriptEditorDirty;
+}
+
+void EditorApp::DrawClosePrompt() {
+    if (!closeConfirm) return;
+    const char* title = "Save before leaving?";
+    if (!ImGui::IsPopupOpen(title)) ImGui::OpenPopup(title);
+    ImGui::SetNextWindowSize(ImVec2(420, 0), ImGuiCond_Always);
+    if (!ImGui::BeginPopupModal(title, nullptr, ImGuiWindowFlags_AlwaysAutoResize)) return;
+    ImGui::TextWrapped("There are unsaved changes in the scene or script editor.");
+    ImGui::Spacing();
+    if (ImGui::Button("Save and Exit", ImVec2(140, 0))) {
+        bool ok = true;
+        if (sceneModified || editDirty) ok = SaveScene();
+        if (ok && scriptEditorDirty) {
+            if (!scriptEditorPath.empty() && fs::WriteText(scriptEditorPath, scriptEditorText)) {
+                scriptEditorDirty = false;
+            } else {
+                ok = false;
+                STRATA_ERROR("Could not save script '{}'", scriptEditorPath);
+            }
+        }
+        if (ok) {
+            closeConfirm = false;
+            closeConfirmed = true;
+            quit = true;
+            ImGui::CloseCurrentPopup();
+        }
+    }
+    ImGui::SameLine();
+    if (ImGui::Button("Discard and Exit", ImVec2(150, 0))) {
+        closeConfirm = false;
+        closeConfirmed = true;
+        quit = true;
+        ImGui::CloseCurrentPopup();
+    }
+    ImGui::SameLine();
+    if (ImGui::Button("Cancel", ImVec2(90, 0))) {
+        closeConfirm = false;
+        closeConfirmed = false;
+        ImGui::CloseCurrentPopup();
+    }
+    ImGui::EndPopup();
+}
+
 void EditorApp::Frame() {
     // Start the ImGui frame first so the current cursor position is available to the
     // gameplay gate. The viewport hover flag is from the previous frame; combining it
@@ -325,6 +371,7 @@ void EditorApp::Frame() {
     DrawCommandPalette();
     DrawScriptEditor();
     DrawMisc();
+    DrawClosePrompt();
     if (showFps) {
         ImGui::SetNextWindowBgAlpha(0.5f);
         ImGui::SetNextWindowPos({ImGui::GetMainViewport()->WorkPos.x + 8, ImGui::GetMainViewport()->WorkPos.y + 44});
@@ -442,12 +489,26 @@ int EditorApp::Run(int argc, char** argv) {
     }
 
     int frame = 0;
-    while (!window.ShouldClose() && !quit) {
+    while (true) {
         window.PollEvents();
+        // Closing the native window must go through the same unsaved-work prompt as File > Exit.
+        if (window.ShouldClose()) {
+            if (HasUnsavedChanges()) {
+                glfwSetWindowShouldClose(window.Handle(), GLFW_FALSE);
+                closeConfirm = true;
+            } else break;
+        }
         Time::Tick();
         Input::BeginFrame();
         Frame();
         Input::EndFrame();
+        if (quit && !closeConfirmed) {
+            if (HasUnsavedChanges()) {
+                quit = false;
+                closeConfirm = true;
+            } else break;
+        }
+        if (quit && closeConfirmed) break;
         bool last = autoQuitFrames >= 0 && frame + 1 >= autoQuitFrames;
         if (last && !shotPath.empty()) {   // capture before the swap so the back buffer is valid
             bool ok = SaveScreenshot(shotPath, window.FramebufferWidth(), window.FramebufferHeight());

@@ -303,8 +303,10 @@ void EditorApp::DrawViewportTools() {
                          ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoScrollbar |
                          ImGuiWindowFlags_NoCollapse;
     if (ImGui::Begin("Viewport Tools", &showViewportTools, f)) {
-        // Stay inside the Viewport rectangle. The tools are not forced above
-        // unrelated editor panels; dragging is clamped to the viewport.
+        // Keep this palette above the Viewport content; it is clamped inside the
+        // viewport so it cannot cover unrelated editor panels.
+        ImGui::BringWindowToDisplayFront(ImGui::GetCurrentWindow());
+        // Stay inside the Viewport rectangle; dragging is clamped to the viewport.
         ImVec2 wp = ImGui::GetWindowPos(), ws = ImGui::GetWindowSize();
         float minX = viewportOrigin[0], minY = viewportOrigin[1];
         float maxX = std::max(minX, viewportOrigin[0] + viewportSize[0] - ws.x);

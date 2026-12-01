@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.7
+- Added a native-window/File > Exit unsaved-work prompt: **Save before leaving?** with Save and Exit, Discard and Exit, and Cancel. It covers scene edits and dirty script-editor text.
+- Viewport Tools is now brought above the Viewport content and clamped to the Viewport rectangle; Scene/Game tabs remain pinned at the top.
+
 ## 0.2.6
 - Added scene-editor Copy/Paste buttons to Viewport Tools and a visible offset for pasted duplicates, so Ctrl+C/Ctrl+V are discoverable and the new object is easy to grab in the Scene Editor.
 

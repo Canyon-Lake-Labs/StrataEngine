@@ -118,6 +118,10 @@ public:
     bool editDirty = false;
     bool sceneModified = false;
     std::string playSnapshot;
+    bool closeConfirm = false;     // window X/Exit with unsaved work
+    bool closeConfirmed = false;   // user confirmed Save/Discard
+    bool HasUnsavedChanges() const;
+    void DrawClosePrompt();
 
     // --- Scene / project operations (EditorScene.cpp)
     void NewScene();

@@ -44,6 +44,7 @@ Tool controls live in a small floating "Viewport Tools" window at the top-left o
 - **Scale** — handles sit at the real face extents of the mesh/collider bounds (including off-center bounds), scaled by world scale. Each ±X/±Y/±Z handle resizes that side alone while the opposite face stays fixed. Hold **Alt** before or during the drag to scale uniformly on all three axes about the pivot; releasing Alt returns to per-face scaling from the same start state. With Snap on, the dragged axis extent snaps and the other axes follow by the same ratio.
 - **Selection** — selected meshes get a smooth orange fresnel rim plus a faint tint. The optional inverted-hull outline is off by default to avoid wire-like edge artifacts. **View > Hide Tooltips** (also in Viewport Tools) hides the "Hold RMB…" viewport hint and editor hover tooltips.
 - **Copy/Paste** — Ctrl+C snapshots the selected roots; Ctrl+V duplicates them with fresh UUIDs, offset by a small visible step so the duplicate is easy to grab. Paste never relocates the original objects. Copy/Paste buttons are in Viewport Tools and Edit menu.
+- **Unsaved work** — closing the window or choosing Exit with an unsaved scene/script shows **Save before leaving?** with Save and Exit, Discard and Exit, and Cancel.
 
 ## UI font
 
@@ -118,7 +119,7 @@ Open a script by double-clicking it in the Project Browser or using **Edit Scrip
 
 ## Console
 
-Toggle with `~`. The console is a normal floating window: drag it by the title bar and resize it from any edge. It never docks. Ctrl+Shift+P opens the command palette. Scene Editor camera look captures the cursor only while RMB is held over the Viewport; releasing RMB restores it. Gameplay input is live only while the running Game View is hovered and focused, so editing panels do not fire the gun or move the player. Commands: help, clear, version, quit, status, scene_list, scene_load, scene_save, object_list, object_create, object_delete, show_fps, r_wireframe, r_vsync, editor_reload. Tab completes, Up/Down recalls history.
+Toggle with `~`. The console is a normal floating window: drag it by the title bar and resize it from any edge. It never docks. Ctrl+Shift+P opens the command palette. Scene Editor camera look captures the cursor only while RMB is held over the Viewport; releasing RMB restores it. Gameplay input is live only while the running Game View is hovered and focused, so editing panels do not fire the gun or move the player. Viewport Tools is brought above viewport content and clamped inside the viewport; the Scene/Game tabs stay pinned at the top of the viewport. Commands: help, clear, version, quit, status, scene_list, scene_load, scene_save, object_list, object_create, object_delete, show_fps, r_wireframe, r_vsync, editor_reload. Tab completes, Up/Down recalls history.
 
 ## Launch flags
 
