@@ -481,6 +481,7 @@ int EditorApp::Run(int argc, char** argv) {
     io.IniFilename = nullptr;
     std::string ini = fs::Join(fs::UserDataDirectory(), "editor_layout.ini").string();
     fs::CreateDirectories(fs::UserDataDirectory());
+    LoadConfig();
     static std::string iniStore = ini;
     io.IniFilename = iniStore.c_str();
     ImGui_ImplGlfw_InitForOpenGL(window.Handle(), true);
@@ -589,6 +590,19 @@ int EditorApp::Run(int argc, char** argv) {
     AudioSystem::Get().Shutdown();
     window.Destroy();
     return 0;
+}
+
+void EditorApp::LoadConfig() {
+    std::string text = fs::ReadText(fs::Join(fs::UserDataDirectory(), "editor.cfg"));
+    size_t p = text.find("arrowLookSpeed=");
+    if (p != std::string::npos) {
+        float v = (float)atof(text.c_str() + p + 15);
+        if (v >= 0.1f && v <= 5.0f) arrowLookSpeed = v;
+    }
+}
+
+void EditorApp::SaveConfig() const {
+    fs::WriteText(fs::Join(fs::UserDataDirectory(), "editor.cfg"), "arrowLookSpeed=" + std::to_string(arrowLookSpeed) + "\n");
 }
 
 } // namespace strata

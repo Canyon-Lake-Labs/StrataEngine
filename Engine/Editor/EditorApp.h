@@ -84,6 +84,9 @@ public:
     bool localSpace = false;
     bool showViewportTools = true;      // floating tool palette over the Viewport
     bool showViewportHelp = true;       // controls hint text in the Viewport
+    float arrowLookSpeed = 1.0f;        // arrow-key camera look speed multiplier (saved in editor.cfg)
+    void LoadConfig();
+    void SaveConfig() const;
     bool hideTooltips = false;          // hide editor hover tooltips and viewport hints
     bool resetViewportToolsPos = false;
     bool viewportVisible = false, viewportSceneMode = false;   // set by DrawViewport each frame

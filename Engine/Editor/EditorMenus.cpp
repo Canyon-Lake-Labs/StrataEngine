@@ -386,6 +386,8 @@ void EditorApp::DrawViewportTools() {
         if (ImGui::Checkbox("Hide Tooltips", &hideTooltips) && hideTooltips) showViewportHelp = false;
         ImGui::SameLine();
         ImGui::Checkbox("Help", &showViewportHelp);
+        ImGui::SetNextItemWidth(120);
+        if (ImGui::SliderFloat("Arrow look speed", &arrowLookSpeed, 0.1f, 5.0f, "%.1fx")) SaveConfig();
         if (!hideTooltips) ImGui::TextDisabled("Alt: uniform scale");
     }
     ImGui::End();

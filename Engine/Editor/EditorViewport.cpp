@@ -264,7 +264,7 @@ void EditorApp::DrawViewport() {
             if (ImGui::IsKeyDown(ImGuiKey_DownArrow)) ly += 1;
             if ((lx || ly) && viewMode == 0) {
                 float dt = std::min(io.DeltaTime, 0.05f);
-                float rate = 360.0f * (io.KeyShift ? 2.0f : 1.0f) * dt;   // pixels-equivalent of mouse look
+                float rate = 360.0f * arrowLookSpeed * (io.KeyShift ? 2.0f : 1.0f) * dt;   // pixels-equivalent of mouse look
                 fly.Look(lx * rate, ly * rate);
             }
         }
