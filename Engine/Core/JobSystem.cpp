@@ -14,6 +14,10 @@ JobSystem& JobSystem::Get() {
 void JobSystem::Initialize(uint32_t threadCount) {
     if (m_running) return;
     m_running = true;
+#ifdef __EMSCRIPTEN__
+    m_threadCount = 0;   // no worker threads on the web build; jobs run inline in Submit()
+    return;
+#endif
     if (threadCount == 0) {
         threadCount = std::max(1u, std::thread::hardware_concurrency() - 1);
     }
@@ -39,6 +43,10 @@ void JobSystem::Shutdown() {
 std::future<void> JobSystem::Submit(std::function<void()> job) {
     auto task = std::make_shared<std::packaged_task<void()>>(std::move(job));
     auto fut = task->get_future();
+#ifdef __EMSCRIPTEN__
+    (*task)();
+    return fut;
+#endif
     {
         std::lock_guard<std::mutex> lock(m_mutex);
         m_jobs.push([task] { (*task)(); });

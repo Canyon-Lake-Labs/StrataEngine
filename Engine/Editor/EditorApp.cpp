@@ -9,6 +9,11 @@
 #include "Core/UiFont.h"
 #include "Platform/Input.h"
 #include <glad/gl.h>
+#ifdef __EMSCRIPTEN__
+#include <emscripten.h>
+#include <emscripten/html5.h>
+#include <imgui_internal.h>
+#endif
 #include <GLFW/glfw3.h>
 #include <imgui.h>
 #include <imgui_internal.h>
@@ -52,6 +57,8 @@ bool HaveTool(const char* name) {
 bool EditorApp::NativeDialogAvailable() {
 #if defined(_WIN32)
     return true;
+#elif defined(__EMSCRIPTEN__)
+    return false;   // no native dialogs in the browser; paths are typed in the UI
 #else
     static int cached = -1;
     if (cached < 0) cached = (HaveTool("zenity") || HaveTool("kdialog")) ? 1 : 0;
@@ -104,7 +111,10 @@ std::string EditorApp::NativeDialog(bool save, bool folder, const std::string& t
     BOOL ok = save ? GetSaveFileNameW(&ofn) : GetOpenFileNameW(&ofn);
     return ok ? narrow(path) : std::string();
 #else
-    if (!NativeDialogAvailable()) { STRATA_WARN("No native file dialog (zenity/kdialog) installed"); return ""; }
+    if (!NativeDialogAvailable()) { STRATA_WARN("No native file dialog available"); return ""; }
+#ifdef __EMSCRIPTEN__
+    return "";
+#else
     std::string cmd;
     if (HaveTool("zenity")) {
         cmd = "zenity --file-selection --title='" + title + "'";
@@ -115,6 +125,7 @@ std::string EditorApp::NativeDialog(bool save, bool folder, const std::string& t
         cmd += folder ? "--getexistingdirectory ." : save ? "--getsavefilename ." : "--getopenfilename .";
     }
     return RunCapture(cmd + " 2>/dev/null");
+#endif
 #endif
 }
 
@@ -460,7 +471,11 @@ int EditorApp::Run(int argc, char** argv) {
     static std::string iniStore = ini;
     io.IniFilename = iniStore.c_str();
     ImGui_ImplGlfw_InitForOpenGL(window.Handle(), true);
+    #ifdef __EMSCRIPTEN__
+    ImGui_ImplOpenGL3_Init("#version 300 es");
+#else
     ImGui_ImplOpenGL3_Init("#version 330");
+#endif
     ApplyTheme();
 
     if (!renderer.Initialize()) { STRATA_FATAL("Renderer initialisation failed"); return 1; }
@@ -489,14 +504,25 @@ int EditorApp::Run(int argc, char** argv) {
     }
 
     int frame = 0;
-    while (true) {
+    // One iteration of the main loop; returns false when the editor should exit.
+    auto step = [&]() -> bool {
+#ifdef __EMSCRIPTEN__
+        {   // Keep the GLFW window (and so mouse coordinates) matched to the page size.
+            double cw = 0, ch = 0;
+            emscripten_get_element_css_size("#canvas", &cw, &ch);
+            int ww = 0, wh = 0;
+            glfwGetWindowSize(window.Handle(), &ww, &wh);
+            if (cw > 0 && ch > 0 && ((int)cw != ww || (int)ch != wh))
+                glfwSetWindowSize(window.Handle(), (int)cw, (int)ch);
+        }
+#endif
         window.PollEvents();
         // Closing the native window must go through the same unsaved-work prompt as File > Exit.
         if (window.ShouldClose()) {
             if (HasUnsavedChanges()) {
                 glfwSetWindowShouldClose(window.Handle(), GLFW_FALSE);
                 closeConfirm = true;
-            } else break;
+            } else return false;
         }
         Time::Tick();
         Input::BeginFrame();
@@ -506,17 +532,25 @@ int EditorApp::Run(int argc, char** argv) {
             if (HasUnsavedChanges()) {
                 quit = false;
                 closeConfirm = true;
-            } else break;
+            } else return false;
         }
-        if (quit && closeConfirmed) break;
+        if (quit && closeConfirmed) return false;
         bool last = autoQuitFrames >= 0 && frame + 1 >= autoQuitFrames;
         if (last && !shotPath.empty()) {   // capture before the swap so the back buffer is valid
             bool ok = SaveScreenshot(shotPath, window.FramebufferWidth(), window.FramebufferHeight());
             STRATA_INFO("Screenshot {}: {}", ok ? "written" : "FAILED", shotPath);
         }
         window.SwapBuffers();
-        if (autoQuitFrames >= 0 && ++frame >= autoQuitFrames) break;
-    }
+        if (autoQuitFrames >= 0 && ++frame >= autoQuitFrames) return false;
+        return true;
+    };
+#ifdef __EMSCRIPTEN__
+    // The browser owns the loop; it never returns (shutdown happens when the tab closes).
+    static auto stepRef = step;
+    emscripten_set_main_loop_arg([](void*) { if (!stepRef()) emscripten_cancel_main_loop(); }, nullptr, 0, 1);
+#else
+    while (step()) {}
+#endif
 
     if (play != PlayState::Edit) Stop();
     ImGui_ImplOpenGL3_Shutdown();

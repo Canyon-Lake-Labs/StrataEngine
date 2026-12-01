@@ -52,7 +52,7 @@ set(GLFW_INSTALL OFF CACHE BOOL "" FORCE)
 set(GLFW_BUILD_WAYLAND OFF CACHE BOOL "" FORCE)
 if(STRATA_USE_SYSTEM_GLFW)
   find_package(glfw3 3.3 REQUIRED)
-else()
+elseif(NOT EMSCRIPTEN)
   add_subdirectory(third_party/glfw EXCLUDE_FROM_ALL)
 endif()
 
@@ -69,10 +69,22 @@ target_include_directories(strata_imgui PUBLIC
   third_party/imgui
   third_party/imgui/backends
 )
-target_link_libraries(strata_imgui PUBLIC glfw)
+if(EMSCRIPTEN)
+  target_include_directories(strata_imgui PUBLIC third_party/imgui)
+else()
+  target_link_libraries(strata_imgui PUBLIC glfw)
+endif()
 target_compile_definitions(strata_imgui PUBLIC IMGUI_DEFINE_MATH_OPERATORS)
-add_library(strata_glad STATIC third_party/glad/src/gl.c)
-target_include_directories(strata_glad PUBLIC third_party/glad/include)
+if(EMSCRIPTEN)
+  # WebGL2: GLES3 headers via a small shim instead of the glad loader.
+  add_library(strata_glad INTERFACE)
+  target_include_directories(strata_glad INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/Engine/Platform/web)
+  target_compile_definitions(strata_imgui PUBLIC IMGUI_IMPL_OPENGL_ES3)
+  target_compile_options(strata_imgui PUBLIC -sUSE_GLFW=3)
+else()
+  add_library(strata_glad STATIC third_party/glad/src/gl.c)
+  target_include_directories(strata_glad PUBLIC third_party/glad/include)
+endif()
 
 add_library(strata_lua STATIC
   third_party/lua/lapi.c third_party/lua/lauxlib.c third_party/lua/lbaselib.c
@@ -117,12 +129,18 @@ target_include_directories(strata_engine PUBLIC
   ${CMAKE_CURRENT_SOURCE_DIR}
   Engine
 )
-target_link_libraries(strata_engine PUBLIC strata_imgui strata_glad strata_lua glfw)
+if(EMSCRIPTEN)
+  target_link_libraries(strata_engine PUBLIC strata_imgui strata_glad strata_lua)
+else()
+  target_link_libraries(strata_engine PUBLIC strata_imgui strata_glad strata_lua glfw)
+endif()
 target_compile_definitions(strata_engine PUBLIC
   STRATA_VERSION="${PROJECT_VERSION}"
   GLFW_INCLUDE_NONE
 )
-if(WIN32)
+if(EMSCRIPTEN)
+  target_compile_definitions(strata_engine PRIVATE STRATA_PLATFORM_LINUX=1 STRATA_PLATFORM_WEB=1)
+elseif(WIN32)
   target_compile_definitions(strata_engine PRIVATE STRATA_PLATFORM_WINDOWS=1)
   target_link_libraries(strata_engine PUBLIC opengl32 ws2_32 winmm shell32 ole32 comdlg32 winhttp)
 else()
@@ -146,6 +164,19 @@ add_executable(StrataEditor Engine/App/EditorMain.cpp)
 target_link_libraries(StrataEditor PRIVATE strata_engine)
 set_target_properties(StrataEditor PROPERTIES OUTPUT_NAME "StrataEditor")
 
+if(EMSCRIPTEN)
+  # Web build: the editor only, packaged as index.html + wasm + data.
+  target_link_options(StrataEditor PRIVATE
+    -sUSE_GLFW=3 -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2 -sFULL_ES3=1
+    -sALLOW_MEMORY_GROWTH=1 -sINITIAL_MEMORY=268435456 -sSTACK_SIZE=2097152
+    -sEXIT_RUNTIME=0 -sFORCE_FILESYSTEM=1 -lidbfs.js -fexceptions
+    "SHELL:--pre-js ${CMAKE_CURRENT_SOURCE_DIR}/Engine/Platform/web/persist.js"
+    "SHELL:--preload-file ${CMAKE_CURRENT_SOURCE_DIR}/Resources@/Resources"
+    "SHELL:--preload-file ${CMAKE_CURRENT_SOURCE_DIR}/Templates@/Templates"
+    "SHELL:--shell-file ${CMAKE_CURRENT_SOURCE_DIR}/Engine/Platform/web/shell.html")
+  target_compile_options(strata_engine PUBLIC -fexceptions -sUSE_GLFW=3)
+  set_target_properties(StrataEditor PROPERTIES SUFFIX ".html")
+else()
 add_executable(StrataHub Engine/App/HubMain.cpp)
 target_link_libraries(StrataHub PRIVATE strata_engine)
 set_target_properties(StrataHub PROPERTIES OUTPUT_NAME "StrataHub")
@@ -154,6 +185,7 @@ if(STRATA_BUILD_PLAYER)
   add_executable(StrataPlayer Engine/App/PlayerMain.cpp)
   target_link_libraries(StrataPlayer PRIVATE strata_engine)
   set_target_properties(StrataPlayer PROPERTIES OUTPUT_NAME "StrataPlayer")
+endif()
 endif()
 
 # ---------------------------------------------------------------------------
@@ -214,8 +246,12 @@ endif()
 # ---------------------------------------------------------------------------
 # Install
 # ---------------------------------------------------------------------------
+if(EMSCRIPTEN)
+  install(TARGETS StrataEditor RUNTIME DESTINATION .)
+else()
 install(TARGETS StrataEditor StrataHub RUNTIME DESTINATION .)
-if(STRATA_BUILD_PLAYER)
+endif()
+if(STRATA_BUILD_PLAYER AND NOT EMSCRIPTEN)
   install(TARGETS StrataPlayer RUNTIME DESTINATION .)
 endif()
 install(DIRECTORY Resources DESTINATION . OPTIONAL)
@@ -223,6 +259,7 @@ install(DIRECTORY Templates DESTINATION . OPTIONAL)
 install(FILES README.md LICENSE LICENSE-NOTICES.md THIRD-PARTY-LICENSES.md NOTICE.md TRADEMARK.md COPYRIGHT.md DESTINATION . OPTIONAL)
 
 # Copy runtime resources next to binaries for development runs.
+if(NOT EMSCRIPTEN)
 add_custom_command(TARGET StrataEditor POST_BUILD
   COMMAND ${CMAKE_COMMAND} -E copy_directory
     "${CMAKE_CURRENT_SOURCE_DIR}/Resources" "$<TARGET_FILE_DIR:StrataEditor>/Resources"
@@ -230,6 +267,7 @@ add_custom_command(TARGET StrataEditor POST_BUILD
     "${CMAKE_CURRENT_SOURCE_DIR}/Templates" "$<TARGET_FILE_DIR:StrataEditor>/Templates"
   VERBATIM
 )
+endif()
 
 # ---------------------------------------------------------------------------
 # Windows installer (NSIS via CPack)

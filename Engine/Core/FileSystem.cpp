@@ -157,7 +157,9 @@ bool SetExecutable(const Path& p) {
 }
 
 Path ExecutableDirectory() {
-#ifdef _WIN32
+#ifdef __EMSCRIPTEN__
+    return Path("/");   // Resources/ and Templates/ are preloaded at the virtual FS root
+#elif defined(_WIN32)
     char buf[MAX_PATH];
     DWORD n = GetModuleFileNameA(nullptr, buf, MAX_PATH);
     return Path(std::string(buf, n)).parent_path();
@@ -170,7 +172,9 @@ Path ExecutableDirectory() {
 }
 
 Path UserDataDirectory(const std::string& appName) {
-#ifdef _WIN32
+#ifdef __EMSCRIPTEN__
+    return Path("/persist") / appName;   // IDBFS mount: stored in the browser's IndexedDB
+#elif defined(_WIN32)
     char buf[MAX_PATH];
     if (SUCCEEDED(SHGetFolderPathA(nullptr, CSIDL_APPDATA, nullptr, 0, buf))) return Path(buf) / appName;
     return Path(".") / appName;

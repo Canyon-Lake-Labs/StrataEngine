@@ -48,11 +48,13 @@ void EditorApp::DrawProjectManager() {
     ImGui::TextUnformatted("Open project file (.strataproj)");
     ImGui::SetNextItemWidth(-130);
     ImGui::InputText("##open", m_pmOpen, sizeof(m_pmOpen));
+#ifndef __EMSCRIPTEN__
     ImGui::SameLine();
     if (ImGui::Button("Browse...")) {
         std::string f = NativeDialog(false, false, "Open Strata project");
         if (!f.empty()) std::strncpy(m_pmOpen, f.c_str(), sizeof(m_pmOpen) - 1);
     }
+#endif
     ImGui::SameLine();
     if (ImGui::Button("Open") && m_pmOpen[0]) {
         if (!OpenProject(m_pmOpen)) m_pmError = std::string("Could not open ") + m_pmOpen;
@@ -73,11 +75,13 @@ void EditorApp::DrawProjectManager() {
     ImGui::InputText("Name", m_pmName, sizeof(m_pmName));
     ImGui::SetNextItemWidth(-130);
     ImGui::InputText("Folder", m_pmDir, sizeof(m_pmDir));
+#ifndef __EMSCRIPTEN__
     ImGui::SameLine();
     if (ImGui::Button("Choose...")) {
         std::string d = NativeDialog(false, true, "Project parent folder");
         if (!d.empty()) std::strncpy(m_pmDir, d.c_str(), sizeof(m_pmDir) - 1);
     }
+#endif
     if (ImGui::Button("Create Project", {160, 0})) {
         if (!m_pmName[0]) m_pmError = "Enter a project name";
         else if (m_pmTemplate < 0 || m_pmTemplate >= (int)templates.size()) m_pmError = "Select a template";
@@ -87,7 +91,9 @@ void EditorApp::DrawProjectManager() {
     }
     ImGui::Columns(1);
     if (!m_pmError.empty()) ImGui::TextColored({1, 0.4f, 0.4f, 1}, "%s", m_pmError.c_str());
+#ifndef __EMSCRIPTEN__
     if (!NativeDialogAvailable()) ImGui::TextDisabled("No native file dialog found (zenity/kdialog); type paths manually.");
+#endif
     ImGui::End();
 }
 

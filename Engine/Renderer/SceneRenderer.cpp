@@ -421,7 +421,9 @@ void SceneRenderer::PostProcess(Framebuffer& target, const RenderSettings& rs) {
     glBindVertexArray(m_emptyVao);
     glDrawArrays(GL_TRIANGLES, 0, 3);
     glBindVertexArray(0);
-    glActiveTexture(GL_TEXTURE0);
+    // Leave no render-target texture bound: WebGL rejects draws into a framebuffer whose
+    // attachment is still bound to any texture unit (feedback loop), unlike desktop GL.
+    for (int u = 2; u >= 0; --u) { glActiveTexture(GL_TEXTURE0 + u); glBindTexture(GL_TEXTURE_2D, 0); }
     glEnable(GL_DEPTH_TEST);
     glDepthMask(GL_TRUE);
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
@@ -430,6 +432,11 @@ void SceneRenderer::PostProcess(Framebuffer& target, const RenderSettings& rs) {
 void SceneRenderer::Render(Scene& scene, const Camera& cam, Framebuffer& target, const RenderSettings& rs) {
     if (!m_ready) return;
     m_drawCalls = 0;
+#ifdef __EMSCRIPTEN__
+    // ImGui leaves the previous frame's viewport texture bound; WebGL rejects draws into a
+    // framebuffer whose attachment is still bound to a texture unit.
+    for (int u = 3; u >= 0; --u) { glActiveTexture(GL_TEXTURE0 + u); glBindTexture(GL_TEXTURE_2D, 0); }
+#endif
 
     // Gather lights.
     struct L { int type; Vec3 pos, dir, color; float range, spotCos, spotAngle; bool shadow; };

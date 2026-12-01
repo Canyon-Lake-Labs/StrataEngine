@@ -7,6 +7,9 @@
 #include "Core/FileSystem.h"
 
 #include <glad/gl.h>
+#ifdef __EMSCRIPTEN__
+#include <emscripten/html5.h>
+#endif
 #include <GLFW/glfw3.h>
 #include <vector>
 #include <cstring>
@@ -25,10 +28,16 @@ bool Window::InitializePlatform() {
         STRATA_FATAL("Failed to initialize GLFW platform layer");
         return false;
     }
+#ifdef __EMSCRIPTEN__
+    glfwWindowHint(GLFW_CLIENT_API, GLFW_OPENGL_ES_API);
+    glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
+    glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 0);
+#else
     glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
     glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
     glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
     glfwWindowHint(GLFW_OPENGL_FORWARD_COMPAT, GLFW_TRUE);
+#endif
     glfwWindowHint(GLFW_SAMPLES, 4);
     glfwWindowHint(GLFW_SCALE_TO_MONITOR, GLFW_TRUE);
     g_platformInitialized = true;
@@ -55,10 +64,16 @@ bool Window::Create(const WindowDesc& desc) {
     m_vsync = desc.vsync;
 
     glfwDefaultWindowHints();
+#ifdef __EMSCRIPTEN__
+    glfwWindowHint(GLFW_CLIENT_API, GLFW_OPENGL_ES_API);
+    glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
+    glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 0);
+#else
     glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
     glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
     glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
     glfwWindowHint(GLFW_OPENGL_FORWARD_COMPAT, GLFW_TRUE);
+#endif
     glfwWindowHint(GLFW_SAMPLES, desc.samples);
     glfwWindowHint(GLFW_RESIZABLE, desc.resizable ? GLFW_TRUE : GLFW_FALSE);
     glfwWindowHint(GLFW_MAXIMIZED, desc.maximized ? GLFW_TRUE : GLFW_FALSE);
@@ -77,11 +92,17 @@ bool Window::Create(const WindowDesc& desc) {
     glfwSetWindowUserPointer(m_window, this);
     glfwMakeContextCurrent(m_window);
 
+#ifdef __EMSCRIPTEN__
+    int version = 30;   // WebGL2; functions are linked directly
+    emscripten_webgl_enable_extension(emscripten_webgl_get_current_context(), "EXT_color_buffer_float");
+    emscripten_webgl_enable_extension(emscripten_webgl_get_current_context(), "OES_texture_float_linear");
+#else
     int version = gladLoadGL(glfwGetProcAddress);
     if (!version) {
         STRATA_FATAL("Failed to load OpenGL functions");
         return false;
     }
+#endif
     STRATA_INFO("OpenGL {}.{} loaded", GLAD_VERSION_MAJOR(version), GLAD_VERSION_MINOR(version));
     STRATA_INFO("Renderer: {}", (const char*)glGetString(GL_RENDERER));
     STRATA_INFO("Graphics driver: {}", (const char*)glGetString(GL_VERSION));
@@ -99,6 +120,7 @@ bool Window::Create(const WindowDesc& desc) {
 
     Input::Attach(this);
 
+#ifndef __EMSCRIPTEN__
     // Window icon: Resources/Branding/strata-icon-32.png when present (editor build copies
     // Resources next to the binary); otherwise a runtime fallback with the same geometry.
     {
@@ -149,6 +171,7 @@ bool Window::Create(const WindowDesc& desc) {
         if (png) stbi_image_free(png);
         STRATA_INFO("Window icon: {}", png ? "Resources/Branding/strata-icon-32.png" : "built-in fallback");
     }
+#endif
 
     STRATA_INFO("Window created: {}x{} (framebuffer {}x{}, scale {:.2f})", m_width, m_height, m_fbWidth, m_fbHeight, m_contentScale);
     return true;

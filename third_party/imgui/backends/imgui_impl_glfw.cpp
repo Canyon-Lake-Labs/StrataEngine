@@ -938,7 +938,7 @@ static void ImGui_ImplGlfw_UpdateMouseData()
         ImGuiViewport* viewport = platform_io.Viewports[n];
         GLFWwindow* window = (GLFWwindow*)viewport->PlatformHandle;
 
-#ifdef EMSCRIPTEN_USE_EMBEDDED_GLFW3
+#if defined(EMSCRIPTEN_USE_EMBEDDED_GLFW3) || defined(__EMSCRIPTEN__) // legacy emscripten GLFW never reports GLFW_FOCUSED
         const bool is_window_focused = true;
 #else
         const bool is_window_focused = glfwGetWindowAttrib(window, GLFW_FOCUSED) != 0;

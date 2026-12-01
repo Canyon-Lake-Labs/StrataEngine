@@ -8,7 +8,25 @@
 
 namespace strata {
 
-static unsigned int CompileStage(unsigned int type, const std::string& src, const std::string& name) {
+#ifdef __EMSCRIPTEN__
+// Desktop GLSL 330 core -> WebGL2 GLSL ES 3.00.
+static std::string ToGlsl300Es(const std::string& src) {
+    const std::string tag = "#version 330 core";
+    size_t pos = src.find(tag);
+    if (pos == std::string::npos) return src;
+    std::string out = src;
+    out.replace(pos, tag.size(),
+        "#version 300 es\nprecision highp float;\nprecision highp int;\nprecision highp sampler2D;\n");
+    return out;
+}
+#endif
+
+static unsigned int CompileStage(unsigned int type, const std::string& srcIn, const std::string& name) {
+#ifdef __EMSCRIPTEN__
+    const std::string src = ToGlsl300Es(srcIn);
+#else
+    const std::string& src = srcIn;
+#endif
     unsigned int s = glCreateShader(type);
     const char* c = src.c_str();
     glShaderSource(s, 1, &c, nullptr);
