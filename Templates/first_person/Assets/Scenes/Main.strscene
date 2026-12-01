@@ -20,7 +20,7 @@
           "type": "Light"
         }
       ],
-      "id": "b8c8363d8ae12be5",
+      "id": "a9e05afe087f9905",
       "layer": 0,
       "name": "Sun",
       "parent": "",
@@ -102,7 +102,7 @@
           "useGravity": true
         }
       ],
-      "id": "391e178e756abcef",
+      "id": "df715ac1df65e82b",
       "layer": 0,
       "name": "Start Platform",
       "parent": "",
@@ -189,7 +189,7 @@
           "type": "Script"
         }
       ],
-      "id": "d0c8b139572eae14",
+      "id": "3d035a64d0e6fa2d",
       "layer": 0,
       "name": "Player",
       "parent": "",
@@ -364,14 +364,14 @@
           "worldModel": ""
         }
       ],
-      "id": "e88bf262ded2f863",
+      "id": "676a88d1af0e65a7",
       "layer": 0,
       "name": "Main Camera",
-      "parent": "d0c8b139572eae14",
+      "parent": "3d035a64d0e6fa2d",
       "position": [
         0.0,
-        1.5,
-        0.0
+        0.36000001430511475,
+        -0.550000011920929
       ],
       "rotation": [
         0.0,
@@ -442,7 +442,7 @@
           "useGravity": true
         }
       ],
-      "id": "fc6a5e7d4d3c0e56",
+      "id": "74fc9c2736ecb385",
       "layer": 0,
       "name": "Cube",
       "parent": "",
@@ -520,7 +520,7 @@
           "useGravity": true
         }
       ],
-      "id": "a18e13eefd6127ba",
+      "id": "abc8c5da3e98d264",
       "layer": 0,
       "name": "Sphere",
       "parent": "",
@@ -557,7 +557,7 @@
           "useDefault": true
         }
       ],
-      "id": "1a0d78c8283d94ab",
+      "id": "7b0a5e97dabb0bbf",
       "layer": 0,
       "name": "Game Menu",
       "parent": "",

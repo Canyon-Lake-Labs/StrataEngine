@@ -8,6 +8,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <sstream>
+#include <array>
 #include <string>
 
 #if defined(_WIN32)
@@ -33,8 +34,22 @@ namespace {
 
 std::string NormalizeVersion(std::string v) {
     while (!v.empty() && (v[0] == 'v' || v[0] == 'V')) v.erase(v.begin());
-    while (!v.empty() && v.back() == ' ') v.pop_back();
+    while (!v.empty() && (v.back() == ' ' || v.back() == '\r' || v.back() == '\n')) v.pop_back();
     return v;
+}
+
+bool IsNewerVersion(const std::string& candidate, const std::string& current) {
+    auto parse = [](const std::string& s) {
+        int major = 0, minor = 0, patch = 0;
+        char tail = 0;
+        std::sscanf(s.c_str(), "%d.%d.%d%c", &major, &minor, &patch, &tail);
+        return std::array<int, 3>{major, minor, patch};
+    };
+    auto a = parse(candidate), b = parse(current);
+    for (int i = 0; i < 3; ++i) {
+        if (a[i] != b[i]) return a[i] > b[i];
+    }
+    return false;
 }
 
 #if defined(_WIN32)
@@ -150,9 +165,15 @@ std::string HttpGet(const std::string& host, const std::string& path) {
         size_t headerEnd = raw.find("\r\n\r\n");
         if (headerEnd != std::string::npos) {
             std::string headers = Lower(raw.substr(0, headerEnd));
-            body = raw.substr(headerEnd + 4);
-            if (headers.find("transfer-encoding: chunked") != std::string::npos)
-                body = DecodeChunked(body);
+            size_t statusSpace = headers.find(' ');
+            int status = statusSpace == std::string::npos ? 0 : std::atoi(headers.c_str() + statusSpace + 1);
+            if (status < 200 || status >= 300) {
+                body.clear();
+            } else {
+                body = raw.substr(headerEnd + 4);
+                if (headers.find("transfer-encoding: chunked") != std::string::npos)
+                    body = DecodeChunked(body);
+            }
         }
     }
     SSL_shutdown(ssl);
@@ -193,7 +214,7 @@ UpdateInfo CheckForUpdates() {
         return info;
     }
     info.ok = true;
-    info.available = info.latest != NormalizeVersion(info.current);
+    info.available = IsNewerVersion(info.latest, NormalizeVersion(info.current));
     return info;
 }
 

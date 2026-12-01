@@ -213,6 +213,7 @@ void EditorApp::Frame() {
         std::string nextScene;
         if (runtime.ConsumeRequestedScene(nextScene)) {
             Stop();
+            if (sceneModified) SaveScene();
             if (OpenScene(nextScene)) Play();
             else STRATA_ERROR("Chapter scene load failed: {}", nextScene);
         }

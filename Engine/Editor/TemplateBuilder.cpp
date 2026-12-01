@@ -263,7 +263,7 @@ void BuildFirstPerson(Scene& s) {
 
     auto* cam = MakeCamera(s, "Main Camera", {0, 1.5f, 0});
     s.SetParent(cam, player);
-    cam->transform.position = {0, 1.5f, 0};
+    cam->transform.position = {0, 0.36f, -0.55f};
     cam->Get<CameraComponent>()->primary = true;
     AddScript(cam, "Assets/Scripts/fps_camera.lua");
     auto* weapon = cam->Add<WeaponComponent>();

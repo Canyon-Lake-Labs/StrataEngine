@@ -128,6 +128,10 @@ void Runtime::Start(Scene& scene) {
             break;
         }
     }
+    if (auto* player = scene.Find("Player")) {
+        Vec3 start(scene.settings.chapterStartX, scene.settings.chapterStartY, scene.settings.chapterStartZ);
+        if (LengthSq(start) > 1e-6f) player->transform.position = start;
+    }
     m_physics.Reset();
     for (auto& o : scene.Objects())
         if (auto* rb = o->Get<Rigidbody>()) rb->velocity = {};

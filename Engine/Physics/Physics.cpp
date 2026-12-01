@@ -136,7 +136,8 @@ void PhysicsWorld::Step(Scene& scene, float dt) {
             b.shape = Shape::Sphere; b.trigger = sc->isTrigger;
         } else if (auto* mc = o->Get<MeshCollider>()) {
             if (!mc->enabled) continue;
-            b.shape = Shape::Box; b.trigger = mc->isTrigger;
+            b.shape = (mc->meshPath == "builtin:sphere") ? Shape::Sphere : Shape::Box;
+            b.trigger = mc->isTrigger;
         } else continue;
         if (b.rb) {
             b.mask = b.rb->collisionMask;
@@ -311,7 +312,8 @@ bool PhysicsWorld::Raycast(const Scene& scene, const Ray& ray, float maxDist, Ra
             Mat4 inv = o->transform.WorldMatrix().Inverse();
             Ray local(inv.TransformPoint(ray.origin), inv.TransformDir(ray.direction));
             float localT = 0;
-            if (mesh && mesh->Raycast(local, localT)) {
+            if (mesh) {
+                if (!mesh->Raycast(local, localT)) continue;
                 t = Length(o->transform.WorldMatrix().TransformPoint(local.At(localT)) - ray.origin);
             } else {
                 float tn, tf;
