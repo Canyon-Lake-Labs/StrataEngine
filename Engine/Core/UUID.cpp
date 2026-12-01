@@ -5,6 +5,7 @@
 #include <random>
 #include <mutex>
 #include <cstdio>
+#include <chrono>
 
 namespace strata {
 
