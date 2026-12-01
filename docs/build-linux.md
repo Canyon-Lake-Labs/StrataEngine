@@ -16,7 +16,7 @@ After a successful Linux build:
 ./Scripts/package-linux.sh
 ```
 
-This creates `dist/linux/StrataEngine-0.1.0-linux-x86_64.tar.gz` containing the
+This creates `dist/linux/StrataEngine-0.2.0-linux-x86_64.tar.gz` containing the
 native `StrataEditor`, `StrataPlayer`, templates, resources, docs, and launcher.
 It is a portable tarball, not an AppImage. The app uses the system OpenGL, X11
 and OpenAL runtime libraries; it does not bundle those system libraries.

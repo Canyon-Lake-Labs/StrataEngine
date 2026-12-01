@@ -16,7 +16,7 @@ void DrawGameMenu(Runtime& runtime, Scene& scene, MenuAction& action) {
     ImGuiViewport* vp = ImGui::GetMainViewport();
     ImVec2 center(vp->WorkPos.x + vp->WorkSize.x * 0.5f, vp->WorkPos.y + vp->WorkSize.y * 0.5f);
     ImGui::SetNextWindowPos(center, ImGuiCond_Always, ImVec2(0.5f, 0.5f));
-    ImGui::SetNextWindowSize(ImVec2(460, 0), ImGuiCond_Always);
+    ImGui::SetNextWindowSize(ImVec2(560, 0), ImGuiCond_Always);
     ImGui::SetNextWindowBgAlpha(0.96f);
     ImGuiWindowFlags flags = ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize |
                              ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings |
@@ -28,9 +28,9 @@ void DrawGameMenu(Runtime& runtime, Scene& scene, MenuAction& action) {
     ImGui::Begin("##StrataGameMenu", nullptr, flags);
 
     const char* title = menu->title.empty() ? "STRATA ENGINE" : menu->title.c_str();
-    ImGui::PushFont(nullptr);
+    ImGui::SetWindowFontScale(1.55f);
     ImGui::TextColored(ImVec4(0.95f, 0.55f, 0.18f, 1), "%s", title);
-    ImGui::PopFont();
+    ImGui::SetWindowFontScale(1.0f);
     if (!menu->subtitle.empty())
         ImGui::TextDisabled("%s", menu->subtitle.c_str());
     ImGui::Separator();
@@ -56,8 +56,17 @@ void DrawGameMenu(Runtime& runtime, Scene& scene, MenuAction& action) {
         }
     }
     if (!drewCustom) {
+        if (ImGui::Button("New Game", ImVec2(-1, 34))) { action.restart = true; runtime.SetMenuOpen(false); }
         if (ImGui::Button("Resume", ImVec2(-1, 34))) runtime.SetMenuOpen(false);
         if (ImGui::Button("Quit", ImVec2(-1, 30))) action.quit = true;
+    }
+
+    if (!menu->chapters.empty()) {
+        ImGui::Spacing();
+        ImGui::TextColored(ImVec4(0.95f, 0.55f, 0.18f, 1), "CHAPTERS");
+        for (const auto& b : menu->chapters) {
+            if (ImGui::Button(b.label.c_str(), ImVec2(-1, 28))) activate(b);
+        }
     }
 
     if (!menu->customScriptPath.empty()) {
@@ -65,7 +74,8 @@ void DrawGameMenu(Runtime& runtime, Scene& scene, MenuAction& action) {
         ImGui::TextDisabled("Menu script: %s", menu->customScriptPath.c_str());
     }
     ImGui::Spacing();
-    ImGui::TextDisabled("Esc to resume");
+    ImGui::Separator();
+    ImGui::TextDisabled("STRATA ENGINE  |  Canyon Lake Labs  |  Esc to resume");
     ImGui::End();
     ImGui::PopStyleColor(4);
     (void)scene;

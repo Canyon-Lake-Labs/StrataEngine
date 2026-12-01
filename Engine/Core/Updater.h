@@ -19,7 +19,7 @@ struct UpdateInfo {
 };
 
 // Checks the public GitHub release endpoint. Uses curl or wget on Linux and
-// PowerShell on Windows. Network access is optional; failure is reported, not fatal.
+// WinHTTP on Windows and OpenSSL sockets on Linux. Network access is optional; failure is not fatal.
 UpdateInfo CheckForUpdates();
 bool OpenUpdateUrl(const std::string& url);
 std::string CurrentVersion();

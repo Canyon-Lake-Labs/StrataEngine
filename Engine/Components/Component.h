@@ -17,7 +17,7 @@ class Mesh;
 
 enum class ComponentType {
     MeshRenderer, Camera, Light, Rigidbody, BoxCollider, SphereCollider, AudioSource, Script,
-    Weapon, Menu, EntityIO, Displacement, Count
+    Weapon, Menu, EntityIO, Displacement, MeshCollider, Count
 };
 
 class Component {
@@ -131,6 +131,19 @@ public:
 
     Vec3 center;
     float radius = 0.5f;     // local radius, multiplied by max world scale axis
+    bool isTrigger = false;
+};
+
+class MeshCollider : public Component {
+public:
+    ComponentType Type() const override { return ComponentType::MeshCollider; }
+    const char* TypeName() const override { return "MeshCollider"; }
+    Json ToJson() const override;
+    void FromJson(const Json& j) override;
+    std::unique_ptr<Component> Clone() const override;
+
+    std::string meshPath = "builtin:cube";
+    Vec3 center;
     bool isTrigger = false;
 };
 
@@ -329,6 +342,7 @@ public:
     std::string subtitle = "Canyon Lake Labs";
     std::string customScriptPath;
     std::vector<MenuButton> buttons;
+    std::vector<MenuButton> chapters;
 };
 
 } // namespace strata

@@ -2,6 +2,8 @@
 // Copyright (c) 2026 Canyon Lake Labs
 // Strata Engine - Canyon Lake Labs
 #include "Physics/Physics.h"
+#include "Assets/AssetManager.h"
+#include "Renderer/Mesh.h"
 #include <algorithm>
 #include <cmath>
 
@@ -30,7 +32,7 @@ struct PhysicsWorld::Body {
 };
 
 bool PhysicsWorld::HasCollider(const GameObject& o) {
-    return o.Get<BoxCollider>() || o.Get<SphereCollider>();
+    return o.Get<BoxCollider>() || o.Get<SphereCollider>() || o.Get<MeshCollider>();
 }
 
 AABB PhysicsWorld::ColliderBounds(const GameObject& o) {
@@ -44,6 +46,13 @@ AABB PhysicsWorld::ColliderBounds(const GameObject& o) {
         float r = s->radius * std::max({std::fabs(sc.x), std::fabs(sc.y), std::fabs(sc.z)});
         Vec3 c = w.TransformPoint(s->center);
         return AABB(c - Vec3(r, r, r), c + Vec3(r, r, r));
+    }
+    if (auto* mc = o.Get<MeshCollider>()) {
+        Mesh* mesh = AssetManager::Get().GetMesh(mc->meshPath);
+        AABB local = mesh ? mesh->Bounds() : AABB(Vec3(-0.5f), Vec3(0.5f));
+        local.min += mc->center;
+        local.max += mc->center;
+        return local.Transformed(w);
     }
     return AABB();
 }
@@ -125,6 +134,9 @@ void PhysicsWorld::Step(Scene& scene, float dt) {
         } else if (auto* sc = o->Get<SphereCollider>()) {
             if (!sc->enabled) continue;
             b.shape = Shape::Sphere; b.trigger = sc->isTrigger;
+        } else if (auto* mc = o->Get<MeshCollider>()) {
+            if (!mc->enabled) continue;
+            b.shape = Shape::Box; b.trigger = mc->isTrigger;
         } else continue;
         if (b.rb) {
             b.mask = b.rb->collisionMask;
@@ -293,6 +305,19 @@ bool PhysicsWorld::Raycast(const Scene& scene, const Ray& ray, float maxDist, Ra
             if (t < 0) t = -b + std::sqrt(disc);
             if (t < 0) continue;
             (void)sc;
+        } else if (o->Get<MeshCollider>()) {
+            // Use the mesh's local triangles when possible, falling back to bounds.
+            Mesh* mesh = AssetManager::Get().GetMesh(o->Get<MeshCollider>()->meshPath);
+            Mat4 inv = o->transform.WorldMatrix().Inverse();
+            Ray local(inv.TransformPoint(ray.origin), inv.TransformDir(ray.direction));
+            float localT = 0;
+            if (mesh && mesh->Raycast(local, localT)) {
+                t = Length(o->transform.WorldMatrix().TransformPoint(local.At(localT)) - ray.origin);
+            } else {
+                float tn, tf;
+                if (!RayAABB(ray, ColliderBounds(*o), tn, tf)) continue;
+                t = tn;
+            }
         } else {
             float tn, tf;
             if (!RayAABB(ray, ColliderBounds(*o), tn, tf)) continue;

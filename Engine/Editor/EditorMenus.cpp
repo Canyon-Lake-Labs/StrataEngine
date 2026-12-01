@@ -114,6 +114,7 @@ void EditorApp::DrawMenuBar() {
         ImGui::EndMenu();
     }
     if (ImGui::BeginMenu("Scene")) {
+        ImGui::MenuItem("Chapter Settings", nullptr, &showChapterSettings);
         ImGui::MenuItem("Physics Settings", nullptr, &showPhysicsSettings);
         ImGui::MenuItem("Shadows", nullptr, &rs.shadows);
         ImGui::MenuItem("Sky", nullptr, &rs.sky);

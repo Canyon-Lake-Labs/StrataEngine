@@ -10,7 +10,7 @@ namespace strata {
 
 static const char* kNames[] = {"MeshRenderer", "Camera",      "Light",  "Rigidbody",
                                "BoxCollider",  "SphereCollider", "AudioSource", "Script",
-                               "Weapon", "Menu", "Entity I/O", "Displacement"};
+                               "Weapon", "Menu", "Entity I/O", "Displacement", "MeshCollider"};
 
 const char* ComponentTypeName(ComponentType t) {
     int i = (int)t;
@@ -37,6 +37,7 @@ std::unique_ptr<Component> CreateComponent(ComponentType t) {
     case ComponentType::Menu: return std::make_unique<MenuComponent>();
     case ComponentType::EntityIO: return std::make_unique<EntityIOComponent>();
     case ComponentType::Displacement: return std::make_unique<DisplacementComponent>();
+    case ComponentType::MeshCollider: return std::make_unique<MeshCollider>();
     case ComponentType::Count: break;
     }
     return nullptr;
@@ -52,6 +53,7 @@ STRATA_CLONE(LightComponent)
 STRATA_CLONE(Rigidbody)
 STRATA_CLONE(BoxCollider)
 STRATA_CLONE(SphereCollider)
+STRATA_CLONE(MeshCollider)
 
 std::unique_ptr<Component> AudioSource::Clone() const {
     auto c = std::make_unique<AudioSource>(*this);
@@ -183,6 +185,14 @@ void BoxCollider::FromJson(const Json& j) {
 }
 Json SphereCollider::ToJson() const {
     return Json{{"center", strata::ToJson(center)}, {"radius", radius}, {"trigger", isTrigger}};
+}
+Json MeshCollider::ToJson() const {
+    return Json{{"mesh", meshPath}, {"center", strata::ToJson(center)}, {"trigger", isTrigger}};
+}
+void MeshCollider::FromJson(const Json& j) {
+    meshPath = GetOr<std::string>(j, "mesh", "builtin:cube");
+    center = GetVec3(j, "center");
+    isTrigger = GetOr(j, "trigger", false);
 }
 void SphereCollider::FromJson(const Json& j) {
     center = GetVec3(j, "center");
@@ -388,8 +398,10 @@ void EntityIOComponent::FromJson(const Json& j) {
 Json MenuComponent::ToJson() const {
     Json arr = Json::array();
     for (const auto& b : buttons) arr.push_back(Json{{"label", b.label}, {"action", b.action}, {"argument", b.argument}});
+    Json chapterArr = Json::array();
+    for (const auto& b : chapters) chapterArr.push_back(Json{{"label", b.label}, {"action", b.action}, {"argument", b.argument}});
     return Json{{"useDefault", useDefault}, {"startOpen", startOpen}, {"title", title},
-                {"subtitle", subtitle}, {"customScript", customScriptPath}, {"buttons", arr}};
+                {"subtitle", subtitle}, {"customScript", customScriptPath}, {"buttons", arr}, {"chapters", chapterArr}};
 }
 void MenuComponent::FromJson(const Json& j) {
     useDefault = GetOr(j, "useDefault", true);
@@ -405,6 +417,16 @@ void MenuComponent::FromJson(const Json& j) {
             b.action = GetOr<std::string>(bj, "action", "resume");
             b.argument = GetOr<std::string>(bj, "argument", "");
             buttons.push_back(b);
+        }
+    }
+    chapters.clear();
+    if (j.contains("chapters") && j["chapters"].is_array()) {
+        for (const auto& bj : j["chapters"]) {
+            MenuButton b;
+            b.label = GetOr<std::string>(bj, "label", "Chapter");
+            b.action = GetOr<std::string>(bj, "action", "load_scene");
+            b.argument = GetOr<std::string>(bj, "argument", "");
+            chapters.push_back(b);
         }
     }
 }

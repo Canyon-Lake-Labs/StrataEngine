@@ -73,7 +73,7 @@ public:
 
     // --- Panels
     bool showHierarchy = true, showInspector = true, showBrowser = true, showProjectSettings = false;
-    bool showAbout = false, showPhysicsSettings = false, showStats = false;
+    bool showAbout = false, showPhysicsSettings = false, showStats = false, showChapterSettings = false;
     bool showUpdater = false;
     UpdateInfo updateInfo;
     bool showFgd = false;

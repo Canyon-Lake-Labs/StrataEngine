@@ -1,5 +1,9 @@
 # Roadmap
 
+## 0.2.0
+
+- Hub, native updater, chapters, first-person player camera, mesh colliders, Source-style menus and 0.2.0 packaging.
+
 ## 0.1.0
 
 Renderer, scenes, assets, physics, Lua, audio, docking editor, Play/Pause/Stop, console, project manager, templates, tests, and standalone export.

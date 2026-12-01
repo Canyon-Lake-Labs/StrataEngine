@@ -36,6 +36,13 @@ public:
     void SetMenuOpen(bool open) { m_menuOpen = open; }
     MenuComponent* Menu() { return m_menu; }
     bool RunScriptFile(const std::string& path, std::string* error = nullptr);
+    void RequestSceneLoad(const std::string& path) { m_requestedScene = path; }
+    bool ConsumeRequestedScene(std::string& path) {
+        if (m_requestedScene.empty()) return false;
+        path = m_requestedScene;
+        m_requestedScene.clear();
+        return true;
+    }
     Scene* CurrentScene() const { return m_scene; }
 
 private:
@@ -60,6 +67,7 @@ private:
     MenuComponent* m_menu = nullptr;
     bool m_menuOpen = false;
     std::vector<PendingIO> m_pendingIO;
+    std::string m_requestedScene;
     bool m_paused = false;
 };
 

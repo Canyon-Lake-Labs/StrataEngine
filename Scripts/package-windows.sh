@@ -3,7 +3,7 @@
 # Package a portable Win64 folder from a MinGW cross-build.
 set -eu
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
-OUT="$ROOT/dist/windows/StrataEngine-0.1.0"
+OUT="$ROOT/dist/windows/StrataEngine-0.2.0"
 rm -rf "$OUT"
 mkdir -p "$OUT"
 cp "$ROOT/build-win/StrataEditor.exe" "$ROOT/build-win/StrataPlayer.exe" "$OUT/"
@@ -24,8 +24,8 @@ StrataPlayer.exe %*
 BAT
 # Zip if available; otherwise leave the portable folder.
 if command -v zip >/dev/null 2>&1; then
-    (cd "$ROOT/dist/windows" && zip -qr "StrataEngine-0.1.0-win64.zip" "StrataEngine-0.1.0")
-    echo "Packaged: $ROOT/dist/windows/StrataEngine-0.1.0-win64.zip"
+    (cd "$ROOT/dist/windows" && zip -qr "StrataEngine-0.2.0-win64.zip" "StrataEngine-0.2.0")
+    echo "Packaged: $ROOT/dist/windows/StrataEngine-0.2.0-win64.zip"
 else
     echo "dist folder: $OUT"
 fi

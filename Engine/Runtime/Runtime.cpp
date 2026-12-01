@@ -77,6 +77,8 @@ void Runtime::ApplyEntityInput(GameObject* target, const std::string& input, con
         std::stringstream ss(parameter);
         Vec3 v;
         if (ss >> v.x >> v.y >> v.z) target->transform.position = v;
+    } else if (input == "LoadScene" || input == "ChangeLevel" || input == "EndChapter") {
+        m_requestedScene = parameter.empty() ? m_scene->settings.nextScene : parameter;
     }
 }
 
@@ -116,6 +118,7 @@ void Runtime::Start(Scene& scene) {
     m_menu = nullptr;
     m_menuOpen = false;
     m_pendingIO.clear();
+    m_requestedScene.clear();
     for (auto& o : scene.Objects())
         if (auto* io = o->Get<EntityIOComponent>()) io->fired = false;
     for (auto& o : scene.Objects()) {

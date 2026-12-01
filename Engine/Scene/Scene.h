@@ -14,7 +14,7 @@ namespace strata {
 struct SceneSettings {
     // Physics
     Vec3 gravity = {0, -9.81f, 0};
-    bool floorEnabled = true;
+    bool floorEnabled = false;
     float floorY = 0.0f;
     float floorRestitution = 0.2f;
     float floorFriction = 0.6f;
@@ -28,6 +28,13 @@ struct SceneSettings {
     float fogDensity = 0.0015f;
     Vec3 fogColor = {0.62f, 0.72f, 0.82f};
     float environmentIntensity = 0.45f;
+    // Campaign metadata. Chapter numbers are explicit so 1, 1.1, 2, 2.1 etc.
+    // can be linked without relying on filename order.
+    int chapterNumber = 0;
+    std::string chapterTitle;
+    float chapterStartX = 0.0f, chapterStartY = 0.0f, chapterStartZ = 0.0f;
+    std::string nextScene;
+    int nextChapter = 0;
 };
 
 class Scene {

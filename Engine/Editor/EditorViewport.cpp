@@ -16,6 +16,7 @@ namespace {
 struct GizmoDrag {
     bool active = false;
     int axis = -1;
+    int sign = 1;
     GizmoTool tool = GizmoTool::Move;
     float t0 = 0.0f;
     Vec3 startPos;
@@ -331,42 +332,73 @@ void EditorApp::DrawViewport() {
         ImVec2 c0;
         bool vis = toPx(pos, c0);
         if (g_drag.active) {
-            // keep the drag axis stable while dragging
             for (int i = 0; i < 3; ++i) if (i == g_drag.axis) axes[i] = g_drag.axisDir;
         }
-        int hoverAxis = -1;
-        ImVec2 tips[3];
-        bool tipVis[3];
-        for (int i = 0; i < 3; ++i) tipVis[i] = toPx(pos + axes[i] * len, tips[i]);
+
+        struct Handle { int axis; int sign; ImVec2 tip; bool visible; };
+        Handle handles[6];
+        int handleCount = tool == GizmoTool::Scale ? 6 : 3;
+        const float handleLen = tool == GizmoTool::Scale ? len * 0.62f : len;
+        for (int i = 0; i < 3; ++i) {
+            if (tool == GizmoTool::Scale) {
+                handles[i * 2] = {i, 1, {}, false};
+                handles[i * 2 + 1] = {i, -1, {}, false};
+                handles[i * 2].visible = toPx(pos + axes[i] * handleLen, handles[i * 2].tip);
+                handles[i * 2 + 1].visible = toPx(pos - axes[i] * handleLen, handles[i * 2 + 1].tip);
+            } else {
+                handles[i] = {i, 1, {}, false};
+                handles[i].visible = toPx(pos + axes[i] * handleLen, handles[i].tip);
+            }
+        }
+
+        int hoverHandle = -1;
         if (vis) {
             if (!g_drag.active && hovered) {
-                float best = 9.0f;
-                for (int i = 0; i < 3; ++i) {
-                    if (!tipVis[i]) continue;
-                    float d = DistToSegment(mouse, c0, tips[i]);
-                    if (d < best) { best = d; hoverAxis = i; }
+                float best = 10.0f;
+                for (int i = 0; i < handleCount; ++i) {
+                    if (!handles[i].visible) continue;
+                    float d = DistToSegment(mouse, c0, handles[i].tip);
+                    if (d < best) { best = d; hoverHandle = i; }
                 }
             }
-            int shown = g_drag.active ? g_drag.axis : hoverAxis;
-            for (int i = 0; i < 3; ++i) {
-                if (!tipVis[i]) continue;
-                ImU32 col = (i == shown) ? IM_COL32(255, 230, 80, 255) : kAxisCol[i];
-                dl->AddLine(c0, tips[i], col, 3.0f);
-                if (tool == GizmoTool::Move) dl->AddCircleFilled(tips[i], 6.0f, col);
-                else if (tool == GizmoTool::Scale) dl->AddRectFilled(ImVec2(tips[i].x - 5, tips[i].y - 5), ImVec2(tips[i].x + 5, tips[i].y + 5), col);
-                else dl->AddCircle(tips[i], 8.0f, col, 16, 3.0f);
+            int shown = -1;
+            if (g_drag.active) {
+                for (int i = 0; i < handleCount; ++i)
+                    if (handles[i].axis == g_drag.axis && handles[i].sign == g_drag.sign) shown = i;
+            } else shown = hoverHandle;
+
+            auto arrow = [&](ImVec2 a, ImVec2 b, ImU32 col) {
+                dl->AddLine(a, b, col, 3.0f);
+                float dx = b.x - a.x, dy = b.y - a.y;
+                float l = std::sqrt(dx * dx + dy * dy);
+                if (l < 1.0f) return;
+                dx /= l; dy /= l;
+                ImVec2 p1(b.x - dx * 12.0f - dy * 5.0f, b.y - dy * 12.0f + dx * 5.0f);
+                ImVec2 p2(b.x - dx * 12.0f + dy * 5.0f, b.y - dy * 12.0f - dx * 5.0f);
+                dl->AddTriangleFilled(b, p1, p2, col);
+            };
+            for (int i = 0; i < handleCount; ++i) {
+                if (!handles[i].visible) continue;
+                ImU32 col = (i == shown) ? IM_COL32(255, 230, 80, 255) : kAxisCol[handles[i].axis];
+                if (tool == GizmoTool::Move) arrow(c0, handles[i].tip, col);
+                else if (tool == GizmoTool::Scale) {
+                    dl->AddLine(c0, handles[i].tip, col, 2.0f);
+                    dl->AddRectFilled(ImVec2(handles[i].tip.x - 5, handles[i].tip.y - 5),
+                                      ImVec2(handles[i].tip.x + 5, handles[i].tip.y + 5), col);
+                } else dl->AddCircle(handles[i].tip, 8.0f, col, 16, 3.0f);
             }
             dl->AddCircleFilled(c0, 4.0f, IM_COL32(255, 255, 255, 220));
         }
-        gizmoHot = hoverAxis >= 0 || g_drag.active;
+        gizmoHot = hoverHandle >= 0 || g_drag.active;
 
         Ray ray = camera.ScreenRay(u, v);
-        if (!g_drag.active && hoverAxis >= 0 && ImGui::IsMouseClicked(0) && play == PlayState::Edit) {
+        if (!g_drag.active && hoverHandle >= 0 && ImGui::IsMouseClicked(0) && play == PlayState::Edit) {
             g_drag = GizmoDrag();
             g_drag.active = true;
-            g_drag.axis = hoverAxis;
+            g_drag.axis = handles[hoverHandle].axis;
+            g_drag.sign = handles[hoverHandle].sign;
             g_drag.tool = tool;
-            g_drag.axisDir = axes[hoverAxis];
+            g_drag.axisDir = axes[g_drag.axis];
             g_drag.startPos = sel->transform.WorldPosition();
             g_drag.startScale = sel->transform.scale;
             g_drag.startRot = sel->transform.WorldRotation();
@@ -384,10 +416,13 @@ void EditorApp::DrawViewport() {
                     MarkEdited();
                 } else if (g_drag.tool == GizmoTool::Scale) {
                     float t = ClosestOnAxis(ray, g_drag.startPos, g_drag.axisDir) - g_drag.t0;
-                    float f = std::max(0.01f, 1.0f + t / len);
-                    float ns = g_drag.startScale[ax] * f;
+                    float ns = g_drag.startScale[ax] + g_drag.sign * t;
+                    ns = std::max(0.01f, ns);
                     if (snapEnabled) ns = std::max(snapStep, Snap(ns, snapStep));
+                    float delta = ns - g_drag.startScale[ax];
                     sel->transform.scale[ax] = ns;
+                    // Keep the opposite face fixed while one side extends.
+                    sel->transform.SetWorldPosition(g_drag.startPos + axes[ax] * (g_drag.sign * delta * 0.5f));
                     MarkEdited();
                 } else {
                     g_drag.accum += io.MouseDelta.x * 0.5f;

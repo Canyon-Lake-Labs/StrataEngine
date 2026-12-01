@@ -39,6 +39,8 @@ Top, Front and Right orthographic views are available in the viewport toolbar. T
 - **VisGroups** — edit comma-separated visgroups in the Inspector and toggle them from the VisGroups menu. Hidden groups are skipped by editor rendering and picking.
 - 2D Top/Front/Right views draw construction grids; Block and Entity placement use the active orthographic plane.
 - **Displacement / Terrain** creates a subdivided height-field surface with editable resolution, size and height scale.
+- **MeshCollider** uses a referenced mesh's bounds/raycast for collision and picking; BoxCollider remains the fast primitive option.
+- Move handles draw as arrows. Scale handles are six separate +X/-X/+Y/-Y/+Z/-Z squares so one face can extend while the opposite face stays fixed.
 - **Import FGD** loads entity class declarations and opens the FGD Entity Classes panel.
 - **Help → Check for Updates…** checks the public GitHub release endpoint and opens the release page.
 - **StrataHub** is the separate project launcher with Add, Remove, Delete, Create and Open actions.
@@ -58,6 +60,10 @@ The Scene menu controls shadows, sky, bloom, FXAA, fog, exposure and bloom stren
 - The physics gun grabs a dynamic body with LMB, holds it with a spring, throws/pushes with RMB, and tilts the held body with mouse movement.
 - Rigidbodies have angular velocity (degrees/sec), angular drag and a rotation lock. Angular motion is integrated by the physics step, so props can pitch, roll and yaw.
 - **Modular Fire Animation** in a Weapon component replaces the built-in recoil path: add named parts such as `animation1`, `animation2`, set additive offsets/rotation/scale, duration and `Near`, then choose speed and return behavior. **Prebuilt Raise** is the simple no-stage option that raises the viewmodel from below the player back to its aim spot.
+
+## Chapters
+
+Set chapter number/title/start and the next scene in **Scene → Chapter Settings**. Add chapter entries to a Game Menu component. An Entity I/O trigger can send `EndChapter` or `LoadScene`; the runtime loads the configured next scene and starts it in the editor or player.
 
 ## Game menu
 

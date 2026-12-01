@@ -1,9 +1,9 @@
-# Development Status — 0.1.0
+# Development Status — 0.2.0
 
 ## Working
 
 - Linux build and the editor.
-- `StrataTests`: 44 tests, 0 failed.
+- `StrataTests`: 45 tests, 0 failed.
 - Scene Editor and Game View tabs; Play switches to Game View and Stop returns to Scene Editor.
 - Free-fly Scene camera (RMB look, WASD, Q/E vertical, Shift boost) and Hammer-style Block/Entity tools.
 - HDR forward renderer with PBR/GGX materials, ACES tonemapping, bloom, FXAA, fog, sun/sky shading and shadow maps.
@@ -15,6 +15,9 @@
 - Data-driven game menu with a Strata default shell, custom buttons/actions, and standalone Game View overlay.
 - Built-in Lua and GDScript-style script editor, starter file creation, and translation check.
 - Lua object scripts, GDScript-to-Lua scripts, and collision callbacks.
+- First-person template now uses a player-parented camera, visible start platform, void fall respawn, and no infinite floor. Third-person template also uses a visible start platform and no infinite floor.
+- MeshCollider and six-sided scale handles; move gizmo uses arrowheads.
+- Chapter metadata, chapter menu entries, and EndChapter/LoadScene entity I/O transitions.
 - Project templates: Empty, Basic 3D, First-Person Prototype, Third-Person Prototype, Strata Test Chamber, and GDScript Starter.
 - VMF brush/entity import, axis-aligned CSG carve, visgroups, entity I/O triggers/outputs, orthographic construction grids, FGD class parsing and displacement/terrain surfaces.
 - Strata Hub project launcher and GitHub-release updater.

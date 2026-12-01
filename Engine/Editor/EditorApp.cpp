@@ -11,6 +11,7 @@
 #include <GLFW/glfw3.h>
 #include <imgui.h>
 #include <imgui_internal.h>
+#include <misc/cpp/imgui_stdlib.h>
 #include <backends/imgui_impl_glfw.h>
 #include <backends/imgui_impl_opengl3.h>
 #define STB_IMAGE_WRITE_IMPLEMENTATION
@@ -115,6 +116,23 @@ void EditorApp::DrawMisc() {
         if (ImGui::Button("Close")) ImGui::CloseCurrentPopup();
         ImGui::EndPopup();
     }
+    if (showChapterSettings) {
+        if (ImGui::Begin("Chapter Settings", &showChapterSettings, ImGuiWindowFlags_AlwaysAutoResize)) {
+            auto& s = scene.settings;
+            bool ch = false;
+            ch |= ImGui::InputInt("Chapter Number", &s.chapterNumber);
+            ch |= ImGui::InputText("Chapter Title", &s.chapterTitle);
+            float start[3] = {s.chapterStartX, s.chapterStartY, s.chapterStartZ};
+            if (ImGui::DragFloat3("Start Position", start, 0.1f)) {
+                s.chapterStartX = start[0]; s.chapterStartY = start[1]; s.chapterStartZ = start[2]; ch = true;
+            }
+            ch |= ImGui::InputText("Next Scene", &s.nextScene);
+            ch |= ImGui::InputInt("Next Chapter", &s.nextChapter);
+            ImGui::TextDisabled("Use an Entity I/O trigger output named EndChapter or LoadScene to advance.");
+            if (ch) MarkEdited();
+        }
+        ImGui::End();
+    }
     if (showPhysicsSettings) {
         if (ImGui::Begin("Physics Settings", &showPhysicsSettings, ImGuiWindowFlags_AlwaysAutoResize)) {
             auto& s = scene.settings;
@@ -190,7 +208,15 @@ void EditorApp::Frame() {
     fps = fps * 0.9f + io.Framerate * 0.1f;
     float dt = std::min(io.DeltaTime, 0.1f);
 
-    if (play == PlayState::Playing) runtime.Update(dt);
+    if (play == PlayState::Playing) {
+        runtime.Update(dt);
+        std::string nextScene;
+        if (runtime.ConsumeRequestedScene(nextScene)) {
+            Stop();
+            if (OpenScene(nextScene)) Play();
+            else STRATA_ERROR("Chapter scene load failed: {}", nextScene);
+        }
+    }
 
     ImGui_ImplOpenGL3_NewFrame();
     ImGui_ImplGlfw_NewFrame();

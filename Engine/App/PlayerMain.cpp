@@ -106,6 +106,15 @@ int main(int argc, char** argv) {
         if (Input::IsKeyPressed(Key::Escape) && !runtime.MenuOpen()) window.RequestClose();
 
         runtime.Update(std::min(Time::UnscaledDeltaTime(), 0.1f));
+        std::string nextScene;
+        if (runtime.ConsumeRequestedScene(nextScene)) {
+            runtime.Stop();
+            std::string loadError;
+            if (scene.Load(AssetManager::Get().Resolve(nextScene).string(), &loadError))
+                runtime.Start(scene);
+            else
+                STRATA_ERROR("Chapter scene load failed: {}", loadError);
+        }
 
         int w = window.FramebufferWidth(), h = window.FramebufferHeight();
         if (w > 0 && h > 0) {

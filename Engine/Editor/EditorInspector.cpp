@@ -344,6 +344,28 @@ void EditorApp::DrawInspector() {
                         ed = true;
                     }
                 }
+                if (ImGui::CollapsingHeader("Chapters")) {
+                    int removeChapter = -1;
+                    for (int ci = 0; ci < (int)m->chapters.size(); ++ci) {
+                        auto& ch = m->chapters[(size_t)ci];
+                        ImGui::PushID(1000 + ci);
+                        if (ImGui::CollapsingHeader(("Chapter " + std::to_string(ci + 1)).c_str())) {
+                            ed |= ImGui::InputText("Title", &ch.label);
+                            ed |= ImGui::InputText("Action", &ch.action);
+                            ed |= ImGui::InputText("Scene", &ch.argument);
+                            if (ImGui::Button("Remove Chapter")) removeChapter = ci;
+                        }
+                        ImGui::PopID();
+                    }
+                    if (removeChapter >= 0) { m->chapters.erase(m->chapters.begin() + removeChapter); ed = true; }
+                    if (ImGui::Button("Add Chapter")) {
+                        MenuButton b;
+                        b.label = "Chapter " + std::to_string(m->chapters.size() + 1);
+                        b.action = "load_scene";
+                        m->chapters.push_back(b);
+                        ed = true;
+                    }
+                }
                 break;
             }
             case ComponentType::EntityIO: {
@@ -387,6 +409,14 @@ void EditorApp::DrawInspector() {
                 if (d->resolution != oldRes) d->MarkDirty();
                 if (ImGui::Button("Regenerate Surface")) d->MarkDirty();
                 ImGui::TextDisabled("%d x %d height field", d->resolution, d->resolution);
+                break;
+            }
+            case ComponentType::MeshCollider: {
+                auto* m = static_cast<MeshCollider*>(c);
+                ed |= AssetField(*this, "Mesh", m->meshPath, AssetKind::Mesh,
+                                 {"builtin:cube", "builtin:sphere", "builtin:cylinder", "builtin:plane"});
+                ed |= DragVec3("Center", m->center);
+                ed |= ImGui::Checkbox("Trigger", &m->isTrigger);
                 break;
             }
             case ComponentType::Count:

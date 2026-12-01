@@ -221,6 +221,11 @@ Json Scene::ToJson() const {
     s["fogDensity"] = settings.fogDensity;
     s["fogColor"] = strata::ToJson(settings.fogColor);
     s["environmentIntensity"] = settings.environmentIntensity;
+    s["chapterNumber"] = settings.chapterNumber;
+    s["chapterTitle"] = settings.chapterTitle;
+    s["chapterStart"] = strata::ToJson(Vec3(settings.chapterStartX, settings.chapterStartY, settings.chapterStartZ));
+    s["nextScene"] = settings.nextScene;
+    s["nextChapter"] = settings.nextChapter;
     j["settings"] = s;
     Json arr = Json::array();
     // Parents before children so loaders can rely on order if they wish.
@@ -244,7 +249,7 @@ bool Scene::FromJson(const Json& j, std::string* error) {
     if (j.contains("settings")) {
         const Json& s = j["settings"];
         settings.gravity = GetVec3(s, "gravity", settings.gravity);
-        settings.floorEnabled = GetOr(s, "floorEnabled", true);
+        settings.floorEnabled = GetOr(s, "floorEnabled", false);
         settings.floorY = GetOr(s, "floorY", 0.0f);
         settings.floorRestitution = GetOr(s, "floorRestitution", 0.2f);
         settings.floorFriction = GetOr(s, "floorFriction", 0.6f);
@@ -257,6 +262,12 @@ bool Scene::FromJson(const Json& j, std::string* error) {
         settings.fogDensity = GetOr(s, "fogDensity", settings.fogDensity);
         settings.fogColor = GetVec3(s, "fogColor", settings.fogColor);
         settings.environmentIntensity = GetOr(s, "environmentIntensity", settings.environmentIntensity);
+        settings.chapterNumber = GetOr(s, "chapterNumber", 0);
+        settings.chapterTitle = GetOr<std::string>(s, "chapterTitle", "");
+        Vec3 cs = GetVec3(s, "chapterStart", Vec3());
+        settings.chapterStartX = cs.x; settings.chapterStartY = cs.y; settings.chapterStartZ = cs.z;
+        settings.nextScene = GetOr<std::string>(s, "nextScene", "");
+        settings.nextChapter = GetOr(s, "nextChapter", 0);
     }
     if (!j.contains("objects") || !j["objects"].is_array()) return true;
     const Json& arr = j["objects"];

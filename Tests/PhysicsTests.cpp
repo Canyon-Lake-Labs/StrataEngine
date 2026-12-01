@@ -16,6 +16,7 @@ static GameObject* MakeBall(Scene& s, Vec3 pos, bool stat = false) {
 
 TEST(physics_gravity_and_floor) {
     Scene s;
+    s.settings.floorEnabled = true;
     auto* ball = MakeBall(s, Vec3(0, 5, 0));
     PhysicsWorld w;
     for (int i = 0; i < 600; ++i) w.Step(s, s.settings.fixedTimestep);
@@ -84,6 +85,20 @@ TEST(physics_trigger_event_no_push) {
     for (int i = 0; i < 120; ++i) w.Step(s, s.settings.fixedTimestep);
     CHECK(events == 1);
     CHECK(a->transform.position.y < -2.0);
+}
+
+TEST(physics_mesh_collider_bounds_and_raycast) {
+    Scene s;
+    auto* box = s.CreateObject("Mesh Box");
+    box->transform.position = Vec3(0, 1, -5);
+    box->Add<MeshCollider>()->meshPath = "builtin:cube";
+    PhysicsWorld w;
+    AABB b = PhysicsWorld::ColliderBounds(*box);
+    CHECK(b.Valid());
+    CHECK(PhysicsWorld::HasCollider(*box));
+    RaycastHit hit;
+    CHECK(w.Raycast(s, Ray{Vec3(0, 1, 0), Vec3(0, 0, -1)}, 20, hit));
+    CHECK(hit.object == box);
 }
 
 TEST(physics_angular_tilt_and_lock) {

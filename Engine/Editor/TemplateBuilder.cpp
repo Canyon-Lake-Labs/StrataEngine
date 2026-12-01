@@ -123,10 +123,17 @@ GameObject* Wall(Scene& s, const char* name, Vec3 pos, Vec3 scale) {
 } // namespace
 
 
-const char* kFpsLua = R"(-- fps_controller.lua : simple first-person prototype movement.
+const char* kFpsLua = R"(-- fps_controller.lua : first-person movement with a void respawn.
 local speed = 5.0
+local spawnX, spawnY, spawnZ = 0, 1.05, 4
 
 function update(self, dt)
+  local x, y, z = self:getPosition()
+  if y < -12 then
+    self:setPosition(spawnX, spawnY, spawnZ)
+    self:setVelocity(0, 0, 0)
+    return
+  end
   local dx, dz = 0, 0
   if Input.keyDown("w") then dz = dz - 1 end
   if Input.keyDown("s") then dz = dz + 1 end
@@ -135,11 +142,32 @@ function update(self, dt)
   if Input.keyDown("left") then self:setRotation(0, (select(2, self:getRotation())) + 90 * dt, 0) end
   if Input.keyDown("right") then self:setRotation(0, (select(2, self:getRotation())) - 90 * dt, 0) end
   if dx ~= 0 or dz ~= 0 then
-    local x, y, z = self:getPosition()
     local yaw = math.rad(select(2, self:getRotation()))
     local sx = dx * math.cos(yaw) - dz * math.sin(yaw)
     local sz = dx * math.sin(yaw) + dz * math.cos(yaw)
     self:setPosition(x + sx * speed * dt, y, z + sz * speed * dt)
+  end
+end
+)";
+
+const char* kFpsCameraLua = R"(-- fps_camera.lua : attach the camera to the player and look with the mouse.
+local player
+
+function init(self)
+  player = Scene.find("Player")
+end
+
+function update(self, dt)
+  if not player then return end
+  local dx, dy = Input.mouseDelta()
+  local rx, ry, rz = self:getRotation()
+  local pitch = rx - dy * 0.12
+  if pitch < -80 then pitch = -80 end
+  if pitch > 80 then pitch = 80 end
+  self:setRotation(pitch, 0, 0)
+  if dx ~= 0 then
+    local px, py, pz = player:getRotation()
+    player:setRotation(px, py - dx * 0.12, pz)
   end
 end
 )";
@@ -194,19 +222,50 @@ void BuildBasic3D(Scene& s) {
     s.ClearSelection();
 }
 
+void BuildStartPlatform(Scene& s) {
+    auto* platform = s.CreatePrimitive("cube", "Start Platform");
+    platform->transform.position = {0, -0.5f, 0};
+    platform->transform.scale = {10, 1, 10};
+    AddBody(platform, 0, true);
+    SetColor(platform, 0.30f, 0.33f, 0.38f);
+}
+
 void BuildFirstPerson(Scene& s) {
-    BuildBasic3D(s);
+    s.Clear();
     s.name = "First Person";
+    s.settings.floorEnabled = false;   // the world is void outside the visible platform
+    s.settings.ambient = {0.22f, 0.24f, 0.30f};
+    auto* sun = s.CreateObject("Sun");
+    auto* light = sun->Add<LightComponent>();
+    light->lightType = LightType::Directional;
+    light->castShadows = true;
+    sun->transform.euler = {-50, -30, 0};
+    BuildStartPlatform(s);
+
     auto* player = s.CreatePrimitive("cylinder", "Player");
-    player->transform.position = {0, 0.9f, 4};
+    player->transform.position = {0, 1.05f, 4};
     player->transform.scale = {0.7f, 1.8f, 0.7f};
     AddBody(player, 1);
     SetColor(player, 0.15f, 0.75f, 0.55f);
     AddScript(player, "Assets/Scripts/fps_controller.lua");
+
+    auto* cube = s.CreatePrimitive("cube", "Cube");
+    cube->transform.position = {-3, 0.5f, 1};
+    if (auto* primitive = cube->Get<BoxCollider>()) cube->Remove(primitive);
+    auto* meshCollider = cube->Add<MeshCollider>();
+    meshCollider->meshPath = "builtin:cube";
+    AddBody(cube, 1);
+    SetColor(cube, 0.8f, 0.4f, 0.12f);
+    auto* sphere = s.CreatePrimitive("sphere", "Sphere");
+    sphere->transform.position = {3, 0.6f, 1};
+    AddBody(sphere, 0.8f);
+    SetColor(sphere, 0.15f, 0.7f, 0.8f);
+
     auto* cam = MakeCamera(s, "Main Camera", {0, 1.5f, 0});
-    // Parent the camera to the player so it inherits movement. Keep a local eye offset.
     s.SetParent(cam, player);
     cam->transform.position = {0, 1.5f, 0};
+    cam->Get<CameraComponent>()->primary = true;
+    AddScript(cam, "Assets/Scripts/fps_camera.lua");
     auto* weapon = cam->Add<WeaponComponent>();
     weapon->printName = "Rifle";
     weapon->viewModelPath = "builtin:viewmodel_rifle";
@@ -225,8 +284,15 @@ void BuildFirstPerson(Scene& s) {
 }
 
 void BuildThirdPerson(Scene& s) {
-    BuildBasic3D(s);
+    s.Clear();
     s.name = "Third Person";
+    s.settings.floorEnabled = false;
+    auto* sun = s.CreateObject("Sun");
+    auto* light = sun->Add<LightComponent>();
+    light->lightType = LightType::Directional;
+    light->castShadows = true;
+    sun->transform.euler = {-50, -30, 0};
+    BuildStartPlatform(s);
     auto* player = s.CreatePrimitive("sphere", "Player");
     player->transform.position = {0, 0.7f, 0};
     AddBody(player, 1);
@@ -401,8 +467,9 @@ bool PopulateTemplate(const std::string& id, const Project& project, std::string
         return false;
     }
     if (id == "first_person") {
-        if (!fs::WriteText(project.AssetsDir() / "Scripts" / "fps_controller.lua", kFpsLua)) {
-            if (error) *error = "cannot write fps_controller.lua";
+        if (!fs::WriteText(project.AssetsDir() / "Scripts" / "fps_controller.lua", kFpsLua) ||
+            !fs::WriteText(project.AssetsDir() / "Scripts" / "fps_camera.lua", kFpsCameraLua)) {
+            if (error) *error = "cannot write first-person scripts";
             return false;
         }
     }
