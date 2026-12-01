@@ -8,6 +8,7 @@
 #include "Core/FileSystem.h"
 #include "Scripting/ScriptSystem.h"
 #include "Scene/Scene.h"
+#include "Runtime/SaveGame.h"
 
 using namespace strata;
 
@@ -291,4 +292,43 @@ TEST(script_physics_helpers_and_input_edges) {
     CHECK(std::fabs(rb->mass - 4.0f) < 1e-4f);
     CHECK(sys.RunString("assert(Input.mousePressed(0) == false and Input.keyReleased('space') == false)", &err));
     CHECK(sys.RunString("assert(Scene.lookRay(10) == nil)", &err));   // no camera/physics -> nil
+}
+
+TEST(script_timers_game_save_hud) {
+    Scene s;
+    ScriptSystem sys;
+    sys.Start(s);
+    std::string err;
+    CHECK(sys.RunString("hits=0; ticks=0; Timer.after(0.5, function() hits = hits + 1 end);"
+                        "tid = Timer.every(0.25, function() ticks = ticks + 1 end)", &err));
+    for (int i = 0; i < 10; ++i) sys.Update(s, 0.1f);   // 1.0s
+    CHECK(sys.RunString("assert(hits == 1, 'after fired once'); assert(ticks == 4, 'every fired ' .. ticks)", &err));
+    CHECK(sys.RunString("Timer.cancel(tid)", &err));
+    sys.Update(s, 1.0f);
+    CHECK(sys.RunString("assert(ticks == 4)", &err));
+    CHECK(sys.TimerCount() == 0);
+
+    CHECK(sys.RunString("Save.set('coins', 7); Save.set('boss', true); Save.set('name', 'x')", &err));
+    CHECK(sys.RunString("assert(Save.get('coins') == 7 and Save.get('boss') == true and Save.get('name') == 'x')", &err));
+    CHECK(sys.RunString("assert(Save.get('missing', 42) == 42 and Save.has('coins') and not Save.has('nope'))", &err));
+    SaveData sd;
+    sd.scene = Json::object();
+    sd.vars = sys.Vars();
+    SaveData back;
+    CHECK(SaveFromJson(SaveToJson(sd), back, &err));
+    CHECK(back.vars.value("coins", 0) == 7);
+    sys.Start(s);   // Start resets Lua, but vars live in C++
+    CHECK(sys.RunString("assert(Save.get('coins') == 7)", &err));
+    CHECK(!sys.RunString("Save.set('t', {})", &err));
+
+    CHECK(sys.RunString("Game.loadScene('Assets/next.strscene'); Game.quit()", &err));
+    std::string path;
+    CHECK(sys.TakeSceneRequest(path) && path == "Assets/next.strscene");
+    CHECK(sys.TakeQuitRequest() && !sys.TakeQuitRequest());
+
+    CHECK(sys.RunString("Hud.text(1,2,'hi',20,1,0,0); Hud.rect(0,0,5,5); Hud.bar(0,0,100,10,2.0)", &err));
+    sys.Update(s, 0.016f);   // queue is rebuilt each frame -> cleared before scripts run
+    CHECK(sys.Hud().empty());
+    CHECK(sys.RunString("Hud.text(1,2,'hi',20,1,0,0); Hud.bar(0,0,100,10,2.0)", &err));
+    CHECK(sys.Hud().size() == 2 && sys.Hud()[1].frac == 1.0f && sys.Hud()[0].text == "hi");
 }

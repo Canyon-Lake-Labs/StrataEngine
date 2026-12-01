@@ -359,6 +359,7 @@ void EditorApp::Frame() {
 
     if (play == PlayState::Playing) {
         runtime.Update(dt);
+        if (runtime.ConsumeQuitRequest()) { if (mockBuild == 2) StopMockBuild(); else Stop(); }
         std::string nextScene;
         if (runtime.ConsumeRequestedScene(nextScene)) {
             Stop();

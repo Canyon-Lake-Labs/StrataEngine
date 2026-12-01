@@ -148,6 +148,7 @@ int main(int argc, char** argv) {
             return false;
         }
         currentScene = sceneAbs;
+        if (save) runtime.Scripts().SetVars(save->vars);   // chapter changes keep vars; loading a save restores them
         runtime.Start(scene);
         // The standalone shell owns startup/menu presentation; do not let a scene's
         // legacy MenuComponent auto-open its own menu over the new player menu.
@@ -159,12 +160,14 @@ int main(int argc, char** argv) {
     };
     auto showMenu = [&]() {
         if (inGame) { runtime.Stop(); AudioSystem::Get().StopAll(scene); inGame = false; }
+        runtime.Scripts().SetVars(Json::object());
         std::string loadError;
         if (!scene.Load(menuScenePath, &loadError)) shell.ShowToast("Cannot load menu scene: " + loadError, true);
         shell.BeginMenu();
     };
     auto writeSave = [&](const std::string& baseName) {
         SaveData sd = CaptureSave(scene, baseName, hasProject ? project.name : settingsKey, relScene(currentScene));
+        sd.vars = runtime.Scripts().Vars();
         fs::Path dir = SavesDirectory(projectRoot);
         fs::Path file = SavePathFor(dir, UniqueSaveStem(dir, baseName));
         std::string saveError;
@@ -192,6 +195,7 @@ int main(int argc, char** argv) {
 
         if (inGame && !shell.Active()) {
             runtime.Update(dt);
+            if (runtime.ConsumeQuitRequest()) window.RequestClose();
             std::string nextScene;
             if (runtime.ConsumeRequestedScene(nextScene)) {
                 std::string abs = AssetManager::Get().Resolve(nextScene).string();
@@ -277,6 +281,8 @@ int main(int argc, char** argv) {
             if (!startGame(AssetManager::Get().Resolve(ev.chapterScene).string(), nullptr)) shell.BeginMenu();
         if (ev.saveGame) writeSave(saveName("Save"));
         if (ev.returnToMenu) showMenu();
+        if (inGame && !shell.Active() && !runtime.MenuOpen())
+            DrawScriptHud(runtime, 0, 0, ImGui::GetIO().DisplaySize.x, ImGui::GetIO().DisplaySize.y);
         if (inGame && !shell.Active() && runtime.MenuOpen()) {
             MenuAction action;
             DrawGameMenu(runtime, scene, action);

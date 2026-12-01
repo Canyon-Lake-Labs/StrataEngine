@@ -51,6 +51,7 @@ Json SaveToJson(const SaveData& s) {
     if (s.hasPlayer) j["player"] = Json{{"position", ToJson(s.playerPosition)}, {"euler", ToJson(s.playerEuler)}};
     if (s.hasCamera) j["camera"] = Json{{"position", ToJson(s.cameraPosition)}, {"euler", ToJson(s.cameraEuler)}};
     j["scene"] = s.scene;
+    if (s.vars.is_object() && !s.vars.empty()) j["vars"] = s.vars;
     return j;
 }
 
@@ -67,6 +68,7 @@ bool SaveFromJson(const Json& j, SaveData& out, std::string* error) {
     s.scenePath = GetOr<std::string>(j, "scenePath", "");
     s.sceneName = GetOr<std::string>(j, "sceneName", "");
     s.scene = j["scene"];
+    if (j.contains("vars") && j["vars"].is_object()) s.vars = j["vars"];
     if (j.contains("player") && j["player"].is_object()) {
         s.hasPlayer = true;
         s.playerPosition = GetVec3(j["player"], "position");

@@ -20,4 +20,8 @@ struct MenuAction {
 // true. The editor Game View and the standalone player share this overlay.
 void DrawGameMenu(Runtime& runtime, Scene& scene, MenuAction& action);
 
+// Draws the Lua Hud.* queue into the rectangle (originX, originY, w, h) of the
+// foreground draw list. Call once per frame while a game is running.
+void DrawScriptHud(Runtime& runtime, float originX, float originY, float w, float h);
+
 } // namespace strata

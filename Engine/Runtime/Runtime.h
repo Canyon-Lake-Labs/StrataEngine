@@ -43,6 +43,8 @@ public:
         m_requestedScene.clear();
         return true;
     }
+    // Set by Lua Game.quit(); the host (player or editor) decides how to honour it.
+    bool ConsumeQuitRequest() { bool q = m_quitRequested; m_quitRequested = false; return q; }
     Scene* CurrentScene() const { return m_scene; }
 
 private:
@@ -68,6 +70,7 @@ private:
     bool m_menuOpen = false;
     std::vector<PendingIO> m_pendingIO;
     std::string m_requestedScene;
+    bool m_quitRequested = false;
     bool m_paused = false;
 };
 

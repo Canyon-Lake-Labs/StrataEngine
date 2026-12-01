@@ -44,6 +44,7 @@ ScriptSystem::ScriptSystem() { Reset(); }
 ScriptSystem::~ScriptSystem() { if (L) lua_close(L); }
 
 void ScriptSystem::Reset() {
+    m_timers.clear();   // refs die with the old state
     if (L) lua_close(L);
     L = luaL_newstate();
     luaL_openlibs(L);
@@ -167,9 +168,48 @@ void ScriptSystem::Start(Scene& scene) {
 
 void ScriptSystem::Update(Scene& scene, float dt) {
     m_scene = &scene;
+    m_hud.clear();
     std::vector<GameObject*> objs;
     for (auto& o : scene.Objects()) if (o->ActiveInHierarchy() && o->Get<ScriptComponent>()) objs.push_back(o.get());
     for (auto* o : objs) if (!o->pendingDestroy) CallHook(*o, "update", 1, nullptr, dt);
+
+    // Timers: collect the due ones first so callbacks may add or cancel timers.
+    std::vector<int> due;
+    for (auto& t : m_timers) {
+        t.remaining -= dt;
+        if (t.remaining <= 0) due.push_back(t.id);
+    }
+    for (int id : due) {
+        auto it = std::find_if(m_timers.begin(), m_timers.end(), [&](const TimerEntry& t) { return t.id == id; });
+        if (it == m_timers.end()) continue;   // cancelled by an earlier callback
+        int ref = it->ref;
+        if (it->repeat) it->remaining += std::max(it->interval, 0.001f);
+        else { m_timers.erase(it); }
+        lua_rawgeti(L, LUA_REGISTRYINDEX, ref);
+        if (lua_pcall(L, 0, 0, 0) != LUA_OK) {
+            Report(std::string("timer: ") + lua_tostring(L, -1), true);
+            lua_pop(L, 1);
+            CancelTimer(id);   // a failing repeating timer is dropped, like a failed script
+        }
+        if (std::none_of(m_timers.begin(), m_timers.end(), [&](const TimerEntry& t) { return t.ref == ref; }))
+            luaL_unref(L, LUA_REGISTRYINDEX, ref);
+    }
+}
+
+int ScriptSystem::AddTimer(float seconds, bool repeat) {
+    int ref = luaL_ref(L, LUA_REGISTRYINDEX);
+    TimerEntry t{m_nextTimer++, std::max(seconds, 0.0f), std::max(seconds, 0.0f), repeat, ref};
+    m_timers.push_back(t);
+    return t.id;
+}
+
+void ScriptSystem::CancelTimer(int id) {
+    for (size_t i = 0; i < m_timers.size(); ++i)
+        if (m_timers[i].id == id) {
+            luaL_unref(L, LUA_REGISTRYINDEX, m_timers[i].ref);
+            m_timers.erase(m_timers.begin() + i);
+            return;
+        }
 }
 
 void ScriptSystem::OnCollision(GameObject* a, GameObject* b) {

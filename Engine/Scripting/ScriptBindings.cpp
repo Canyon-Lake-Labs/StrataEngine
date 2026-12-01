@@ -134,6 +134,101 @@ int ObjEq(lua_State* L) {
     return 1;
 }
 
+// ---- audio control ----
+AudioSource* AudioOf(lua_State* L) {
+    GameObject* o = Check(L, 1);
+    auto* a = o->Get<AudioSource>();
+    if (!a) luaL_error(L, "object '%s' has no AudioSource", o->name.c_str());
+    return a;
+}
+int ObjSetVolume(lua_State* L) { AudioOf(L)->volume = std::clamp((float)luaL_checknumber(L, 2), 0.0f, 4.0f); return 0; }
+int ObjGetVolume(lua_State* L) { lua_pushnumber(L, AudioOf(L)->volume); return 1; }
+int ObjSetPitch(lua_State* L) { AudioOf(L)->pitch = std::clamp((float)luaL_checknumber(L, 2), 0.05f, 4.0f); return 0; }
+int ObjGetPitch(lua_State* L) { lua_pushnumber(L, AudioOf(L)->pitch); return 1; }
+int AudioMaster(lua_State* L) { AudioSystem::Get().SetMasterVolume(std::clamp((float)luaL_checknumber(L, 1), 0.0f, 2.0f)); return 0; }
+
+// ---- Timer ----
+int TimerAfter(lua_State* L) {
+    float t = (float)luaL_checknumber(L, 1);
+    luaL_checktype(L, 2, LUA_TFUNCTION);
+    lua_settop(L, 2);
+    lua_pushinteger(L, Sys(L)->AddTimer(t, false));   // AddTimer pops the function, so push the id after
+    return 1;
+}
+int TimerEvery(lua_State* L) {
+    float t = (float)luaL_checknumber(L, 1);
+    luaL_checktype(L, 2, LUA_TFUNCTION);
+    lua_settop(L, 2);
+    lua_pushinteger(L, Sys(L)->AddTimer(t, true));
+    return 1;
+}
+int TimerCancel(lua_State* L) { Sys(L)->CancelTimer((int)luaL_checkinteger(L, 1)); return 0; }
+
+// ---- Game ----
+int GameLoadScene(lua_State* L) { Sys(L)->RequestScene(luaL_checkstring(L, 1)); return 0; }
+int GameQuit(lua_State* L) { Sys(L)->RequestQuit(); return 0; }
+
+// ---- Save (persistent variables) ----
+int SaveSet(lua_State* L) {
+    const char* key = luaL_checkstring(L, 1);
+    Json& v = Sys(L)->Vars();
+    switch (lua_type(L, 2)) {
+        case LUA_TNIL: v.erase(key); break;
+        case LUA_TBOOLEAN: v[key] = lua_toboolean(L, 2) != 0; break;
+        case LUA_TNUMBER: v[key] = (double)lua_tonumber(L, 2); break;
+        case LUA_TSTRING: v[key] = std::string(lua_tostring(L, 2)); break;
+        default: return luaL_error(L, "Save.set: only numbers, strings and booleans can be saved");
+    }
+    return 0;
+}
+int SaveGet(lua_State* L) {
+    const char* key = luaL_checkstring(L, 1);
+    const Json& v = Sys(L)->Vars();
+    auto it = v.find(key);
+    if (it == v.end()) { lua_pushvalue(L, 2); return 1; }   // default (nil when omitted)
+    if (it->is_boolean()) lua_pushboolean(L, it->get<bool>());
+    else if (it->is_number()) lua_pushnumber(L, it->get<double>());
+    else if (it->is_string()) lua_pushstring(L, it->get<std::string>().c_str());
+    else lua_pushnil(L);
+    return 1;
+}
+int SaveHas(lua_State* L) { lua_pushboolean(L, Sys(L)->Vars().contains(luaL_checkstring(L, 1))); return 1; }
+
+// ---- Hud (immediate mode; queue is rebuilt every frame) ----
+void HudColor(lua_State* L, int first, HudCmd& c) {
+    for (int i = 0; i < 4; ++i)
+        if (lua_isnumber(L, first + i)) c.color[i] = std::clamp((float)lua_tonumber(L, first + i), 0.0f, 1.0f);
+}
+int HudText(lua_State* L) {
+    HudCmd c; c.kind = HudCmd::Kind::Text;
+    c.x = (float)luaL_checknumber(L, 1); c.y = (float)luaL_checknumber(L, 2);
+    c.text = luaL_checkstring(L, 3);
+    if (lua_isnumber(L, 4)) c.size = std::clamp((float)lua_tonumber(L, 4), 6.0f, 200.0f);
+    HudColor(L, 5, c);
+    Sys(L)->PushHud(c);
+    return 0;
+}
+int HudRect(lua_State* L) {
+    HudCmd c; c.kind = HudCmd::Kind::Rect;
+    c.x = (float)luaL_checknumber(L, 1); c.y = (float)luaL_checknumber(L, 2);
+    c.w = (float)luaL_checknumber(L, 3); c.h = (float)luaL_checknumber(L, 4);
+    HudColor(L, 5, c);
+    Sys(L)->PushHud(c);
+    return 0;
+}
+int HudBar(lua_State* L) {   // Hud.bar(x, y, w, h, fraction, r, g, b, a)
+    HudCmd c; c.kind = HudCmd::Kind::Bar;
+    c.x = (float)luaL_checknumber(L, 1); c.y = (float)luaL_checknumber(L, 2);
+    c.w = (float)luaL_checknumber(L, 3); c.h = (float)luaL_checknumber(L, 4);
+    c.frac = std::clamp((float)luaL_checknumber(L, 5), 0.0f, 1.0f);
+    c.color[0] = 0.2f; c.color[1] = 0.8f; c.color[2] = 0.3f;
+    HudColor(L, 6, c);
+    Sys(L)->PushHud(c);
+    return 0;
+}
+int HudWidth(lua_State* L) { lua_pushnumber(L, Sys(L)->HudWidth()); return 1; }
+int HudHeight(lua_State* L) { lua_pushnumber(L, Sys(L)->HudHeight()); return 1; }
+
 const luaL_Reg kMethods[] = {
     {"getName", ObjName}, {"get_name", ObjName},
     {"getPosition", ObjGetPos}, {"get_position", ObjGetPos},
@@ -160,6 +255,8 @@ const luaL_Reg kMethods[] = {
     {"getMass", ObjGetMass}, {"get_mass", ObjGetMass},
     {"setMass", ObjSetMass}, {"set_mass", ObjSetMass},
     {"getParent", ObjGetParent}, {"get_parent", ObjGetParent},
+    {"setVolume", ObjSetVolume}, {"set_volume", ObjSetVolume}, {"getVolume", ObjGetVolume}, {"get_volume", ObjGetVolume},
+    {"setPitch", ObjSetPitch}, {"set_pitch", ObjSetPitch}, {"getPitch", ObjGetPitch}, {"get_pitch", ObjGetPitch},
     {"playAudio", ObjPlay}, {"play_audio", ObjPlay},
     {"stopAudio", ObjStop}, {"stop_audio", ObjStop}, {nullptr, nullptr}};
 
@@ -362,6 +459,17 @@ void RegisterScriptApi(lua_State* L, ScriptSystem* sys) {
                              {"setSubtitle", MenuSetSubtitle}, {"clear", MenuClear},
                              {"addButton", MenuAddButton}, {nullptr, nullptr}};
     SetFuncs(L, "Menu", menu);
+    const luaL_Reg timer[] = {{"after", TimerAfter}, {"every", TimerEvery}, {"cancel", TimerCancel}, {nullptr, nullptr}};
+    SetFuncs(L, "Timer", timer);
+    const luaL_Reg game[] = {{"loadScene", GameLoadScene}, {"quit", GameQuit}, {nullptr, nullptr}};
+    SetFuncs(L, "Game", game);
+    const luaL_Reg save[] = {{"set", SaveSet}, {"get", SaveGet}, {"has", SaveHas}, {nullptr, nullptr}};
+    SetFuncs(L, "Save", save);
+    const luaL_Reg hud[] = {{"text", HudText}, {"rect", HudRect}, {"bar", HudBar},
+                            {"width", HudWidth}, {"height", HudHeight}, {nullptr, nullptr}};
+    SetFuncs(L, "Hud", hud);
+    const luaL_Reg audio[] = {{"setMasterVolume", AudioMaster}, {nullptr, nullptr}};
+    SetFuncs(L, "Audio", audio);
 }
 
 } // namespace strata

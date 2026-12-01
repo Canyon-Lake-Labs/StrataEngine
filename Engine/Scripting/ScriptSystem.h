@@ -5,6 +5,8 @@
 
 #include <functional>
 #include <string>
+#include <vector>
+#include "Core/Json.h"
 
 struct lua_State;
 
@@ -18,6 +20,14 @@ class PhysicsWorld;
 // scripts may define globals `init(self)`, `update(self, dt)` and
 // `onCollision(self, other)` without clashing. A script that raises an error is
 // disabled (component.failed) and the message is reported through the sink.
+// One immediate-mode HUD draw call queued by Lua (Hud.text/rect/bar).
+struct HudCmd {
+    enum class Kind { Text, Rect, Bar } kind = Kind::Text;
+    float x = 0, y = 0, w = 0, h = 0, size = 18, frac = 1;
+    float color[4] = {1, 1, 1, 1};
+    std::string text;
+};
+
 class ScriptSystem {
 public:
     using Sink = std::function<void(const std::string&, bool isError)>;
@@ -39,6 +49,31 @@ public:
     // Runs a snippet in the global environment (console `lua` command / tests).
     bool RunString(const std::string& code, std::string* error = nullptr);
 
+    // Timer.after / Timer.every. Callbacks are Lua registry refs, ticked in Update.
+    int AddTimer(float seconds, bool repeat);   // expects the callback on top of the Lua stack (pops it)
+    void CancelTimer(int id);
+    int TimerCount() const { return (int)m_timers.size(); }
+
+    // Persistent game variables (Save.set/get). They survive scene changes and are stored in .strsave files.
+    Json& Vars() { return m_vars; }
+    void SetVars(const Json& v) { m_vars = v.is_object() ? v : Json::object(); }
+
+    // Requests raised from Lua (Game.loadScene / Game.quit); the Runtime consumes them.
+    bool TakeSceneRequest(std::string& path) {
+        if (m_sceneRequest.empty()) return false;
+        path = std::move(m_sceneRequest); m_sceneRequest.clear(); return true;
+    }
+    bool TakeQuitRequest() { bool q = m_quitRequest; m_quitRequest = false; return q; }
+    void RequestScene(const std::string& p) { m_sceneRequest = p; }
+    void RequestQuit() { m_quitRequest = true; }
+
+    // HUD queue: rebuilt every Update, drawn by DrawScriptHud.
+    const std::vector<HudCmd>& Hud() const { return m_hud; }
+    void PushHud(const HudCmd& c) { if (m_hud.size() < 2048) m_hud.push_back(c); }
+    void SetHudViewport(float w, float h) { m_hudW = w; m_hudH = h; }
+    float HudWidth() const { return m_hudW; }
+    float HudHeight() const { return m_hudH; }
+
     int ErrorCount() const { return m_errors; }
     Scene* CurrentScene() const { return m_scene; }
     PhysicsWorld* Physics() const { return m_physics; }
@@ -54,6 +89,15 @@ private:
     PhysicsWorld* m_physics = nullptr;
     Sink m_sink;
     int m_errors = 0;
+
+    struct TimerEntry { int id; float remaining; float interval; bool repeat; int ref; };
+    std::vector<TimerEntry> m_timers;
+    int m_nextTimer = 1;
+    Json m_vars = Json::object();
+    std::string m_sceneRequest;
+    bool m_quitRequest = false;
+    std::vector<HudCmd> m_hud;
+    float m_hudW = 1280, m_hudH = 720;
 };
 
 } // namespace strata

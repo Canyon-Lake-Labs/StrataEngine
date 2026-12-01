@@ -653,6 +653,7 @@ void EditorApp::DrawViewport() {
     }
 
     // --- overlays
+    if (gameView && playing && !runtime.MenuOpen()) DrawScriptHud(runtime, origin.x, origin.y, w, h);
     if (gameView && playing) {
         if (auto* weapon = runtime.Weapons().Active(scene); weapon && weapon->crosshair) {
             ImVec2 c(origin.x + w * 0.5f, origin.y + h * 0.5f);

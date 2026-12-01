@@ -4,6 +4,7 @@
 #include "Runtime/MenuUI.h"
 #include "Components/Component.h"
 #include "Runtime/Runtime.h"
+#include "Scripting/ScriptSystem.h"
 #include <imgui.h>
 
 namespace strata {
@@ -79,6 +80,36 @@ void DrawGameMenu(Runtime& runtime, Scene& scene, MenuAction& action) {
     ImGui::End();
     ImGui::PopStyleColor(4);
     (void)scene;
+}
+
+void DrawScriptHud(Runtime& runtime, float ox, float oy, float w, float h) {
+    ScriptSystem& sc = runtime.Scripts();
+    sc.SetHudViewport(w, h);
+    const auto& cmds = sc.Hud();
+    if (cmds.empty()) return;
+    ImDrawList* dl = ImGui::GetForegroundDrawList();
+    dl->PushClipRect(ImVec2(ox, oy), ImVec2(ox + w, oy + h), true);
+    auto col = [](const HudCmd& c, float aMul = 1.0f) {
+        return ImGui::ColorConvertFloat4ToU32(ImVec4(c.color[0], c.color[1], c.color[2], c.color[3] * aMul));
+    };
+    for (const HudCmd& c : cmds) {
+        ImVec2 p(ox + c.x, oy + c.y);
+        switch (c.kind) {
+            case HudCmd::Kind::Text:
+                dl->AddText(nullptr, c.size, ImVec2(p.x + 1, p.y + 1), IM_COL32(0, 0, 0, 160), c.text.c_str());
+                dl->AddText(nullptr, c.size, p, col(c), c.text.c_str());
+                break;
+            case HudCmd::Kind::Rect:
+                dl->AddRectFilled(p, ImVec2(p.x + c.w, p.y + c.h), col(c));
+                break;
+            case HudCmd::Kind::Bar:
+                dl->AddRectFilled(p, ImVec2(p.x + c.w, p.y + c.h), IM_COL32(0, 0, 0, 150));
+                dl->AddRectFilled(p, ImVec2(p.x + c.w * c.frac, p.y + c.h), col(c));
+                dl->AddRect(p, ImVec2(p.x + c.w, p.y + c.h), IM_COL32(255, 255, 255, 120));
+                break;
+        }
+    }
+    dl->PopClipRect();
 }
 
 } // namespace strata

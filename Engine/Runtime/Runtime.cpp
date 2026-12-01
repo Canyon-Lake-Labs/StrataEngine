@@ -120,6 +120,7 @@ void Runtime::Start(Scene& scene) {
     m_menuOpen = false;
     m_pendingIO.clear();
     m_requestedScene.clear();
+    m_quitRequested = false;
     ResolveSceneWeapons(scene);
     for (auto& o : scene.Objects())
         if (auto* io = o->Get<EntityIOComponent>()) io->fired = false;
@@ -183,6 +184,11 @@ void Runtime::Update(float dt, bool stepOnce) {
     if (stepOnce) m_physics.Step(*m_scene, m_scene->settings.fixedTimestep);
     else m_physics.Update(*m_scene, dt);
     m_scripts.Update(*m_scene, stepOnce ? m_scene->settings.fixedTimestep : dt);
+    {
+        std::string next;
+        if (m_scripts.TakeSceneRequest(next)) m_requestedScene = next;
+        if (m_scripts.TakeQuitRequest()) m_quitRequested = true;
+    }
     UpdatePendingIO(stepDt);
     m_scene->FlushDestroyed();
     SyncAudio();

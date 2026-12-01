@@ -26,6 +26,7 @@ struct SaveData {
     std::string scenePath;       // project-relative path the scene was loaded from
     std::string sceneName;
     Json scene;                  // Scene::ToJson()
+    Json vars = Json::object();  // Lua Save.set/get variables
     bool hasPlayer = false;
     Vec3 playerPosition;
     Vec3 playerEuler;
