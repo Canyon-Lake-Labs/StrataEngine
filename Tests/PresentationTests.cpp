@@ -217,7 +217,8 @@ TEST(save_write_read_list_delete) {
     CHECK(!DeleteSave(d / "notes.txt", &err));      // refuses non-saves
     CHECK(std::filesystem::exists(d / "notes.txt"));
     CHECK(DeleteSave(SavePathFor(d, "new"), &err));
-    n = NewestValidSave(ListSaves(d));
+    auto afterDelete = ListSaves(d);
+    n = NewestValidSave(afterDelete);
     CHECK(n && n->name == "Old");
     fs::RemoveRecursive(d);
 }
