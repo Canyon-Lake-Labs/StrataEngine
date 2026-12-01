@@ -37,8 +37,8 @@ jobs:
       - name: Package portable folder
         shell: cmd
         run: |
-          cmake --install build-win-msvc --config Release --prefix dist\windows\StrataEngine-0.2.1
-          7z a -tzip dist\windows\StrataEngine-0.2.1-win64.zip .\dist\windows\StrataEngine-0.2.1\*
+          cmake --install build-win-msvc --config Release --prefix dist/windows/StrataEngine-0.2.1
+          cmake -E tar cf dist/windows/StrataEngine-0.2.1-win64.zip --format=zip dist/windows/StrataEngine-0.2.1
       - name: Upload Windows package
         uses: actions/upload-artifact@v4
         with:
