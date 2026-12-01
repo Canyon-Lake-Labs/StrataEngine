@@ -1,4 +1,4 @@
-# Development Status — 0.2.0
+# Development Status — 0.2.1
 
 ## Working
 
@@ -20,13 +20,15 @@
 - Chapter metadata, chapter menu entries, and EndChapter/LoadScene entity I/O transitions.
 - Project templates: Empty, Basic 3D, First-Person Prototype, Third-Person Prototype, Strata Test Chamber, and GDScript Starter.
 - VMF brush/entity import, axis-aligned CSG carve, visgroups, entity I/O triggers/outputs, orthographic construction grids, FGD class parsing and displacement/terrain surfaces.
-- Strata Hub project launcher and GitHub-release updater.
+- Strata Hub project launcher with Windows launch/reveal and native Windows file dialogs.
+- In-app update download + staged installer for Windows and Linux; no PowerShell/curl/wget runtime dependency.
+- Arial UI font when installed, with the built-in ImGui font as the fallback.
 - Standalone project export, including `run.sh`/`run.bat`.
-- Windows MinGW-w64 cross-compile. The editor and player link as PE32+ binaries.
+- Windows MinGW-w64 cross-compile. The editor, player, and Hub link as PE32+ binaries when the Windows toolchain is available.
 
 ## Not finished
 
-- Windows runtime has not been run. MSVC, the native Windows file dialogs, and `run.bat` are also untested.
+- Windows runtime has not been run. MSVC and `run.bat` are untested; Windows Hub/launch/dialog code compiles only when built on Windows.
 - No audio device was available here, so playback was not heard. The no-device path works.
 - The Build menu, folder picker and Build & Run launch have not been clicked through in the UI. The export code and CLI were tested.
 - Rotate and scale gizmos need more testing.

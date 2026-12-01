@@ -76,6 +76,7 @@ public:
     bool showAbout = false, showPhysicsSettings = false, showStats = false, showChapterSettings = false;
     bool showUpdater = false;
     UpdateInfo updateInfo;
+    std::string updateStatus;
     bool showFgd = false;
     std::vector<FgdEntity> fgdEntities;
     bool showScriptEditor = false;

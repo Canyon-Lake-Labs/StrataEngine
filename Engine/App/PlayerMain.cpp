@@ -7,6 +7,7 @@
 #include "Audio/AudioSystem.h"
 #include "Core/Log.h"
 #include "Core/Time.h"
+#include "Core/UiFont.h"
 #include "Platform/Input.h"
 #include "Platform/Window.h"
 #include "Renderer/Camera.h"
@@ -76,6 +77,7 @@ int main(int argc, char** argv) {
     Input::Attach(&window);
     IMGUI_CHECKVERSION();
     ImGui::CreateContext();
+    LoadUiFont();
     ImGui::GetIO().IniFilename = nullptr;
     ImGui_ImplGlfw_InitForOpenGL(window.Handle(), true);
     ImGui_ImplOpenGL3_Init("#version 330");

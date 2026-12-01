@@ -6,6 +6,7 @@
 #include "Audio/AudioSystem.h"
 #include "Core/Log.h"
 #include "Core/Time.h"
+#include "Core/UiFont.h"
 #include "Platform/Input.h"
 #include <glad/gl.h>
 #include <GLFW/glfw3.h>
@@ -20,6 +21,13 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+
+#if defined(_WIN32)
+#include <windows.h>
+#include <commdlg.h>
+#include <objbase.h>
+#include <shlobj.h>
+#endif
 
 namespace strata {
 
@@ -43,7 +51,7 @@ bool HaveTool(const char* name) {
 
 bool EditorApp::NativeDialogAvailable() {
 #if defined(_WIN32)
-    return false;
+    return true;
 #else
     static int cached = -1;
     if (cached < 0) cached = (HaveTool("zenity") || HaveTool("kdialog")) ? 1 : 0;
@@ -53,8 +61,48 @@ bool EditorApp::NativeDialogAvailable() {
 
 std::string EditorApp::NativeDialog(bool save, bool folder, const std::string& title) {
 #if defined(_WIN32)
-    (void)save; (void)folder; (void)title;
-    return "";
+    auto widen = [](const std::string& text) {
+        if (text.empty()) return std::wstring();
+        int n = MultiByteToWideChar(CP_UTF8, 0, text.c_str(), (int)text.size(), nullptr, 0);
+        std::wstring out((size_t)n, L'\0');
+        MultiByteToWideChar(CP_UTF8, 0, text.c_str(), (int)text.size(), out.data(), n);
+        return out;
+    };
+    auto narrow = [](const wchar_t* text) {
+        if (!text || !*text) return std::string();
+        int n = WideCharToMultiByte(CP_UTF8, 0, text, -1, nullptr, 0, nullptr, nullptr);
+        if (n <= 1) return std::string();
+        std::string out((size_t)n - 1, '\0');
+        WideCharToMultiByte(CP_UTF8, 0, text, -1, out.data(), n, nullptr, nullptr);
+        return out;
+    };
+    if (folder) {
+        bool comReady = SUCCEEDED(CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED));
+        wchar_t path[MAX_PATH] = {};
+        BROWSEINFOW bi{};
+        std::wstring wtitle = widen(title);
+        bi.lpszTitle = wtitle.c_str();
+        bi.ulFlags = BIF_RETURNONLYFSDIRS | BIF_NEWDIALOGSTYLE;
+        LPITEMIDLIST id = SHBrowseForFolderW(&bi);
+        bool ok = id && SHGetPathFromIDListW(id, path) != FALSE;
+        if (id) CoTaskMemFree(id);
+        if (comReady) CoUninitialize();
+        return ok ? narrow(path) : std::string();
+    }
+    wchar_t path[MAX_PATH] = {};
+    std::wstring wtitle = widen(title);
+    const wchar_t* filter = L"Strata Project (*.strataproj)\0*.strataproj\0All Files (*.*)\0*.*\0\0";
+    OPENFILENAMEW ofn{};
+    ofn.lStructSize = sizeof(ofn);
+    ofn.hwndOwner = GetActiveWindow();
+    ofn.lpstrFilter = filter;
+    ofn.lpstrFile = path;
+    ofn.nMaxFile = MAX_PATH;
+    ofn.lpstrTitle = wtitle.c_str();
+    ofn.Flags = OFN_EXPLORER | OFN_PATHMUSTEXIST | OFN_FILEMUSTEXIST;
+    if (save) ofn.Flags |= OFN_OVERWRITEPROMPT;
+    BOOL ok = save ? GetSaveFileNameW(&ofn) : GetOpenFileNameW(&ofn);
+    return ok ? narrow(path) : std::string();
 #else
     if (!NativeDialogAvailable()) { STRATA_WARN("No native file dialog (zenity/kdialog) installed"); return ""; }
     std::string cmd;
@@ -168,7 +216,27 @@ void EditorApp::DrawMisc() {
                     ImGui::Text("Latest release: %s", updateInfo.latest.c_str());
                     ImGui::TextColored(updateInfo.available ? ImVec4(1, 0.72f, 0.25f, 1) : ImVec4(0.5f, 0.9f, 0.6f, 1),
                                        "%s", updateInfo.available ? "An update is available." : "You are up to date.");
+                    if (!updateInfo.downloadUrl.empty()) {
+                        if (ImGui::Button("Update Now")) {
+                            std::string saved, err;
+                            updateStatus.clear();
+                            if (!DownloadUpdate(updateInfo, &saved, &err)) {
+                                updateStatus = err;
+                            } else if (!InstallUpdate(saved, "StrataEditor", &err)) {
+                                updateStatus = err;
+                            } else {
+                                updateStatus = "Update installer launched. The editor will restart after it closes.";
+                                window.RequestClose();
+                            }
+                        }
+                        ImGui::SameLine();
+                    }
                     if (ImGui::Button("Open Releases Page")) OpenUpdateUrl(updateInfo.url);
+                    if (!updateInfo.downloadUrl.empty())
+                        ImGui::TextDisabled("Package: %s", updateInfo.assetName.c_str());
+                    else
+                        ImGui::TextDisabled("No update package is attached for this platform.");
+                    if (!updateStatus.empty()) ImGui::TextWrapped("%s", updateStatus.c_str());
                     if (!updateInfo.notes.empty()) {
                         ImGui::Separator();
                         ImGui::TextWrapped("%s", updateInfo.notes.c_str());
@@ -314,6 +382,7 @@ int EditorApp::Run(int argc, char** argv) {
 
     IMGUI_CHECKVERSION();
     ImGui::CreateContext();
+    LoadUiFont();
     ImGuiIO& io = ImGui::GetIO();
     io.ConfigFlags |= ImGuiConfigFlags_DockingEnable | ImGuiConfigFlags_NavEnableKeyboard;
     io.IniFilename = nullptr;

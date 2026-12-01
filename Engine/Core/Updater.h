@@ -16,11 +16,15 @@ struct UpdateInfo {
     std::string url;
     std::string notes;
     std::string error;
+    std::string assetName;
+    std::string downloadUrl;
 };
 
-// Checks the public GitHub release endpoint. Uses curl or wget on Linux and
-// WinHTTP on Windows and OpenSSL sockets on Linux. Network access is optional; failure is not fatal.
+// Checks the public GitHub release endpoint using WinHTTP on Windows and
+// OpenSSL sockets on Linux. Network access is optional; failure is not fatal.
 UpdateInfo CheckForUpdates();
+bool DownloadUpdate(const UpdateInfo& info, std::string* savedPath, std::string* error);
+bool InstallUpdate(const std::string& archivePath, const std::string& appName, std::string* error);
 bool OpenUpdateUrl(const std::string& url);
 std::string CurrentVersion();
 

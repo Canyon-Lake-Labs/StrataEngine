@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.1
+- Added Windows Hub launch/reveal paths and native Windows open/save/folder dialogs.
+- Added in-app Update Now: downloads the matching release asset, verifies/extracts it, and launches a staged installer that replaces the portable folder and restarts the app.
+- Added Arial as the preferred UI font when installed; the prior ImGui default remains the fallback.
+- Added Hub to the Windows portable package script.
+
 ## 0.2.0
 - Added Strata Hub project launcher, native updater, FGD class parsing, terrain/displacement surfaces, and mesh colliders.
 - Added Source-style scene/game views, first-person player camera, void fall respawn, chapter metadata/menu entries, entity I/O scene transitions, and six-sided scale handles with arrow move handles.

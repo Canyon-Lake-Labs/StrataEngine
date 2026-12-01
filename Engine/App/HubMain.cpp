@@ -7,6 +7,7 @@
 #include "Core/Json.h"
 #include "Core/Log.h"
 #include "Core/Updater.h"
+#include "Core/UiFont.h"
 #include "Editor/EditorApp.h"
 #include "Platform/Input.h"
 #include "Platform/Window.h"
@@ -22,12 +23,15 @@
 #include <cstring>
 #include <string>
 #include <vector>
-#if !defined(_WIN32)
+#if defined(_WIN32)
+#include <windows.h>
+#include <shellapi.h>
+#else
 #include <unistd.h>
 #endif
 
 #ifndef STRATA_VERSION
-#define STRATA_VERSION "0.2.0"
+#define STRATA_VERSION "0.2.1"
 #endif
 
 #include "third_party/stb/stb_image_write.h"
@@ -74,18 +78,42 @@ void AddToLibrary(std::vector<std::string>& projects, const std::string& path) {
     AddRecentProject(abs);
 }
 
+#if defined(_WIN32)
+std::wstring Widen(const std::string& s) {
+    if (s.empty()) return {};
+    int n = MultiByteToWideChar(CP_UTF8, 0, s.c_str(), (int)s.size(), nullptr, 0);
+    std::wstring out((size_t)n, L'\0');
+    MultiByteToWideChar(CP_UTF8, 0, s.c_str(), (int)s.size(), out.data(), n);
+    return out;
+}
+#endif
+
 void LaunchEditor(const std::string& projectPath) {
     fs::Path exe = fs::ExecutableDirectory() / "StrataEditor";
 #if defined(_WIN32)
     exe += ".exe";
-    std::string cmd = "\"" + exe.string() + "\" \"" + projectPath + "\"";
-    std::system(("start \"\" " + cmd).c_str());
+    std::wstring wexe = Widen(exe.string());
+    std::wstring wargs = L"\"" + Widen(projectPath) + L"\"";
+    ShellExecuteW(nullptr, L"open", wexe.c_str(), wargs.c_str(), nullptr, SW_SHOWNORMAL);
 #else
     pid_t pid = fork();
     if (pid == 0) {
         execl(exe.c_str(), exe.c_str(), projectPath.c_str(), (char*)nullptr);
         _exit(127);
     }
+#endif
+}
+
+void RevealFolder(const std::string& folder) {
+#if defined(_WIN32)
+    std::wstring wfolder = Widen(folder);
+    ShellExecuteW(nullptr, L"open", wfolder.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+#elif defined(__APPLE__)
+    pid_t pid = fork();
+    if (pid == 0) { execlp("open", "open", folder.c_str(), (char*)nullptr); _exit(127); }
+#else
+    pid_t pid = fork();
+    if (pid == 0) { execlp("xdg-open", "xdg-open", folder.c_str(), (char*)nullptr); _exit(127); }
 #endif
 }
 
@@ -117,6 +145,7 @@ int main(int argc, char** argv) {
     Input::Attach(&window);
     IMGUI_CHECKVERSION();
     ImGui::CreateContext();
+    LoadUiFont();
     ImGuiIO& io = ImGui::GetIO();
     io.IniFilename = nullptr;
     ImGui::StyleColorsDark();
@@ -143,6 +172,7 @@ int main(int argc, char** argv) {
     std::string deletePath;
     bool showDelete = false;
     UpdateInfo updateInfo;
+    std::string updateStatus;
 
     int frame = 0;
     while (!window.ShouldClose()) {
@@ -192,13 +222,7 @@ int main(int argc, char** argv) {
                             deletePath = valid ? p.root.string() : fs::Path(projects[(size_t)i]).parent_path().string();
                             showDelete = true;
                         }
-                        if (valid && ImGui::Button("Reveal Folder")) {
-#if defined(_WIN32)
-                            std::system(("explorer \"" + p.root.string() + "\"").c_str());
-#else
-                            std::system(("xdg-open \"" + p.root.string() + "\" >/dev/null 2>&1 &").c_str());
-#endif
-                        }
+                        if (valid && ImGui::Button("Reveal Folder")) RevealFolder(p.root.string());
                         ImGui::Unindent();
                     }
                     ImGui::Separator();
@@ -263,7 +287,25 @@ int main(int argc, char** argv) {
                         ImGui::Text("Latest: %s", updateInfo.latest.c_str());
                         ImGui::TextColored(updateInfo.available ? ImVec4(1, 0.7f, 0.25f, 1) : ImVec4(0.5f, 0.9f, 0.6f, 1),
                                            "%s", updateInfo.available ? "Update available." : "Up to date.");
+                        if (!updateInfo.downloadUrl.empty()) {
+                            if (ImGui::Button("Update Now")) {
+                                std::string saved, err;
+                                updateStatus.clear();
+                                if (!DownloadUpdate(updateInfo, &saved, &err)) {
+                                    updateStatus = err;
+                                } else if (!InstallUpdate(saved, "StrataHub", &err)) {
+                                    updateStatus = err;
+                                } else {
+                                    updateStatus = "Update installer launched. The Hub will restart after it closes.";
+                                    window.RequestClose();
+                                }
+                            }
+                            ImGui::SameLine();
+                        }
                         if (ImGui::Button("Open Releases")) OpenUpdateUrl(updateInfo.url);
+                        if (!updateInfo.downloadUrl.empty()) ImGui::TextDisabled("Package: %s", updateInfo.assetName.c_str());
+                        else ImGui::TextDisabled("No update package is attached for this platform.");
+                        if (!updateStatus.empty()) ImGui::TextWrapped("%s", updateStatus.c_str());
                         if (!updateInfo.notes.empty()) { ImGui::Separator(); ImGui::TextWrapped("%s", updateInfo.notes.c_str()); }
                     }
                 }
