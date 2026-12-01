@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.4
+- Fixed first-person movement regression: the controller now uses the player body yaw (which the camera script updates from mouse look) instead of feeding camera world-forward back into the body every frame. W is view-forward, S backward, A/D strafe, and arrow turning is not overwritten.
+- Reordered the editor frame so the current ImGui cursor position is available to the gameplay input gate; the click that leaves the Game View can no longer fire a weapon or move the player.
+- Regenerated the first-person controller script from the template source.
+
 ## 0.2.3
 - Replaced the limited AABB physics with an original Box3D-inspired oriented-box solver: SAT manifolds, contact points, inertia, friction, restitution, warm starting, quaternion integration, sleeping, oriented raycasts and a static floor plane.
 - Fixed first-person body rotation: the body yaw follows the camera world forward, W is always view-forward, A/D are view-right/left, and arrow turning is no longer overwritten by the camera script.

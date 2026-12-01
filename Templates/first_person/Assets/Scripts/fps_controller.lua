@@ -1,11 +1,6 @@
 -- fps_controller.lua : first-person movement with a void respawn.
 local speed = 5.0
 local spawnX, spawnY, spawnZ = 0, 1.05, 4
-local camera
-
-function init(self)
-  camera = Scene.find("Main Camera")
-end
 
 function update(self, dt)
   local x, y, z = self:getPosition()
@@ -14,14 +9,9 @@ function update(self, dt)
     self:setVelocity(0, 0, 0)
     return
   end
-  -- Match the camera/view yaw and keep the body upright. The camera is a child of
-  -- the player, so forward() is the authoritative world view direction.
+  -- Keep the body upright and use its yaw as the view basis. fps_camera.lua
+  -- writes the mouse yaw into this same body; the camera is its child.
   local yawDeg = select(2, self:getRotation())
-  local fx, fy, fz = 0, 0, 0
-  if camera then fx, fy, fz = camera:forward() end
-  if math.abs(fx) + math.abs(fz) > 1e-5 then
-    yawDeg = math.deg(math.atan2(-fx, -fz))
-  end
   self:setRotation(0, yawDeg, 0)
   local fwdIn, rightIn = 0, 0
   if Input.keyDown("w") then fwdIn = fwdIn + 1 end

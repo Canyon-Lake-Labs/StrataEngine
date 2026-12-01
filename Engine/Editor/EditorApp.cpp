@@ -272,17 +272,21 @@ void EditorApp::DrawMisc() {
 }
 
 void EditorApp::Frame() {
+    // Start the ImGui frame first so the current cursor position is available to the
+    // gameplay gate. The viewport hover flag is from the previous frame; combining it
+    // with the current cursor rect makes the click that leaves the Game View safe.
+    ImGui_ImplOpenGL3_NewFrame();
+    ImGui_ImplGlfw_NewFrame();
+    ImGui::NewFrame();
+
     ImGuiIO& io = ImGui::GetIO();
     fps = fps * 0.9f + io.Framerate * 0.1f;
     float dt = std::min(io.DeltaTime, 0.1f);
 
-    // Gameplay input is gated by last frame's Game View hover PLUS the current cursor
-    // position, so the click that leaves the Game View is blocked immediately instead of
-    // firing the gun once. It is re-armed by DrawViewport each frame.
     bool inGameRect = false;
     if (play != PlayState::Edit && viewTab == ViewTab::Game && viewportVisible &&
         viewportSize[0] > 0 && viewportSize[1] > 0) {
-        Vec2 mp = Input::MousePosition();
+        Vec2 mp = {io.MousePos.x, io.MousePos.y};
         inGameRect = mp.x >= viewportOrigin[0] && mp.y >= viewportOrigin[1] &&
                      mp.x <= viewportOrigin[0] + viewportSize[0] &&
                      mp.y <= viewportOrigin[1] + viewportSize[1];
@@ -301,10 +305,6 @@ void EditorApp::Frame() {
             else STRATA_ERROR("Chapter scene load failed: {}", nextScene);
         }
     }
-
-    ImGui_ImplOpenGL3_NewFrame();
-    ImGui_ImplGlfw_NewFrame();
-    ImGui::NewFrame();
 
     HandleShortcuts();
     DrawMenuBar();
