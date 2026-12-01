@@ -1,8 +1,11 @@
 # Changelog
 
+## 0.2.6
+- Added scene-editor Copy/Paste buttons to Viewport Tools and a visible offset for pasted duplicates, so Ctrl+C/Ctrl+V are discoverable and the new object is easy to grab in the Scene Editor.
+
 ## 0.2.5
 - Added **Hide Tooltips** in View and Viewport Tools; hides the RMB/WASD/Alt hint and hover tooltips.
-- Added internal scene-editor copy/paste (Ctrl+C/Ctrl+V). Paste creates fresh-UUID duplicate subtrees at their original transforms; it never relocates the copied objects.
+- Added internal scene-editor copy/paste (Ctrl+C/Ctrl+V) plus Viewport Tools buttons. Paste creates fresh-UUID duplicate subtrees with a small visible offset; it never relocates the copied objects.
 - Moved Viewport Tools to the Viewport top-right and clamped its floating window to the Viewport rectangle so it cannot sit above unrelated editor panels. Removed the forced bring-to-front behavior.
 - Fixed first-person yaw/movement regression by using the body yaw written by mouse look instead of feeding camera world-forward back into the body every frame; input gating uses the current cursor rectangle.
 

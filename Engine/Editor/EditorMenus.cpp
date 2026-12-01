@@ -327,6 +327,14 @@ void EditorApp::DrawViewportTools() {
         ImGui::BeginDisabled(scene.Selection().size() < 2);
         if (ImGui::Button("Carve")) CarveSelection();
         ImGui::EndDisabled();
+        ImGui::SameLine();
+        ImGui::BeginDisabled(!editing || !scene.PrimarySelection());
+        if (ImGui::Button("Copy")) CopySelection();
+        ImGui::EndDisabled();
+        ImGui::SameLine();
+        ImGui::BeginDisabled(!editing || !hasClipboard);
+        if (ImGui::Button("Paste")) PasteClipboard();
+        ImGui::EndDisabled();
         if (editorTool == EditorTool::Entity) {
             const char* entities[] = {"Rifle", "Physics Gun", "Point Light", "Spot Light", "Sun", "Camera", "Cube", "Sphere"};
             ImGui::SetNextItemWidth(125);

@@ -43,7 +43,7 @@ Tool controls live in a small floating "Viewport Tools" window at the top-left o
 - **Rotate** — three projected rings, one per axis (local or world, per the toolbar). Hover highlights the ring; dragging rotates about that axis. Ring size follows the object bounds.
 - **Scale** — handles sit at the real face extents of the mesh/collider bounds (including off-center bounds), scaled by world scale. Each ±X/±Y/±Z handle resizes that side alone while the opposite face stays fixed. Hold **Alt** before or during the drag to scale uniformly on all three axes about the pivot; releasing Alt returns to per-face scaling from the same start state. With Snap on, the dragged axis extent snaps and the other axes follow by the same ratio.
 - **Selection** — selected meshes get a smooth orange fresnel rim plus a faint tint. The optional inverted-hull outline is off by default to avoid wire-like edge artifacts. **View > Hide Tooltips** (also in Viewport Tools) hides the "Hold RMB…" viewport hint and editor hover tooltips.
-- **Copy/Paste** — Ctrl+C snapshots the selected roots, Ctrl+V duplicates them with fresh UUIDs at their original transforms. Paste never relocates the original objects.
+- **Copy/Paste** — Ctrl+C snapshots the selected roots; Ctrl+V duplicates them with fresh UUIDs, offset by a small visible step so the duplicate is easy to grab. Paste never relocates the original objects. Copy/Paste buttons are in Viewport Tools and Edit menu.
 
 ## UI font
 
