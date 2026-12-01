@@ -28,7 +28,7 @@
 
 ## Not finished
 
-- Windows runtime has not been run. MSVC and `run.bat` are untested; Windows Hub/launch/dialog code compiles only when built on Windows.
+- Windows runtime has not been run on Windows hardware. MSVC and MinGW compile jobs pass; the portable Windows zip is produced by CI.
 - No audio device was available here, so playback was not heard. The no-device path works.
 - The Build menu, folder picker and Build & Run launch have not been clicked through in the UI. The export code and CLI were tested.
 - Rotate and scale gizmos need more testing.

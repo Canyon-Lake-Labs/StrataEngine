@@ -1,5 +1,5 @@
 # Building on Windows
-The CMake file has Windows branches for MSVC and MinGW. A MinGW-w64 GCC 14 cross-compile succeeded on Linux; the PE32+ binaries are in `dist/windows/`. The Windows runtime has not been run, and MSVC has not been tested here.
+The CMake file has Windows branches for MSVC and MinGW. Both Windows CI compile jobs pass, and the MSVC job produces a portable zip artifact. The Windows runtime has not been executed on Windows hardware.
 ```
 cmake -S . -B build -G "Visual Studio 17 2022" -DSTRATA_DEPS_DIR=<prefix>
 cmake --build build --config Release
@@ -7,7 +7,7 @@ cmake --build build --config Release
 The editor and Hub use native Windows open/save/folder dialogs (`GetOpenFileNameW`, `GetSaveFileNameW`, `SHBrowseForFolderW`); manual path fields remain available as a fallback.
 
 ## Presets and CI
-`CMakePresets.json` defines `windows-msvc` and `windows-mingw`. The MinGW cross-build produced `StrataEditor.exe` and `StrataPlayer.exe`; MSVC, the Windows runtime, `run.bat`, and the CI workflow are still untested. CI can prove compilation, not that the app runs. There is no native Windows file dialog yet; export falls back to `<project>/Build/<name>`. Some tests use `/tmp` paths and need fixing for Windows.
+`CMakePresets.json` defines `windows-msvc` and `windows-mingw`. CI proves that the editor, Hub, and player compile and that the unit tests run under MSVC. CI can prove compilation, not that the app runs. The portable zip is uploaded as a build artifact and attached to the release.
 
 ## Portable Windows folder
 

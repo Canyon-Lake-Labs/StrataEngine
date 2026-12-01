@@ -28,7 +28,7 @@ cmake --build build-make -j4
 
 Those dependency flags are for this machine, where the X11 and GL development files sit in `strata-deps`. On a normal desktop with `libx11-dev` and `libgl-dev`, leave them out. `cmake --preset linux-debug` and `cmake --build --preset linux-debug` also work here.
 
-See [Linux build](docs/build-linux.md) and [Windows build](docs/build-windows.md). The Windows presets and CI have not been run. The Windows runtime has not been tested.
+See [Linux build](docs/build-linux.md) and [Windows build](docs/build-windows.md). The Windows MSVC and MinGW compile jobs pass in CI. The Windows runtime has not been executed on Windows hardware.
 
 ## Export a project
 
