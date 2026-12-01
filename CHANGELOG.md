@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.5
+- Added **Hide Tooltips** in View and Viewport Tools; hides the RMB/WASD/Alt hint and hover tooltips.
+- Added internal scene-editor copy/paste (Ctrl+C/Ctrl+V). Paste creates fresh-UUID duplicate subtrees at their original transforms; it never relocates the copied objects.
+- Moved Viewport Tools to the Viewport top-right and clamped its floating window to the Viewport rectangle so it cannot sit above unrelated editor panels. Removed the forced bring-to-front behavior.
+- Fixed first-person yaw/movement regression by using the body yaw written by mouse look instead of feeding camera world-forward back into the body every frame; input gating uses the current cursor rectangle.
+
 ## 0.2.4
 - Fixed first-person movement regression: the controller now uses the player body yaw (which the camera script updates from mouse look) instead of feeding camera world-forward back into the body every frame. W is view-forward, S backward, A/D strafe, and arrow turning is not overwritten.
 - Reordered the editor frame so the current ImGui cursor position is available to the gameplay input gate; the click that leaves the Game View can no longer fire a weapon or move the player.

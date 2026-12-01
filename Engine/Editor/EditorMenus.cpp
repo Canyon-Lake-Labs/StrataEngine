@@ -21,6 +21,8 @@ void EditorApp::HandleShortcuts() {
     if (ctrl && !shift && ImGui::IsKeyPressed(ImGuiKey_Z)) Undo();
     if ((ctrl && ImGui::IsKeyPressed(ImGuiKey_Y)) || (ctrl && shift && ImGui::IsKeyPressed(ImGuiKey_Z))) Redo();
     if (ctrl && ImGui::IsKeyPressed(ImGuiKey_D, false) && editing) DuplicateSelection();
+    if (ctrl && ImGui::IsKeyPressed(ImGuiKey_C, false) && editing) CopySelection();
+    if (ctrl && ImGui::IsKeyPressed(ImGuiKey_V, false) && editing) PasteClipboard();
     if (ctrl && !shift && ImGui::IsKeyPressed(ImGuiKey_P, false)) { if (editing) Play(); else Stop(); }
     if (ImGui::IsKeyPressed(ImGuiKey_Delete, false) && editing && !ImGui::IsAnyItemActive()) DeleteSelection();
     if (editing && !ctrl && !io.MouseDown[1]) {
@@ -60,6 +62,8 @@ void EditorApp::DrawMenuBar() {
         if (ImGui::MenuItem("Redo", "Ctrl+Y", false, editing && !redoStack.empty())) Redo();
         ImGui::Separator();
         if (ImGui::MenuItem("Duplicate", "Ctrl+D", false, editing && scene.PrimarySelection())) DuplicateSelection();
+        if (ImGui::MenuItem("Copy", "Ctrl+C", false, editing && scene.PrimarySelection())) CopySelection();
+        if (ImGui::MenuItem("Paste", "Ctrl+V", false, editing && hasClipboard)) PasteClipboard();
         if (ImGui::MenuItem("Delete", "Del", false, editing && scene.PrimarySelection())) DeleteSelection();
         ImGui::EndMenu();
     }
@@ -154,8 +158,10 @@ void EditorApp::DrawMenuBar() {
         ImGui::BeginDisabled(!UiFontHasBoldItalic());
         if (ImGui::MenuItem("Bold Italic UI Font", nullptr, boldItalic)) SetUiFontBoldItalic(!boldItalic);
         ImGui::EndDisabled();
-        if (!UiFontHasBoldItalic() && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+        if (!hideTooltips && !UiFontHasBoldItalic() && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
             ImGui::SetTooltip("Arial Bold Italic is not installed on this system.");
+        if (ImGui::MenuItem("Hide Tooltips", nullptr, &hideTooltips) && hideTooltips)
+            showViewportHelp = false;
         ImGui::Separator();
         if (ImGui::BeginMenu("Render Settings")) {
             ImGui::MenuItem("Shadows", nullptr, &rs.shadows);
@@ -284,8 +290,9 @@ void EditorApp::DrawToolbar() {
 // Called after DrawViewport() so it can anchor to the viewport's screen rect.
 void EditorApp::DrawViewportTools() {
     if (!showViewportTools || !viewportVisible || !viewportSceneMode) return;
-    ImGui::SetNextWindowPos(ImVec2(viewportOrigin[0] + 10, viewportOrigin[1] + 10),
-                            resetViewportToolsPos ? ImGuiCond_Always : ImGuiCond_FirstUseEver);
+    ImVec2 initialPos(viewportOrigin[0] + viewportSize[0] - 10, viewportOrigin[1] + 10);
+    ImGui::SetNextWindowPos(initialPos, resetViewportToolsPos ? ImGuiCond_Always : ImGuiCond_FirstUseEver,
+                            ImVec2(1.0f, 0.0f));
     resetViewportToolsPos = false;
     ImGui::SetNextWindowBgAlpha(0.78f);
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(6, 4));
@@ -296,8 +303,14 @@ void EditorApp::DrawViewportTools() {
                          ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoScrollbar |
                          ImGuiWindowFlags_NoCollapse;
     if (ImGui::Begin("Viewport Tools", &showViewportTools, f)) {
-        // Keep the palette above the docked Viewport window when that one gains focus.
-        ImGui::BringWindowToDisplayFront(ImGui::GetCurrentWindow());
+        // Stay inside the Viewport rectangle. The tools are not forced above
+        // unrelated editor panels; dragging is clamped to the viewport.
+        ImVec2 wp = ImGui::GetWindowPos(), ws = ImGui::GetWindowSize();
+        float minX = viewportOrigin[0], minY = viewportOrigin[1];
+        float maxX = std::max(minX, viewportOrigin[0] + viewportSize[0] - ws.x);
+        float maxY = std::max(minY, viewportOrigin[1] + viewportSize[1] - ws.y);
+        ImVec2 clamped(std::clamp(wp.x, minX, maxX), std::clamp(wp.y, minY, maxY));
+        if (clamped.x != wp.x || clamped.y != wp.y) ImGui::SetWindowPos(clamped);
         const bool editing = play == PlayState::Edit;
         ImGui::BeginDisabled(!editing);
 
@@ -330,7 +343,7 @@ void EditorApp::DrawViewportTools() {
         gizmoBtn("Move", GizmoTool::Move);
         gizmoBtn("Rotate", GizmoTool::Rotate);
         gizmoBtn("Scale", GizmoTool::Scale);
-        if (ImGui::IsItemHovered())
+        if (!hideTooltips && ImGui::IsItemHovered())
             ImGui::SetTooltip("Scale: drag a face handle. Hold Alt to scale uniformly on all axes.");
         if (ImGui::Button(localSpace ? "Local" : "Global")) localSpace = !localSpace;
 
@@ -347,8 +360,10 @@ void EditorApp::DrawViewportTools() {
 
         ImGui::Checkbox("Show Colliders", &rs.overlays);
         ImGui::SameLine();
+        if (ImGui::Checkbox("Hide Tooltips", &hideTooltips) && hideTooltips) showViewportHelp = false;
+        ImGui::SameLine();
         ImGui::Checkbox("Help", &showViewportHelp);
-        ImGui::TextDisabled("Alt: uniform scale");
+        if (!hideTooltips) ImGui::TextDisabled("Alt: uniform scale");
     }
     ImGui::End();
     ImGui::PopStyleColor();

@@ -153,7 +153,7 @@ void EditorApp::DrawInspector() {
                 ed |= ImGui::Checkbox("Cast Shadows", &m->castShadows);
                 ed |= ImGui::Checkbox("Receive Shadows", &m->receiveShadows);
                 ed |= ImGui::Checkbox("Double Sided", &m->doubleSided);
-                if (ImGui::IsItemHovered()) ImGui::SetTooltip("Disable backface culling for this object (lit and shadow draws).");
+                if (!hideTooltips && ImGui::IsItemHovered()) ImGui::SetTooltip("Disable backface culling for this object (lit and shadow draws).");
                 break;
             }
             case ComponentType::Camera: {
@@ -234,7 +234,7 @@ void EditorApp::DrawInspector() {
             case ComponentType::Weapon: {
                 auto* w = static_cast<WeaponComponent*>(c);
                 ed |= ImGui::InputText("Weapon Asset", &w->weaponAssetPath);
-                if (ImGui::IsItemHovered()) ImGui::SetTooltip("Project-relative .strweapon. Stats come from this asset; the values below are the cached fallback.");
+                if (!hideTooltips && ImGui::IsItemHovered()) ImGui::SetTooltip("Project-relative .strweapon. Stats come from this asset; the values below are the cached fallback.");
                 if (ImGui::Button("Reload From Asset")) {
                     std::string werr;
                     if (w->weaponAssetPath.empty()) STRATA_WARN("Weapon has no asset path to reload");

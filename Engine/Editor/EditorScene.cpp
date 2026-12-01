@@ -479,6 +479,46 @@ void EditorApp::DeleteSelection() {
     MarkEdited();
 }
 
+void EditorApp::CopySelection() {
+    if (play != PlayState::Edit) return;
+    clipboard.clear();
+    std::vector<GameObject*> roots;
+    for (UUID id : scene.Selection()) {
+        GameObject* o = scene.FindById(id);
+        if (!o) continue;
+        bool nested = false;
+        for (GameObject* p = o->transform.parent; p; p = p->transform.parent)
+            if (scene.IsSelected(p)) { nested = true; break; }
+        if (!nested) roots.push_back(o);
+    }
+    for (GameObject* o : roots) clipboard.push_back(scene.SubtreeToJson(o).dump());
+    hasClipboard = !clipboard.empty();
+    if (hasClipboard) STRATA_INFO("Copied {} object subtree(s); Ctrl+V duplicates them", clipboard.size());
+    else STRATA_WARN("Nothing selected to copy");
+}
+
+void EditorApp::PasteClipboard() {
+    if (play != PlayState::Edit) { STRATA_WARN("Stop play mode before pasting"); return; }
+    if (!hasClipboard || clipboard.empty()) { STRATA_WARN("Clipboard is empty"); return; }
+    scene.ClearSelection();
+    int pasted = 0;
+    GameObject* first = nullptr;
+    for (const std::string& blob : clipboard) {
+        Json arr = Json::parse(blob, nullptr, false);
+        if (arr.is_discarded()) continue;
+        GameObject* o = scene.InstantiateObjects(arr, nullptr);
+        if (!o) continue;
+        o->name = scene.UniqueName(o->name);
+        scene.Select(o, true);
+        if (!first) first = o;
+        ++pasted;
+    }
+    if (pasted) {
+        MarkEdited();
+        STRATA_INFO("Pasted {} duplicate object(s) at their original transforms", pasted);
+    } else STRATA_WARN("Clipboard did not contain a valid scene object");
+}
+
 void EditorApp::DuplicateSelection() {
     if (play != PlayState::Edit) return;
     std::vector<UUID> ids = scene.Selection();

@@ -31,7 +31,7 @@
 #endif
 
 #ifndef STRATA_VERSION
-#define STRATA_VERSION "0.2.4"
+#define STRATA_VERSION "0.2.5"
 #endif
 
 namespace strata {

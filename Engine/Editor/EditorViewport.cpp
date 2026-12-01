@@ -168,8 +168,9 @@ void EditorApp::DrawViewport() {
     ImGui::SameLine();
     viewTabButton("Game View", ViewTab::Game);
     ImGui::SameLine();
-    ImGui::TextDisabled(viewTab == ViewTab::Scene ? "editor camera  |  hold RMB: look (cursor captured), WASD fly"
-                                                   : (play == PlayState::Edit ? "game camera preview" : "running"));
+    if (!hideTooltips)
+        ImGui::TextDisabled(viewTab == ViewTab::Scene ? "editor camera  |  hold RMB: look (cursor captured), WASD fly"
+                                                       : (play == PlayState::Edit ? "game camera preview" : "running"));
     ImGui::Separator();
 
     ImVec2 size = ImGui::GetContentRegionAvail();
@@ -598,7 +599,7 @@ void EditorApp::DrawViewport() {
             dl->AddText(ImVec2(origin.x + 14, origin.y + h - 28), IM_COL32(255, 255, 255, 220), hud);
         }
     }
-    if (sceneMode && showViewportHelp) {
+    if (sceneMode && showViewportHelp && !hideTooltips) {
         const char* help = "Hold RMB: look (cursor captured)  |  WASD fly  |  Alt: uniform scale";
         dl->AddText(ImVec2(origin.x + 10, origin.y + h - 22), IM_COL32(255, 255, 255, 150), help);
     }

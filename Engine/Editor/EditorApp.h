@@ -84,6 +84,7 @@ public:
     bool localSpace = false;
     bool showViewportTools = true;      // floating tool palette over the Viewport
     bool showViewportHelp = true;       // controls hint text in the Viewport
+    bool hideTooltips = false;          // hide editor hover tooltips and viewport hints
     bool resetViewportToolsPos = false;
     bool viewportVisible = false, viewportSceneMode = false;   // set by DrawViewport each frame
     float viewportOrigin[2] = {0, 0};
@@ -146,6 +147,10 @@ public:
     void FocusSelection();
     void DeleteSelection();
     void DuplicateSelection();
+    void CopySelection();                 // internal scene clipboard (snapshot)
+    void PasteClipboard();                // duplicate; never relocates objects
+    std::vector<std::string> clipboard;  // serialized root subtrees
+    bool hasClipboard = false;
     void ReselectAfterRestore(UUID primary);
     void SelectFirstRootIfNone();
 

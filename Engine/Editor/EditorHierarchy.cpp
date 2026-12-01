@@ -120,10 +120,10 @@ void DrawNode(HierarchyCtx& c, GameObject* o) {
     float x = ImGui::GetWindowContentRegionMax().x - 44;
     ImGui::SameLine(x);
     if (ImGui::SmallButton(o->visible ? "V" : "-")) { o->visible = !o->visible; app.MarkEdited(); }
-    if (ImGui::IsItemHovered()) ImGui::SetTooltip("Visible in viewport");
+    if (!app.hideTooltips && ImGui::IsItemHovered()) ImGui::SetTooltip("Visible in viewport");
     ImGui::SameLine();
     if (ImGui::SmallButton(o->active ? "A" : "x")) { o->active = !o->active; app.MarkEdited(); }
-    if (ImGui::IsItemHovered()) ImGui::SetTooltip("Active");
+    if (!app.hideTooltips && ImGui::IsItemHovered()) ImGui::SetTooltip("Active");
 
     if (ImGui::BeginPopupContextItem("ctx")) {
         if (!app.scene.IsSelected(o)) app.scene.Select(o);
