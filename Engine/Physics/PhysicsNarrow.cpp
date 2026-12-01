@@ -5,6 +5,8 @@
 // (SAT + face clipping, edge-edge fallback) and the floor plane.
 #include "Physics/PhysicsInternal.h"
 #include <cmath>
+#include <vector>
+#include <algorithm>
 
 namespace strata::phys {
 
@@ -214,8 +216,230 @@ bool BoxBox(const ShapeW& A, const ShapeW& B, ManifoldW& m) {
 
 } // namespace
 
+// ---- Mesh colliders ---------------------------------------------------------
+bool ExpandConvex(const ShapeW& S, ConvexW& o) {
+    o.nv = o.np = 0;
+    if (S.sphere || S.tri) return false;
+    if (S.hull) {
+        const Hull& h = *S.hull;
+        for (const Vec3& v : h.verts) {
+            if (o.nv >= 48) break;
+            o.v[o.nv++] = S.c + S.q * ((v - S.hullCenter) * S.hullScale);
+        }
+        Vec3 inv(1.0f / std::max(S.hullScale.x, 1e-6f), 1.0f / std::max(S.hullScale.y, 1e-6f),
+                 1.0f / std::max(S.hullScale.z, 1e-6f));
+        for (const HullPlane& pl : h.planes) {
+            if (o.np >= 48) break;
+            Vec3 ns = pl.n * inv;
+            float len = Length(ns);
+            if (len < 1e-9f) continue;
+            Vec3 nw = S.q * (ns / len);
+            o.p[o.np++] = {nw, Dot(nw, S.c) + (pl.d - Dot(pl.n, S.hullCenter)) / len};
+        }
+        return o.nv >= 4 && o.np >= 4;
+    }
+    for (int i = 0; i < 8; ++i)
+        o.v[o.nv++] = S.c + S.axis[0] * ((i & 1) ? S.half.x : -S.half.x) +
+                      S.axis[1] * ((i & 2) ? S.half.y : -S.half.y) + S.axis[2] * ((i & 4) ? S.half.z : -S.half.z);
+    for (int i = 0; i < 3; ++i)
+        for (int sgn = -1; sgn <= 1; sgn += 2) {
+            Vec3 n = S.axis[i] * (float)sgn;
+            o.p[o.np++] = {n, Dot(n, S.c) + S.half[i]};
+        }
+    return true;
+}
+
+namespace {
+
+// Sphere vs convex (box or hull); face-region accurate.
+bool SphereConvex(const ShapeW& S, const ShapeW& X, ManifoldW& m) {
+    ConvexW cx;
+    if (!ExpandConvex(X, cx)) return false;
+    float best = -1e30f; int bi = 0;
+    for (int i = 0; i < cx.np; ++i) {
+        float d = Dot(cx.p[i].n, S.c) - cx.p[i].d;
+        if (d > best) { best = d; bi = i; }
+    }
+    float sep = best - S.r;
+    if (sep > kSpeculativeMargin) return false;
+    m.n = cx.p[bi].n;
+    m.count = 1;
+    m.pts[0].sep = sep;
+    m.pts[0].p = S.c - m.n * (S.r + sep * 0.5f);
+    return true;
+}
+
+// Convex vs convex by face-normal SAT; contacts are the incident vertices under the reference face.
+bool ConvexConvex(const ShapeW& A, const ShapeW& B, ManifoldW& m) {
+    ConvexW ca, cb;
+    if (!ExpandConvex(A, ca) || !ExpandConvex(B, cb)) return false;
+    float bestSep = -1e30f; int bestI = -1; bool refIsB = true;
+    for (int pass = 0; pass < 2; ++pass) {
+        const ConvexW& R = pass == 0 ? cb : ca;
+        const ConvexW& I = pass == 0 ? ca : cb;
+        for (int i = 0; i < R.np; ++i) {
+            float mn = 1e30f;
+            for (int k = 0; k < I.nv; ++k) mn = std::min(mn, Dot(R.p[i].n, I.v[k]) - R.p[i].d);
+            if (mn > kSpeculativeMargin) return false;
+            if (mn > bestSep + (pass == 0 ? 0.0f : kFacePreference)) { bestSep = mn; bestI = i; refIsB = pass == 0; }
+        }
+    }
+    const ConvexW& R = refIsB ? cb : ca;
+    const ConvexW& I = refIsB ? ca : cb;
+    Vec3 n = R.p[bestI].n;
+    ContactPoint pts[16];
+    int np = 0;
+    // Deepest incident vertices first so the 16-point cap keeps the important ones.
+    for (int k = 0; k < I.nv; ++k) {
+        float s = Dot(n, I.v[k]) - R.p[bestI].d;
+        if (s > kSpeculativeMargin) continue;
+        ContactPoint c; c.sep = s; c.p = I.v[k] - n * (s * 0.5f);
+        if (np < 16) pts[np++] = c;
+        else {
+            int w = 0;
+            for (int j = 1; j < 16; ++j) if (pts[j].sep > pts[w].sep) w = j;
+            if (s < pts[w].sep) pts[w] = c;
+        }
+    }
+    if (np == 0) return false;
+    Reduce(pts, np, refIsB ? n : -n, m);
+    return true;
+}
+
+Vec3 ClosestOnTriangle(const Vec3& p, const Vec3& a, const Vec3& b, const Vec3& c) {
+    Vec3 ab = b - a, ac = c - a, ap = p - a;
+    float d1 = Dot(ab, ap), d2 = Dot(ac, ap);
+    if (d1 <= 0 && d2 <= 0) return a;
+    Vec3 bp = p - b;
+    float d3 = Dot(ab, bp), d4 = Dot(ac, bp);
+    if (d3 >= 0 && d4 <= d3) return b;
+    float vc = d1 * d4 - d3 * d2;
+    if (vc <= 0 && d1 >= 0 && d3 <= 0) return a + ab * (d1 / (d1 - d3));
+    Vec3 cp = p - c;
+    float d5 = Dot(ab, cp), d6 = Dot(ac, cp);
+    if (d6 >= 0 && d5 <= d6) return c;
+    float vb = d5 * d2 - d1 * d6;
+    if (vb <= 0 && d2 >= 0 && d6 <= 0) return a + ac * (d2 / (d2 - d6));
+    float va = d3 * d6 - d5 * d4;
+    if (va <= 0 && (d4 - d3) >= 0 && (d5 - d6) >= 0)
+        return b + (c - b) * ((d4 - d3) / ((d4 - d3) + (d5 - d6)));
+    float denom = 1.0f / (va + vb + vc);
+    return a + ab * (vb * denom) + ac * (vc * denom);
+}
+
+bool InsideTriangle(const Vec3& p, const Vec3& a, const Vec3& b, const Vec3& c, const Vec3& n, float tol) {
+    Vec3 e[3] = {b - a, c - b, a - c};
+    Vec3 v[3] = {a, b, c};
+    for (int i = 0; i < 3; ++i) {
+        Vec3 out = Cross(e[i], n);                  // points away from the triangle interior
+        float len = Length(out);
+        if (len < 1e-9f) return false;
+        if (Dot(out, p - v[i]) / len > tol) return false;
+    }
+    return true;
+}
+
+// Static triangle mesh T vs sphere/box/hull X. Normal points from T toward X.
+bool TriVs(const ShapeW& T, const ShapeW& X, ManifoldW& m) {
+    if (X.tri) return false;
+    Vec3 ext = X.sphere ? Vec3(X.r, X.r, X.r)
+                        : Abs(X.axis[0]) * X.half.x + Abs(X.axis[1]) * X.half.y + Abs(X.axis[2]) * X.half.z;
+    Vec3 pad(kSpeculativeMargin + 0.001f);
+    AABB wb(X.c - ext - pad, X.c + ext + pad);
+    Mat4 inv = T.W.Inverse();
+    std::vector<int> hits;
+    T.tri->Query(wb.Transformed(inv), hits);
+    if (hits.empty()) return false;
+    ConvexW cx;
+    bool convex = !X.sphere && ExpandConvex(X, cx);
+    if (!X.sphere && !convex) return false;
+
+    struct Cand { ContactPoint c; Vec3 n; };
+    std::vector<Cand> cands;
+    for (int ti : hits) {
+        const uint32_t* t = &T.tri->tris[ti * 3];
+        Vec3 a = T.W.TransformPoint(T.tri->verts[t[0]]);
+        Vec3 b = T.W.TransformPoint(T.tri->verts[t[1]]);
+        Vec3 c = T.W.TransformPoint(T.tri->verts[t[2]]);
+        Vec3 nrm = Cross(b - a, c - a);
+        float nl = Length(nrm);
+        if (nl < 1e-10f) continue;
+        nrm = nrm / nl;
+        if (Dot(nrm, X.c - a) < 0) nrm = -nrm;
+        if (X.sphere) {
+            Vec3 cp = ClosestOnTriangle(X.c, a, b, c);
+            Vec3 d = X.c - cp;
+            float dist = Length(d);
+            if (dist > X.r + kSpeculativeMargin) continue;
+            Vec3 n = dist > 1e-6f ? d / dist : nrm;
+            float sep = dist - X.r;
+            cands.push_back({{cp + n * (sep * 0.5f), sep}, n});
+            continue;
+        }
+        float mn = 1e30f;
+        for (int k = 0; k < cx.nv; ++k) mn = std::min(mn, Dot(nrm, cx.v[k] - a));
+        if (mn > kSpeculativeMargin) continue;
+        bool separated = false;
+        Vec3 tv[3] = {a, b, c};
+        for (int i = 0; i < cx.np && !separated; ++i) {
+            float tm = 1e30f;
+            for (int k = 0; k < 3; ++k) tm = std::min(tm, Dot(cx.p[i].n, tv[k]) - cx.p[i].d);
+            separated = tm > kSpeculativeMargin;
+        }
+        if (separated) continue;
+        for (int k = 0; k < cx.nv; ++k) {
+            float s = Dot(nrm, cx.v[k] - a);
+            if (s > kSpeculativeMargin) continue;
+            Vec3 proj = cx.v[k] - nrm * s;
+            if (!InsideTriangle(proj, a, b, c, nrm, 0.01f)) continue;
+            cands.push_back({{cx.v[k] - nrm * (s * 0.5f), s}, nrm});
+        }
+        for (int k = 0; k < 3; ++k) {   // triangle corners poking into the convex body
+            float worst = -1e30f;
+            for (int i = 0; i < cx.np; ++i) worst = std::max(worst, Dot(cx.p[i].n, tv[k]) - cx.p[i].d);
+            if (worst <= 0) cands.push_back({{tv[k], worst}, nrm});
+        }
+        if (cands.size() > 512) break;
+    }
+    if (cands.empty()) return false;
+    size_t bi = 0;
+    for (size_t i = 1; i < cands.size(); ++i) if (cands[i].c.sep < cands[bi].c.sep) bi = i;
+    Vec3 n0 = cands[bi].n;
+    ContactPoint pts[16];
+    int np = 0;
+    for (auto& cd : cands) {
+        if (Dot(cd.n, n0) < 0.85f) continue;
+        if (np < 16) pts[np++] = cd.c;
+        else {
+            int w = 0;
+            for (int j = 1; j < 16; ++j) if (pts[j].sep > pts[w].sep) w = j;
+            if (cd.c.sep < pts[w].sep) pts[w] = cd.c;
+        }
+    }
+    Reduce(pts, np, n0, m);
+    return m.count > 0;
+}
+
+} // namespace
+
 bool Collide(const ShapeW& A, const ShapeW& B, ManifoldW& m) {
     m.count = 0;
+    if (A.tri || B.tri) {
+        if (A.tri && B.tri) return false;
+        if (B.tri) return TriVs(B, A, m);
+        if (!TriVs(A, B, m)) return false;
+        m.n = -m.n;
+        return true;
+    }
+    if (A.hull || B.hull) {
+        if (A.sphere) return SphereConvex(A, B, m);
+        if (B.sphere) {
+            if (!SphereConvex(B, A, m)) return false;
+            m.n = -m.n;
+            return true;
+        }
+        return ConvexConvex(A, B, m);
+    }
     if (A.sphere && B.sphere) return SphereSphere(A, B, m);
     if (A.sphere) return SphereBox(A, B, m);
     if (B.sphere) {
@@ -255,6 +479,16 @@ bool CollidePlane(const ShapeW& S, float planeY, ManifoldW& m) {
 }
 
 bool RaycastShape(const ShapeW& S, const Vec3& o, const Vec3& dir, float maxDist, float& t) {
+    if (S.tri) {
+        Mat4 inv = S.W.Inverse();
+        Vec3 lo = inv.TransformPoint(o), ld = inv.TransformDir(dir);
+        float ll = Length(ld);
+        if (ll < 1e-12f) return false;
+        float lt = 0;
+        if (!S.tri->Raycast(lo, ld / ll, maxDist * ll * 2.0f, lt)) return false;
+        t = Length(S.W.TransformPoint(lo + (ld / ll) * lt) - o);
+        return t <= maxDist;
+    }
     if (S.sphere) {
         Vec3 oc = o - S.c;
         float b = Dot(oc, dir), c = Dot(oc, oc) - S.r * S.r;

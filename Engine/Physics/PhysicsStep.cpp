@@ -552,7 +552,7 @@ void PhysicsWorld::Step(Scene& scene, float dt) {
                     if (&o == &b || o.trigger) continue;
                     if (!(((b.mask >> o.layer) & 1u) && ((o.mask >> b.layer) & 1u))) continue;
                     ShapeW g = o.shape;
-                    if (g.sphere) g.r += ext; else g.half = g.half + Vec3(ext, ext, ext);
+                    if (g.tri) {} else if (g.sphere) g.r += ext; else g.half = g.half + Vec3(ext, ext, ext);
                     float t = 0;
                     if (phys::RaycastShape(g, b.shape.c, dir, best, t) && t < best) best = t;
                 }

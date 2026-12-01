@@ -47,8 +47,25 @@ bool BuildShape(const GameObject& o, ShapeW& s, bool& trigger) {
         if (mc->meshPath == "builtin:sphere") {
             s.sphere = true;
             s.r = std::max({s.half.x, s.half.y, s.half.z});
+        } else if (mesh) {
+            // Dynamic bodies get a convex hull; everything else a static triangle mesh.
+            auto* rb = o.Get<Rigidbody>();
+            bool dyn = rb && rb->enabled && !rb->isStatic && rb->mass > 1e-6f;
+            if (dyn) {
+                if ((s.hull = GetHull(mesh))) {
+                    s.hullScale = sc;
+                    s.hullCenter = lb.Center();
+                    s.c = w.TransformPoint(lb.Center() + mc->center);
+                }
+            } else if ((s.tri = GetTriMesh(mesh))) {
+                s.W = w;
+            }
         }
     } else return false;
+    if (s.tri || s.hull) {   // flat meshes (floors, planes) have no thickness; keep the bounds valid
+        float mn = kMinHalfExtent * 2;
+        s.half = Vec3(std::max(s.half.x, mn), std::max(s.half.y, mn), std::max(s.half.z, mn));
+    }
     s.SetFrame();
     if (!Finite(s.c) || !Finite(s.half) || !std::isfinite(s.r) || !std::isfinite(s.q.w)) return false;
     if (s.sphere) return s.r > kMinHalfExtent;

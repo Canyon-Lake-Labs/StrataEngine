@@ -441,3 +441,111 @@ TEST(physics_ccd_no_tunnel_thin_wall) {
     for (int i = 0; i < 120; ++i) w.Step(s, s.settings.fixedTimestep);
     CHECK(bullet->transform.position.x < 10.0f);
 }
+
+// ---- Mesh colliders ----------------------------------------------------------
+#include "Physics/MeshCollision.h"
+#include <filesystem>
+#include <fstream>
+
+static std::string WriteObj(const char* name, const char* body) {
+    auto p = std::filesystem::temp_directory_path() / name;
+    std::ofstream(p) << body;
+    return p.string();
+}
+
+static const char* kFloorObj =
+    "v -10 0 -10\nv 10 0 -10\nv 10 0 10\nv -10 0 10\nf 1 3 2\nf 1 4 3\n";
+static const char* kCubeObj =
+    "v -0.5 -0.5 -0.5\nv 0.5 -0.5 -0.5\nv 0.5 0.5 -0.5\nv -0.5 0.5 -0.5\n"
+    "v -0.5 -0.5 0.5\nv 0.5 -0.5 0.5\nv 0.5 0.5 0.5\nv -0.5 0.5 0.5\n"
+    "f 1 3 2\nf 1 4 3\nf 5 6 7\nf 5 7 8\nf 1 2 6\nf 1 6 5\nf 4 7 3\nf 4 8 7\nf 1 5 8\nf 1 8 4\nf 2 3 7\nf 2 7 6\n";
+
+// A primitive whose collider is replaced by a MeshCollider (BoxCollider would take priority).
+static GameObject* MeshBody(Scene& s, const char* name, const std::string& path) {
+    auto* o = s.CreatePrimitive("cube", name);
+    o->Remove(o->Get<BoxCollider>());
+    o->Add<MeshCollider>()->meshPath = path;
+    return o;
+}
+
+static GameObject* MakeMeshFloor(Scene& s, const std::string& path) {
+    auto* f = MeshBody(s, "MeshFloor", path);
+    f->Add<Rigidbody>()->isStatic = true;
+    return f;
+}
+
+TEST(meshcollider_bvh_query_and_raycast) {
+    std::vector<Vec3> v = {{-10,0,-10},{10,0,-10},{10,0,10},{-10,0,10}};
+    std::vector<uint32_t> i = {0,2,1, 0,3,2};
+    phys::TriMesh t;
+    t.Build(v, i);
+    CHECK(t.TriangleCount() == 2);
+    std::vector<int> hits;
+    t.Query(AABB(Vec3(-1,-1,-1), Vec3(1,1,1)), hits);
+    CHECK(!hits.empty());
+    hits.clear();
+    t.Query(AABB(Vec3(-1,5,-1), Vec3(1,6,1)), hits);
+    CHECK(hits.empty());
+    float h = 0;
+    CHECK(t.Raycast(Vec3(1,5,1), Vec3(0,-1,0), 100, h));
+    CHECK_NEAR(h, 5.0, 1e-3);
+    CHECK(!t.Raycast(Vec3(50,5,1), Vec3(0,-1,0), 100, h));
+}
+
+TEST(meshcollider_build_hull_of_cube) {
+    std::vector<Vec3> pts;
+    for (int k = 0; k < 8; ++k)
+        pts.push_back(Vec3((k & 1) ? 1.f : -1.f, (k & 2) ? 1.f : -1.f, (k & 4) ? 1.f : -1.f));
+    phys::Hull h = phys::BuildHull(pts);
+    CHECK(h.Valid());
+    CHECK(h.verts.size() == 8);
+    CHECK(h.planes.size() == 6);
+}
+
+TEST(meshcollider_sphere_rests_on_triangle_floor) {
+    Scene s;
+    s.settings.floorEnabled = false;
+    MakeMeshFloor(s, WriteObj("strata_floor.obj", kFloorObj));
+    auto* ball = MakeBall(s, Vec3(0.3f, 3, 0.2f));
+    PhysicsWorld w;
+    for (int i = 0; i < 480; ++i) w.Step(s, s.settings.fixedTimestep);
+    CHECK_NEAR(ball->transform.position.y, 0.5, 0.05);
+    CHECK(std::fabs(ball->Get<Rigidbody>()->velocity.y) < 0.3);
+}
+
+TEST(meshcollider_box_rests_on_triangle_floor) {
+    Scene s;
+    s.settings.floorEnabled = false;
+    MakeMeshFloor(s, WriteObj("strata_floor.obj", kFloorObj));
+    auto* box = s.CreatePrimitive("cube", "Box");
+    box->transform.position = Vec3(0, 2, 0);
+    box->Add<Rigidbody>();
+    PhysicsWorld w;
+    for (int i = 0; i < 480; ++i) w.Step(s, s.settings.fixedTimestep);
+    CHECK_NEAR(box->transform.position.y, 0.5, 0.06);
+}
+
+TEST(meshcollider_dynamic_hull_rests_on_floor) {
+    Scene s;
+    s.settings.floorEnabled = true;
+    auto* prop = MeshBody(s, "Prop", WriteObj("strata_cube.obj", kCubeObj));
+    prop->transform.position = Vec3(0, 3, 0);
+    prop->Add<Rigidbody>();
+    PhysicsWorld w;
+    for (int i = 0; i < 600; ++i) w.Step(s, s.settings.fixedTimestep);
+    CHECK_NEAR(prop->transform.position.y, 0.5, 0.08);
+}
+
+TEST(meshcollider_hull_lands_on_box) {
+    Scene s;
+    s.settings.floorEnabled = false;
+    auto* ground = s.CreatePrimitive("cube", "Ground");
+    ground->transform.scale = Vec3(10, 1, 10);
+    ground->Add<Rigidbody>()->isStatic = true;
+    auto* prop = MeshBody(s, "Prop", WriteObj("strata_cube.obj", kCubeObj));
+    prop->transform.position = Vec3(0, 3, 0);
+    prop->Add<Rigidbody>();
+    PhysicsWorld w;
+    for (int i = 0; i < 600; ++i) w.Step(s, s.settings.fixedTimestep);
+    CHECK_NEAR(prop->transform.position.y, 1.0, 0.08);
+}
