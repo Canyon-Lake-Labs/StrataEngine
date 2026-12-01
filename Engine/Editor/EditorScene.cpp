@@ -147,6 +147,7 @@ bool EditorApp::CreateProject(const std::string& parentDir, const std::string& n
 }
 
 void EditorApp::CloseProject() {
+    if (mockBuild) StopMockBuild();
     if (play != PlayState::Edit) Stop();
     inProject = false;
     viewTab = ViewTab::Scene;

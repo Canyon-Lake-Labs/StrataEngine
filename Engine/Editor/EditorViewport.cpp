@@ -157,7 +157,16 @@ void EditorApp::SetLookCapture(bool on) {
 
 void EditorApp::DrawViewport() {
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, 0));
-    bool open = ImGui::Begin("Viewport", nullptr, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
+    ImGuiWindowFlags vpFlags = ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse;
+    const bool fullscreenGame = mockBuild == 2;
+    if (fullscreenGame) {
+        ImGuiViewport* mv = ImGui::GetMainViewport();
+        ImGui::SetNextWindowPos(mv->Pos);
+        ImGui::SetNextWindowSize(mv->Size);
+        vpFlags |= ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoDocking | ImGuiWindowFlags_NoMove |
+                   ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoBringToFrontOnFocus;
+    }
+    bool open = ImGui::Begin("Viewport", nullptr, vpFlags);
     ImGui::PopStyleVar();
     if (!open) { ImGui::End(); return; }
     viewportVisible = true;
@@ -169,14 +178,16 @@ void EditorApp::DrawViewport() {
         if (ImGui::Button(label)) viewTab = tab;
         if (active) ImGui::PopStyleColor();
     };
+    if (!fullscreenGame) {
     viewTabButton("Scene Editor", ViewTab::Scene);
     ImGui::SameLine();
     viewTabButton("Game View", ViewTab::Game);
     ImGui::SameLine();
-    if (!hideTooltips)
-        ImGui::TextDisabled(viewTab == ViewTab::Scene ? "editor camera  |  hold RMB: look (cursor captured), WASD fly"
+    }
+    if (!hideTooltips && !fullscreenGame)
+        ImGui::TextDisabled(viewTab == ViewTab::Scene ? "editor camera  |  hold RMB or use arrow keys: look, WASD fly"
                                                        : (play == PlayState::Edit ? "game camera preview" : "running"));
-    ImGui::Separator();
+    if (!fullscreenGame) ImGui::Separator();
 
     ImVec2 size = ImGui::GetContentRegionAvail();
     ImVec2 origin = ImGui::GetCursorScreenPos();
@@ -244,6 +255,18 @@ void EditorApp::DrawViewport() {
             fly.speed *= mult;
             fly.Move(fwd, side, up, dt, viewMode != 0);
             fly.speed /= mult;
+        }
+        {   // Arrow keys turn the camera so a trackpad user never needs the right-button drag.
+            float lx = 0, ly = 0;
+            if (ImGui::IsKeyDown(ImGuiKey_LeftArrow)) lx -= 1;
+            if (ImGui::IsKeyDown(ImGuiKey_RightArrow)) lx += 1;
+            if (ImGui::IsKeyDown(ImGuiKey_UpArrow)) ly -= 1;
+            if (ImGui::IsKeyDown(ImGuiKey_DownArrow)) ly += 1;
+            if ((lx || ly) && viewMode == 0) {
+                float dt = std::min(io.DeltaTime, 0.05f);
+                float rate = 360.0f * (io.KeyShift ? 2.0f : 1.0f) * dt;   // pixels-equivalent of mouse look
+                fly.Look(lx * rate, ly * rate);
+            }
         }
         if (ImGui::IsKeyPressed(ImGuiKey_F, false)) FocusSelection();
 
@@ -645,7 +668,7 @@ void EditorApp::DrawViewport() {
         }
     }
     if (sceneMode && showViewportHelp && !hideTooltips) {
-        const char* help = "Hold RMB: look (cursor captured)  |  WASD fly  |  Alt: uniform scale";
+        const char* help = "Arrow keys / hold RMB: look  |  WASD fly  |  Alt: uniform scale";
         dl->AddText(ImVec2(origin.x + 10, origin.y + h - 22), IM_COL32(255, 255, 255, 150), help);
     }
     if (showFps) {
@@ -653,13 +676,13 @@ void EditorApp::DrawViewport() {
         std::snprintf(buf, sizeof buf, "%.0f fps  %d draws", fps, renderer.DrawCalls());
         dl->AddText(ImVec2(origin.x + 8, origin.y + 6), IM_COL32(255, 255, 255, 220), buf);
     }
-    if (gameView)
+    if (gameView && !fullscreenGame)
         dl->AddRect(origin, ImVec2(origin.x + w, origin.y + h), IM_COL32(255, 180, 60, 200), 0, 0, 3.0f);
 
     if (gameView && runtime.MenuOpen()) {
         MenuAction action;
         DrawGameMenu(runtime, scene, action);
-        if (action.quit) quit = true;
+        if (action.quit) { if (fullscreenGame) StopMockBuild(); else quit = true; }
         if (action.restart) { Stop(); Play(); }
         if (!action.scene.empty()) {
             Stop();

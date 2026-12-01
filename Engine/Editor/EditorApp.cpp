@@ -288,13 +288,18 @@ bool EditorApp::HasUnsavedChanges() const {
 
 void EditorApp::DrawClosePrompt() {
     if (!closeConfirm) return;
+#ifdef __EMSCRIPTEN__
+    const char* leave = "Close";    // a browser tab cannot exit; leaving means back to the project menu
+#else
+    const char* leave = "Exit";
+#endif
     const char* title = "Save before leaving?";
     if (!ImGui::IsPopupOpen(title)) ImGui::OpenPopup(title);
     ImGui::SetNextWindowSize(ImVec2(420, 0), ImGuiCond_Always);
     if (!ImGui::BeginPopupModal(title, nullptr, ImGuiWindowFlags_AlwaysAutoResize)) return;
     ImGui::TextWrapped("There are unsaved changes in the scene or script editor.");
     ImGui::Spacing();
-    if (ImGui::Button("Save and Exit", ImVec2(140, 0))) {
+    if (ImGui::Button((std::string("Save and ") + leave).c_str(), ImVec2(140, 0))) {
         bool ok = true;
         if (sceneModified || editDirty) ok = SaveScene();
         if (ok && scriptEditorDirty) {
@@ -313,7 +318,7 @@ void EditorApp::DrawClosePrompt() {
         }
     }
     ImGui::SameLine();
-    if (ImGui::Button("Discard and Exit", ImVec2(150, 0))) {
+    if (ImGui::Button((std::string("Discard and ") + leave).c_str(), ImVec2(150, 0))) {
         closeConfirm = false;
         closeConfirmed = true;
         quit = true;
@@ -363,6 +368,9 @@ void EditorApp::Frame() {
         }
     }
 
+    if (mockBuild) {
+        DrawMockBuild();
+    } else {
     HandleShortcuts();
     DrawMenuBar();
     if (!inProject) {
@@ -383,6 +391,7 @@ void EditorApp::Frame() {
     DrawScriptEditor();
     DrawMisc();
     DrawClosePrompt();
+    }
     if (showFps) {
         ImGui::SetNextWindowBgAlpha(0.5f);
         ImGui::SetNextWindowPos({ImGui::GetMainViewport()->WorkPos.x + 8, ImGui::GetMainViewport()->WorkPos.y + 44});
@@ -465,7 +474,10 @@ int EditorApp::Run(int argc, char** argv) {
     ImGui::CreateContext();
     LoadUiFont();
     ImGuiIO& io = ImGui::GetIO();
-    io.ConfigFlags |= ImGuiConfigFlags_DockingEnable | ImGuiConfigFlags_NavEnableKeyboard;
+    io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;
+#ifndef __EMSCRIPTEN__
+    io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;   // web: arrow keys steer the camera instead
+#endif
     io.IniFilename = nullptr;
     std::string ini = fs::Join(fs::UserDataDirectory(), "editor_layout.ini").string();
     fs::CreateDirectories(fs::UserDataDirectory());
@@ -519,6 +531,9 @@ int EditorApp::Run(int argc, char** argv) {
 #endif
         window.PollEvents();
         // Closing the native window must go through the same unsaved-work prompt as File > Exit.
+#ifdef __EMSCRIPTEN__
+        glfwSetWindowShouldClose(window.Handle(), GLFW_FALSE);   // the page cannot close; never end the loop
+#endif
         if (window.ShouldClose()) {
             if (HasUnsavedChanges()) {
                 glfwSetWindowShouldClose(window.Handle(), GLFW_FALSE);
@@ -533,9 +548,23 @@ int EditorApp::Run(int argc, char** argv) {
             if (HasUnsavedChanges()) {
                 quit = false;
                 closeConfirm = true;
-            } else return false;
+            }
+#ifndef __EMSCRIPTEN__
+            else return false;
+#endif
         }
+#ifdef __EMSCRIPTEN__
+        if (quit) {   // File > Exit / Discard / Save: return to the project menu instead of ending the loop
+            if (inProject) {
+                sceneModified = editDirty = scriptEditorDirty = false;
+                CloseProject();
+            }
+            quit = false;
+            closeConfirmed = false;
+        }
+#else
         if (quit && closeConfirmed) return false;
+#endif
         bool last = autoQuitFrames >= 0 && frame + 1 >= autoQuitFrames;
         if (last && !shotPath.empty()) {   // capture before the swap so the back buffer is valid
             bool ok = SaveScreenshot(shotPath, window.FramebufferWidth(), window.FramebufferHeight());

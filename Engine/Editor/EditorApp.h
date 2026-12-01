@@ -161,6 +161,13 @@ public:
     // --- Build (EditorBuild.cpp)
     bool ExportStandaloneBuild(bool chooseFolder, std::string* exportedPlayer = nullptr);
     void BuildAndRun();
+    // Web only: no compiler or player binary exists in the browser, so Build plays a fake
+    // compile log and then runs the scene fullscreen as if it were an exported game.
+    int mockBuild = 0;             // 0 off, 1 "compiling", 2 running fullscreen
+    double mockStart = 0.0;
+    void StartMockBuild();
+    void StopMockBuild();
+    void DrawMockBuild();
     void CreateScriptAsset(bool gdscript);
     std::string lastExportDir;
 
