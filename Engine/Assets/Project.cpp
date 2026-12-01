@@ -13,6 +13,7 @@ Json Project::ToJson() const {
     j["name"] = name;
     j["startScene"] = startScene;
     j["engineVersion"] = STRATA_VERSION;
+    j["presentation"] = presentation.ToJson();
     return j;
 }
 
@@ -35,6 +36,7 @@ bool Project::Load(const fs::Path& projFile, Project& out, std::string* error) {
     out.name = GetOr<std::string>(j, "name", "Untitled");
     out.startScene = GetOr<std::string>(j, "startScene", "");
     out.engineVersion = GetOr<std::string>(j, "engineVersion", "");
+    if (j.contains("presentation")) out.presentation = PresentationConfig::FromJson(j["presentation"]);
     out.file = fs::Absolute(projFile);
     out.root = out.file.parent_path();
     return true;

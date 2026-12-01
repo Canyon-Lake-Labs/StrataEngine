@@ -15,6 +15,7 @@ bool gArial = false;
 bool gBoldItalicWanted = true;
 ImFont* gRegular = nullptr;
 ImFont* gBoldItalic = nullptr;
+ImFont* gLarge = nullptr;
 
 std::vector<std::string> RegularCandidates() {
     std::vector<std::string> c;
@@ -60,11 +61,11 @@ std::vector<std::string> BoldItalicCandidates() {
     return c;
 }
 
-ImFont* TryLoad(const std::vector<std::string>& candidates, const char* label) {
+ImFont* TryLoad(const std::vector<std::string>& candidates, const char* label, float size = 16.0f) {
     ImGuiIO& io = ImGui::GetIO();
     for (const auto& path : candidates) {
         if (!fs::IsFile(path)) continue;
-        if (ImFont* font = io.Fonts->AddFontFromFileTTF(path.c_str(), 16.0f)) {
+        if (ImFont* font = io.Fonts->AddFontFromFileTTF(path.c_str(), size)) {
             STRATA_INFO("UI font: {} ({})", label, path);
             return font;
         }
@@ -83,12 +84,15 @@ void LoadUiFont() {
     }
     gBoldItalic = TryLoad(BoldItalicCandidates(), "Arial Bold Italic");
     if (!gBoldItalic) STRATA_INFO("UI font: Arial Bold Italic not installed; using regular");
+    gLarge = TryLoad(RegularCandidates(), "Arial Large", 32.0f);
+    if (!gLarge) gLarge = gRegular;
     SetUiFontBoldItalic(gBoldItalicWanted);
 }
 
 bool UiFontIsArial() { return gArial; }
 bool UiFontHasBoldItalic() { return gBoldItalic != nullptr; }
 bool UiFontBoldItalic() { return gBoldItalicWanted && gBoldItalic != nullptr; }
+ImFont* LargeUiFont() { return gLarge; }
 
 void SetUiFontBoldItalic(bool enabled) {
     gBoldItalicWanted = enabled;

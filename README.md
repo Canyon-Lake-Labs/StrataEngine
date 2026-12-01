@@ -4,7 +4,7 @@
 
 Strata Engine is a native C++20 game engine and editor from Canyon Lake Labs. It uses OpenGL 3.3, GLFW, Dear ImGui, Lua 5.4, OpenAL and a Box3D-inspired custom rigid-body solver.
 
-Version 0.2.8 is the current release. [Development status](DEVELOPMENT_STATUS.md) lists what works and what still needs work.
+Version 0.3.0 is the current release. [Development status](DEVELOPMENT_STATUS.md) lists what works and what still needs work.
 
 ## Screenshots
 
@@ -44,15 +44,19 @@ The export contains the project, `Assets/`, the player, `run.sh` and `run.bat`. 
 
 ```sh
 ./build-make/StrataEditor [project.strataproj] [--play] [--frames N] [--screenshot out.png]
-./build-make/StrataPlayer <project.strataproj | scene.strscene> [--frames N]
+./build-make/StrataPlayer <project.strataproj | scene.strscene> [--frames N] [--no-splash] [--no-menu]
 ./build-make/StrataTests
 ```
 
 Templates: Empty, Basic 3D, First-Person Prototype, Third-Person Prototype, and Strata Test Chamber. You can open `Templates/test_chamber/test_chamber.strataproj` directly or create a project from the start screen.
 
+## Player presentation
+
+For projects, StrataPlayer shows an optional splash and a main menu (Continue, New Game, Load Game, Chapters, Settings, Credits, Quit) over a live scene. Esc pauses and F5 quicksaves into `<project>/Saves/*.strsave`. Everything is configured by the optional `presentation` block in the project file; see [Runtime](docs/runtime.md#player-presentation). The editor does not show the splash or menu. The main menu, New Game and pause overlay were click-tested on Linux; see [Test results](docs/verification.md).
+
 ## Editor highlights
 
-Hierarchy folders, a Ctrl+Shift+P command palette, simple `.strprefab` prefabs (plain copies, no overrides), View > Render Settings, and an original procedural shotgun on weapon slot 3. A floating Viewport Tools palette holds the transform/tool controls, and Alt while dragging a Scale handle scales uniformly. Selected objects get an orange rim, and meshes can be marked Double Sided. Gameplay input is gated to the focused Game View, WASD is view-relative, RMB captures the cursor in the Scene Editor viewport, and weapons are defined by `.strweapon` project assets. See [Editor](docs/editor.md).
+Hierarchy folders, a Ctrl+Shift+P command palette, simple `.strprefab` prefabs (plain copies, no overrides), real rotation-ring dragging with snapping and Undo/Redo, View > Quality and Render Settings, spot-light shadows, and an original procedural shotgun on weapon slot 3. A floating Viewport Tools palette holds the transform/tool controls, and Alt while dragging a Scale handle scales uniformly. Selected objects get an orange rim, and meshes can be marked Double Sided. Gameplay input is gated to the focused Game View, WASD is view-relative, RMB captures the cursor in the Scene Editor viewport, and weapons are defined by `.strweapon` project assets. See [Editor](docs/editor.md).
 
 ## Docs
 

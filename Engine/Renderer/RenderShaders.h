@@ -49,6 +49,7 @@ uniform float uLightRange[MAX_LIGHTS];
 uniform float uLightSpotCos[MAX_LIGHTS];
 uniform int uShadowLight;             // index of shadow-casting light or -1
 uniform sampler2D uShadowMap; uniform int uReceiveShadow;
+uniform float uShadowBias; uniform float uShadowSoftness;
 uniform float uFlat;                  // 1 => unlit wireframe color
 uniform float uSelection;             // 1 => selected object: fresnel rim + faint tint
 
@@ -56,14 +57,18 @@ float shadowFactor(vec3 n, vec3 l){
     if(uShadowLight<0 || uReceiveShadow==0) return 1.0;
     vec3 p = vLightPos.xyz / vLightPos.w * 0.5 + 0.5;
     if(p.z>1.0 || p.x<0.0 || p.x>1.0 || p.y<0.0 || p.y>1.0) return 1.0;
-    float bias = max(0.0012*(1.0-dot(n,l)), 0.00035);
+    float bias = max(uShadowBias * (1.0 - 0.8*dot(n,l)), uShadowBias * 0.25);
     vec2 texel = 1.0/vec2(textureSize(uShadowMap,0));
-    float s=0.0;
+    int radius = uShadowSoftness > 0.35 ? 2 : 1;
+    float s=0.0; float wsum=0.0;
     for(int x=-2;x<=2;x++) for(int y=-2;y<=2;y++){
+        if(abs(x)>radius || abs(y)>radius) continue;
+        float w = 1.0/(1.0 + float(x*x+y*y));
         float d = texture(uShadowMap, p.xy + vec2(x,y)*texel).r;
-        s += (p.z - bias) > d ? 0.0 : 1.0;
+        s += w * ((p.z - bias) > d ? 0.0 : 1.0);
+        wsum += w;
     }
-    return s/25.0;
+    return s/max(wsum, 1e-4);
 }
 float D_GGX(float NoH, float a){
     float a2 = a*a;
@@ -105,11 +110,14 @@ void main(){
             vec3 d = uLightPos[i]-vWorld; float dist=length(d);
             l = dist > 1e-5 ? d/dist : n;
             float r = max(uLightRange[i],0.01);
-            att = clamp(1.0-(dist*dist)/(r*r),0.0,1.0); att*=att;
+            // Inverse-square falloff with a smooth, finite range window.
+            float window = clamp(1.0 - pow(dist/r, 4.0), 0.0, 1.0);
+            att = (1.0/(1.0 + dist*dist*0.18)) * window*window;
             if(uLightType[i]==2){
                 vec3 sd = normalize(uLightDir[i]);
                 float c = dot(-l, sd);
-                att *= smoothstep(uLightSpotCos[i], mix(uLightSpotCos[i],1.0,0.15), c);
+                float inner = mix(uLightSpotCos[i], 1.0, 0.55);
+                att *= smoothstep(uLightSpotCos[i], inner, c);
             }
         }
         float ndl = max(dot(n,l),0.0);

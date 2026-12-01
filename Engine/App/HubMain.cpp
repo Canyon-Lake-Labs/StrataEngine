@@ -31,7 +31,7 @@
 #endif
 
 #ifndef STRATA_VERSION
-#define STRATA_VERSION "0.2.8"
+#define STRATA_VERSION "0.3.0"
 #endif
 
 #include "third_party/stb/stb_image_write.h"

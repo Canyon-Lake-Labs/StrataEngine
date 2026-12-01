@@ -191,10 +191,20 @@ void Window::SetFullscreen(bool fullscreen) {
     m_fullscreen = fullscreen;
 }
 
+void Window::SetWindowedSize(int w, int h) {
+    if (!m_window || m_fullscreen || w <= 0 || h <= 0) return;
+    glfwSetWindowSize(m_window, w, h);
+}
+
 void Window::Maximize() { if (m_window) glfwMaximizeWindow(m_window); }
 void Window::SetCursorMode(int mode) {
+    // Accept the portable Window contract (0 normal, 1 hidden, 2 disabled)
+    // and translate it to GLFW's cursor-mode constants.
+    if (mode < 0 || mode > 2) mode = 0;
     m_cursorMode = mode;
-    if (m_window) glfwSetInputMode(m_window, GLFW_CURSOR, mode);
+    if (!m_window) return;
+    int glfwMode = mode == 2 ? GLFW_CURSOR_DISABLED : mode == 1 ? GLFW_CURSOR_HIDDEN : GLFW_CURSOR_NORMAL;
+    glfwSetInputMode(m_window, GLFW_CURSOR, glfwMode);
 }
 double Window::Time() const { return glfwGetTime(); }
 

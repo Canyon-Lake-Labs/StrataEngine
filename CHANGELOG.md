@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.3.0
+- Rotation gizmo now uses true angular mouse tracking around the selected ring (plane intersection in 3D, with an on-screen fallback for edge-on views), continuous unwrapped rotation, hover highlighting, local/global axes, angle snapping, and no start jump. Actual mouse drags, snap-on drag, and Undo/Redo were verified in the editor.
+- Lighting: spot lights can now cast real perspective shadow maps; directional and spot shadow selection is automatic. Shadow map resolution (256-4096), bias, soft-shadow PCF radius and shadow softness are configurable. Light attenuation uses an inverse-square falloff with a smooth finite range window, and spot cone falloff is softened.
+- Added actual render-quality presets (Very Low, Low, Medium, High, Ultra, Custom) in View > Quality and the player Settings screen. Presets change shadow resolution, PCF, SSAO, bloom, FXAA, sharpen and fog rather than labels only.
+- StrataPlayer presentation (player only; the editor is unchanged): optional splash (Strata mark, engine name, "A Canyon Lake Labs Technology", configurable copyright/year; fade in/hold/out; any key or click skips; can be disabled) and a standalone main menu rendered over a live scene, with Continue, New Game, Load Game, Chapters (hidden when none), Settings, Credits and Quit.
+- Added `.strsave` save files under `<project>/Saves/` (scene JSON plus player/camera pose). Esc opens a pause overlay (Resume, Save Game, Settings, Main Menu, Quit); F5 quicksaves. Save/load failures are shown on screen and logged.
+- Added a player Settings screen (quality preset, shadows, shadow resolution, soft shadows, bloom, FXAA, SSAO, fog, fullscreen, VSync, window size, master volume when audio is available, mouse sensitivity) persisted per project in the user data directory.
+- Added a Credits/About overlay (engine version, build config, Canyon Lake Labs attribution, third-party license note, project credits).
+- Projects gain an optional `presentation` block (splash, menu, entries, chapters, credits, colors, music); older projects load with defaults. `StrataPlayer` gains `--no-splash` and `--no-menu`.
+- Added `Input::SetMouseSensitivity` and `Window::SetWindowedSize`.
+- Added `Tests/PresentationTests.cpp` (config parsing, save helpers, settings, quality presets).
+- Fixed player pointer capture on New Game and prevented a scene's legacy MenuComponent from opening over the standalone StrataPlayer menu. Fixed `Window::SetCursorMode` to translate the portable 0/1/2 contract to GLFW constants.
+- 99 tests passing.
+
 ## 0.2.8
 - Ctrl+C no longer moves the editor camera down; the C camera-down key is ignored while Ctrl/Alt is held.
 - Paste now preserves the exact copied transform instead of adding a side offset.

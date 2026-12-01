@@ -27,11 +27,18 @@ struct RenderSettings {
     bool sharpen = false;     // optional clamped unsharp mask in post (4-tap)
     bool fog = true;
     bool ssao = true;         // screen-space ambient occlusion (not ray-traced)
+    int shadowResolution = 2048; // 256..4096; actually recreates the shadow target
+    bool softShadows = true;     // wider PCF kernel
+    float shadowBias = 0.0012f;
+    float shadowSoftness = 1.0f; // 0 = hard-ish, 1 = wider PCF
     float exposure = 0.95f;
     float bloomStrength = 0.30f;
     float ssaoRadius = 0.6f;    // view-space sample radius, world units
     float ssaoStrength = 1.0f;  // 0 = no darkening, 1 = full AO
 };
+
+enum class RenderQuality { VeryLow, Low, Medium, High, Ultra, Custom };
+void ApplyRenderQuality(RenderSettings& rs, RenderQuality q);
 
 struct ViewModelDraw {
     class Mesh* mesh = nullptr;
@@ -76,7 +83,8 @@ private:
     void DrawSky(const Camera& cam, Scene& scene, const Vec3& sunDir, const Vec3& sunColor);
     void DrawGrid(const Camera& cam);
     void FlushLines(const Camera& cam);
-    void ShadowPass(Scene& scene, const Vec3& lightDir, Mat4& lightVP);
+    void ShadowPass(Scene& scene, const Vec3& lightPos, const Vec3& lightDir,
+                    int lightType, float range, float spotAngle, Mat4& lightVP);
     void DrawViewModel(const Camera& cam, Scene& scene);
     void SsaoPass(const Camera& cam, const RenderSettings& rs);
     void PostProcess(Framebuffer& target, const RenderSettings& rs);

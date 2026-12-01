@@ -39,8 +39,10 @@ public:
     bool GetVSync() const { return m_vsync; }
     void SetFullscreen(bool fullscreen);
     bool IsFullscreen() const { return m_fullscreen; }
+    // Resizes the window client area (windowed mode only; ignored while fullscreen).
+    void SetWindowedSize(int width, int height);
     void Maximize();
-    void SetCursorMode(int mode); // 0 normal, 1 hidden, 2 disabled (GLFW values)
+    void SetCursorMode(int mode); // 0 normal, 1 hidden, 2 disabled (mapped to GLFW internally)
     int GetCursorMode() const { return m_cursorMode; }
 
     int Width() const { return m_width; }

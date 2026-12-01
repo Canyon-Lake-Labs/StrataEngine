@@ -14,6 +14,9 @@
 #include "Renderer/Framebuffer.h"
 #include "Renderer/SceneRenderer.h"
 #include "Runtime/MenuUI.h"
+#include "Runtime/PlayerShell.h"
+#include "Runtime/PlayerSettings.h"
+#include "Runtime/SaveGame.h"
 #include "Runtime/Runtime.h"
 #include "Scene/Scene.h"
 #include <glad/gl.h>
@@ -23,7 +26,9 @@
 #include <backends/imgui_impl_opengl3.h>
 #include <algorithm>
 #include <cstdlib>
+#include <cmath>
 #include <cstring>
+#include <ctime>
 #include <vector>
 #define STB_IMAGE_WRITE_IMPLEMENTATION
 #include "third_party/stb/stb_image_write.h"
@@ -43,21 +48,28 @@ int main(int argc, char** argv) {
     Log::Initialize();
     std::string path, shotPath;
     int maxFrames = -1;
+    bool noSplash = false, noMenu = false;
     for (int i = 1; i < argc; ++i) {
         if (!std::strcmp(argv[i], "--frames") && i + 1 < argc) maxFrames = std::atoi(argv[++i]);
         else if (!std::strcmp(argv[i], "--screenshot") && i + 1 < argc) shotPath = argv[++i];
+        else if (!std::strcmp(argv[i], "--no-splash")) noSplash = true;
+        else if (!std::strcmp(argv[i], "--no-menu")) noMenu = true;
         else if (argv[i][0] != '-') path = argv[i];
     }
     if (path.empty()) {
-        STRATA_ERROR("usage: StrataPlayer <project.strataproj | scene.strscene> [--frames N]");
+        STRATA_ERROR("usage: StrataPlayer <project.strataproj | scene.strscene> [--frames N] [--no-splash] [--no-menu]");
         return 2;
     }
 
     Scene scene;
     Project project;
     std::string err, scenePath;
+    bool hasProject = false;
+    fs::Path projectRoot;
     if (fs::Extension(path) == "strataproj") {
         if (!Project::Load(path, project, &err)) { STRATA_ERROR("Cannot load project: {}", err); return 1; }
+        hasProject = true;
+        projectRoot = project.root;
         AssetManager::Get().SetProject(project);
         scenePath = (project.root / project.startScene).string();
     } else {
@@ -65,13 +77,25 @@ int main(int argc, char** argv) {
         // Scenes inside <project>/Assets/... resolve assets against the project root.
         fs::Path dir = fs::Absolute(fs::Path(path)).parent_path();
         while (!dir.empty() && dir != dir.parent_path() && dir.filename() != "Assets") dir = dir.parent_path();
-        if (dir.filename() == "Assets") AssetManager::Get().SetRoot(dir.parent_path());
-        else AssetManager::Get().SetRoot(fs::Absolute(fs::Path(path)).parent_path());
+        if (dir.filename() == "Assets") projectRoot = dir.parent_path();
+        else projectRoot = fs::Absolute(fs::Path(path)).parent_path();
+        AssetManager::Get().SetRoot(projectRoot);
     }
-    if (!scene.Load(scenePath, &err)) { STRATA_ERROR("Cannot load scene '{}': {}", scenePath, err); return 1; }
+
+    // Presentation: only projects carry splash/menu config. A bare .strscene launches straight into the game.
+    PresentationConfig pres = hasProject ? project.presentation : PresentationConfig();
+    const bool useSplash = hasProject && pres.splash.enabled && !noSplash;
+    const bool useMenu = hasProject && pres.menu.startWithMenu && !noMenu;
+    pres.menu.startWithMenu = useMenu;   // the pause overlay shows "Main Menu" only when a menu exists
+    std::string menuScenePath = scenePath;
+    if (useMenu && !pres.menu.backgroundScene.empty()) menuScenePath = AssetManager::Get().Resolve(pres.menu.backgroundScene).string();
+    if (!scene.Load(useMenu ? menuScenePath : scenePath, &err)) {
+        STRATA_ERROR("Cannot load scene '{}': {}", useMenu ? menuScenePath : scenePath, err);
+        return 1;
+    }
 
     WindowDesc wd;
-    wd.title = "Strata Player - " + scene.name;
+    wd.title = hasProject ? project.name : "Strata Player - " + scene.name;
     Window window;
     if (!window.Create(wd)) { STRATA_FATAL("Could not create window / OpenGL 3.3 context"); return 1; }
     Input::Attach(&window);
@@ -90,79 +114,175 @@ int main(int argc, char** argv) {
     Framebuffer fbo;
     fbo.Create(window.FramebufferWidth(), window.FramebufferHeight());
     Runtime runtime;
-    runtime.Start(scene);
     RenderSettings rs;
     rs.grid = false;
     rs.outline = false;
     rs.overlays = false;
 
+    const std::string settingsKey = hasProject ? project.name : fs::Stem(fs::Path(path));
+    PlayerShell shell;
+    shell.Init(&window, pres, SavesDirectory(projectRoot), settingsKey, LoadPlayerSettings(PlayerSettingsPath(settingsKey)),
+               PlayerSettingsPath(settingsKey));
+    shell.ApplySettingsToSystems();
+
     Camera fallback;   // used when the scene has no camera object
     fallback.position = {0, 5, 12};
     fallback.rotation = Quat::FromEuler({-18, 0, 0});
+
+    bool inGame = false;
+    std::string currentScene = scenePath;   // absolute path of the scene being played
+    auto relScene = [&](const std::string& abs) {
+        fs::Path r = fs::Path(abs).lexically_relative(projectRoot);
+        return (r.empty() || r.native().rfind("..", 0) == 0) ? abs : r.generic_string();
+    };
+    auto startGame = [&](const std::string& sceneAbs, const SaveData* save) {
+        if (inGame) runtime.Stop();
+        inGame = false;
+        std::string loadError;
+        if (!scene.Load(sceneAbs, &loadError)) {
+            shell.ShowToast("Cannot load scene: " + loadError, true);
+            return false;
+        }
+        if (save && !ApplySave(scene, *save, &loadError)) {
+            shell.ShowToast("Cannot restore save: " + loadError, true);
+            return false;
+        }
+        currentScene = sceneAbs;
+        runtime.Start(scene);
+        // The standalone shell owns startup/menu presentation; do not let a scene's
+        // legacy MenuComponent auto-open its own menu over the new player menu.
+        runtime.SetMenuOpen(false);
+        if (save) ApplySavedPlayerPose(scene, *save);   // Runtime::Start repositions the Player at chapter start
+        inGame = true;
+        shell.OnGameStarted();
+        return true;
+    };
+    auto showMenu = [&]() {
+        if (inGame) { runtime.Stop(); AudioSystem::Get().StopAll(scene); inGame = false; }
+        std::string loadError;
+        if (!scene.Load(menuScenePath, &loadError)) shell.ShowToast("Cannot load menu scene: " + loadError, true);
+        shell.BeginMenu();
+    };
+    auto writeSave = [&](const std::string& baseName) {
+        SaveData sd = CaptureSave(scene, baseName, hasProject ? project.name : settingsKey, relScene(currentScene));
+        fs::Path dir = SavesDirectory(projectRoot);
+        fs::Path file = SavePathFor(dir, UniqueSaveStem(dir, baseName));
+        std::string saveError;
+        if (WriteSave(file, sd, &saveError)) shell.ShowToast("Game saved: " + sd.name, false);
+        else shell.ShowToast("Save failed: " + saveError, true);
+        shell.RefreshSaves();
+    };
+    auto saveName = [&](const char* prefix) {
+        return std::string(prefix) + " " + FormatSaveTimestamp((int64_t)std::time(nullptr));
+    };
+
+    if (useSplash) shell.BeginSplash();
+    else if (useMenu) shell.BeginMenu();
+    else startGame(scenePath, nullptr);
 
     int frame = 0;
     while (!window.ShouldClose()) {
         window.PollEvents();
         Time::Tick();
         Input::BeginFrame();
-        if (Input::IsKeyPressed(Key::Escape) && !runtime.MenuOpen()) window.RequestClose();
+        const float dt = std::min(Time::UnscaledDeltaTime(), 0.1f);
+        Input::SetGameplayBlocked(shell.Active());
+        if (inGame && !shell.Active() && !runtime.MenuOpen() && Input::IsKeyPressed(Key::Escape)) shell.BeginPause();
+        if (inGame && !shell.Active() && Input::IsKeyPressed(Key::F5)) writeSave(saveName("Quick Save"));
 
-        runtime.Update(std::min(Time::UnscaledDeltaTime(), 0.1f));
-        std::string nextScene;
-        if (runtime.ConsumeRequestedScene(nextScene)) {
-            runtime.Stop();
-            std::string loadError;
-            if (scene.Load(AssetManager::Get().Resolve(nextScene).string(), &loadError))
-                runtime.Start(scene);
-            else
-                STRATA_ERROR("Chapter scene load failed: {}", loadError);
+        if (inGame && !shell.Active()) {
+            runtime.Update(dt);
+            std::string nextScene;
+            if (runtime.ConsumeRequestedScene(nextScene)) {
+                std::string abs = AssetManager::Get().Resolve(nextScene).string();
+                if (!startGame(abs, nullptr)) {   // toast already shown; keep the previous scene running
+                    if (scene.Load(currentScene)) { runtime.Start(scene); inGame = true; }
+                }
+            }
         }
 
         int w = window.FramebufferWidth(), h = window.FramebufferHeight();
         if (w > 0 && h > 0) {
             fbo.Resize(w, h);
-            Camera cam = fallback;
-            if (GameObject* co = scene.FindPrimaryCamera()) {
-                if (auto* cc = co->Get<CameraComponent>()) {
-                    cam.position = co->transform.WorldPosition();
-                    cam.rotation = co->transform.WorldRotation();
-                    cam.fovDeg = cc->fovDeg; cam.nearZ = cc->nearZ; cam.farZ = cc->farZ;
-                    cam.orthographic = cc->orthographic; cam.orthoSize = cc->orthoSize;
+            if (shell.CurrentPage() == PlayerShell::Page::Splash) {
+                glBindFramebuffer(GL_FRAMEBUFFER, 0);
+                glClearColor(0, 0, 0, 1);
+                glClear(GL_COLOR_BUFFER_BIT);
+            } else {
+                Camera cam = fallback;
+                GameObject* co = nullptr;
+                if (!inGame && !pres.menu.backgroundCamera.empty()) co = scene.Find(pres.menu.backgroundCamera);
+                if (!co) co = scene.FindPrimaryCamera();
+                if (co) {
+                    if (auto* cc = co->Get<CameraComponent>()) {
+                        cam.position = co->transform.WorldPosition();
+                        cam.rotation = co->transform.WorldRotation();
+                        cam.fovDeg = cc->fovDeg; cam.nearZ = cc->nearZ; cam.farZ = cc->farZ;
+                        cam.orthographic = cc->orthographic; cam.orthoSize = cc->orthoSize;
+                    }
                 }
+                if (!inGame) {   // slow cinematic sway behind the menu
+                    float t = (float)glfwGetTime();
+                    cam.position = cam.position + Vec3(std::sin(t * 0.11f) * 0.6f, std::sin(t * 0.07f) * 0.15f, 0.0f);
+                    cam.rotation = cam.rotation * Quat::FromEuler({0.0f, std::sin(t * 0.09f) * 2.0f, 0.0f});
+                }
+                cam.aspect = (float)w / (float)h;
+                shell.Settings().ApplyTo(rs);
+                Mesh* vmMesh = nullptr;
+                Mat4 vmModel;
+                Material vmMaterial;
+                float vmFov = 54.0f;
+                if (inGame && runtime.Weapons().BuildViewModel(scene, cam, vmMesh, vmModel, vmMaterial, vmFov))
+                    renderer.SetViewModel(vmMesh, vmModel, vmMaterial, vmFov);
+                else
+                    renderer.ClearViewModel();
+                if (inGame)
+                    for (const auto& beam : runtime.Weapons().Beams())
+                        renderer.AddLine(beam.a, beam.b, beam.color);
+                renderer.Render(scene, cam, fbo, rs);
+                // Present: blit the scene framebuffer to the window.
+                glBindFramebuffer(GL_READ_FRAMEBUFFER, fbo.Handle());
+                glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
+                glBlitFramebuffer(0, 0, w, h, 0, 0, w, h, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+                glBindFramebuffer(GL_FRAMEBUFFER, 0);
             }
-            cam.aspect = (float)w / (float)h;
-            Mesh* vmMesh = nullptr;
-            Mat4 vmModel;
-            Material vmMaterial;
-            float vmFov = 54.0f;
-            if (runtime.Weapons().BuildViewModel(scene, cam, vmMesh, vmModel, vmMaterial, vmFov))
-                renderer.SetViewModel(vmMesh, vmModel, vmMaterial, vmFov);
-            else
-                renderer.ClearViewModel();
-            for (const auto& beam : runtime.Weapons().Beams())
-                renderer.AddLine(beam.a, beam.b, beam.color);
-            renderer.Render(scene, cam, fbo, rs);
-            // Present: blit the scene framebuffer to the window.
-            glBindFramebuffer(GL_READ_FRAMEBUFFER, fbo.Handle());
-            glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
-            glBlitFramebuffer(0, 0, w, h, 0, 0, w, h, GL_COLOR_BUFFER_BIT, GL_NEAREST);
-            glBindFramebuffer(GL_FRAMEBUFFER, 0);
         }
 
         ImGui_ImplOpenGL3_NewFrame();
         ImGui_ImplGlfw_NewFrame();
         ImGui::NewFrame();
-        if (runtime.MenuOpen()) {
+        ShellEvents ev = shell.Draw(dt, window.Width(), window.Height());
+        if (ev.quit) window.RequestClose();
+        if (ev.splashFinished) {
+            if (useMenu) shell.BeginMenu();
+            else startGame(scenePath, nullptr);
+        }
+        if (ev.newGame) startGame(hasProject ? (project.root / project.startScene).string() : scenePath, nullptr);
+        if (ev.continueGame) {
+            auto saves = ListSaves(SavesDirectory(projectRoot));
+            if (const SaveInfo* si = NewestValidSave(saves)) ev.loadSavePath = si->path.string();
+            else { shell.ShowToast("No valid save to continue", true); shell.BeginMenu(); }
+        }
+        if (!ev.loadSavePath.empty()) {
+            SaveData sd;
+            std::string saveError;
+            if (!ReadSave(ev.loadSavePath, sd, &saveError)) { shell.ShowToast("Cannot load save: " + saveError, true); shell.BeginMenu(); }
+            else {
+                std::string target = sd.scenePath.empty() ? scenePath
+                    : (fs::Path(sd.scenePath).is_absolute() ? sd.scenePath : (projectRoot / sd.scenePath).string());
+                if (!startGame(target, &sd)) shell.BeginMenu();
+            }
+        }
+        if (!ev.chapterScene.empty())
+            if (!startGame(AssetManager::Get().Resolve(ev.chapterScene).string(), nullptr)) shell.BeginMenu();
+        if (ev.saveGame) writeSave(saveName("Save"));
+        if (ev.returnToMenu) showMenu();
+        if (inGame && !shell.Active() && runtime.MenuOpen()) {
             MenuAction action;
             DrawGameMenu(runtime, scene, action);
             if (action.quit) window.RequestClose();
             if (action.restart) { runtime.Stop(); runtime.Start(scene); }
-            if (!action.scene.empty()) {
-                runtime.Stop();
-                std::string loadError;
-                if (scene.Load(AssetManager::Get().Resolve(action.scene).string(), &loadError)) runtime.Start(scene);
-                else STRATA_ERROR("Menu scene load failed: {}", loadError);
-            }
+            if (!action.scene.empty()) startGame(AssetManager::Get().Resolve(action.scene).string(), nullptr);
             if (!action.script.empty()) {
                 std::string runError;
                 if (!runtime.RunScriptFile(action.script, &runError))
@@ -181,7 +301,7 @@ int main(int argc, char** argv) {
         window.SwapBuffers();
         if (maxFrames >= 0 && ++frame >= maxFrames) break;
     }
-    runtime.Stop();
+    if (inGame) runtime.Stop();
     AudioSystem::Get().StopAll(scene);
     AudioSystem::Get().Shutdown();
     ImGui_ImplOpenGL3_Shutdown();

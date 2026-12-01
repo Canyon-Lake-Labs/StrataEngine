@@ -13,7 +13,7 @@ cmake --build build-make -j4
 ./build-make/StrataTests
 ```
 
-Result: build succeeded. `76 tests, 0 failed, 0 failed checks`.
+Result: build succeeded. `99 tests, 0 failed, 0 failed checks`.
 
 ## Editor and runtime
 
@@ -57,9 +57,27 @@ cmake --build build-win -j4
 
 `StrataEditor.exe` and `StrataPlayer.exe` linked as PE32+ x86-64. `libgcc_s_seh-1.dll`, `libstdc++-6.dll` and `libwinpthread-1.dll` are included in `dist/windows/`. This proves the code compiles and links with MinGW; it does not prove the Windows window, OpenGL, audio, or launchers work.
 
+## Rotation gizmo (0.3.0)
+
+The editor was launched on Xvfb with a selected cube and the Rotate tool. X11 XTest injected a real left-button drag from the left edge of the green Y ring around the ring. The Inspector changed from `0.000` to `-65.35` degrees Y while the ring stayed highlighted; the camera did not move. A drag starting away from the rings did not rotate the object. With Snap enabled at 15 degrees, the rotation update was logged as `raw=-65.356 deg=-60.000` and the object snapped to -60 degrees. Ctrl+Z restored `0.000`; Ctrl+Y restored `-65.35`. These are synthetic X11 mouse/keyboard events, not a human hand test, and they cover one cube in one camera view; sphere/imported/parented/odd-scale cases are still unverified by hand.
+
+## Lighting and shadows (0.3.0)
+
+The Test Chamber was opened with its Spot Light casting shadows and the Sun's shadow disabled. It rendered the spot pool on the floor through the new perspective spot-shadow path. Shadow resolution, bias, soft-shadow PCF and quality presets are covered by code paths and the preset unit test; visual comparison of very low through ultra was not captured.
+
+## Player presentation (0.3.0)
+
+`Tests/PresentationTests.cpp` covers presentation config parsing/defaults/repair, the splash alpha curve, visible menu entries, project backward compatibility, save sanitize/path/round-trip/list/delete and scene capture/apply, player settings/quality presets and render-quality presets: 99 tests, 0 failed.
+
+The standalone player was launched on Xvfb over `Templates/first_person`. The splash rendered (fade-in frame captured), and with `--no-splash` the main menu rendered over the live scene with title, New Game, Load Game, Settings, Credits and Quit (Continue/Chapters hidden because no save/chapters). An X11 click on New Game loaded the first-person scene, hid the pointer for gameplay, and did not show a duplicate legacy menu. Esc opened the PAUSED overlay (Resume, Save Game, Settings, Main Menu, Quit) and restored the pointer. Settings, Load/Delete, Chapters and Credits were not each clicked through.
+
 ## Not tested
 
-- Windows runtime, `run.bat`, Build & Run launch, MSVC, and CI.
-- Audio playback.
+- The full player Load Game/delete/chapter/settings/credits flows and menu music.
+- Fullscreen/window-size changes and VSync in a live player.
+- Manual rotation on spheres, imported meshes, parented objects and non-uniform scales; local/global mode and pivot changes.
+- Point-light shadows (not implemented), GI/lightmaps (not implemented).
+- Windows runtime, `run.bat`, Build & Run launch, MSVC and CI.
+- Audio playback (no audio device here).
 - The Build menu and folder picker in the live UI.
-- Rotate/scale gizmos and several interactive editor paths.
+- Scale gizmo and several interactive editor paths.

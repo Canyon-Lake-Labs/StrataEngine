@@ -4,6 +4,7 @@
 #pragma once
 
 struct ImGuiIO;
+struct ImFont;
 
 namespace strata {
 
@@ -21,5 +22,8 @@ bool UiFontIsArial();
 bool UiFontHasBoldItalic();
 bool UiFontBoldItalic();
 void SetUiFontBoldItalic(bool enabled);
+
+// A larger face for splash/menu titles. Falls back to the regular UI font.
+ImFont* LargeUiFont();
 
 } // namespace strata

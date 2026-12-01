@@ -12,6 +12,7 @@ std::array<bool, (size_t)Key::Count> Input::s_down{};
 std::array<bool, (size_t)Key::Count> Input::s_prev{};
 std::array<bool, (size_t)MouseButton::Count> Input::s_mouseDown{};
 std::array<bool, (size_t)MouseButton::Count> Input::s_mouseButtonPrev{};
+float Input::s_mouseSensitivity = 1.0f;
 Vec2 Input::s_mouse;
 Vec2 Input::s_mousePrev;
 Vec2 Input::s_scroll;
@@ -77,7 +78,9 @@ bool Input::IsMouseDown(MouseButton b) { return !s_gameplayBlocked && s_mouseDow
 bool Input::IsMousePressed(MouseButton b) { return !s_gameplayBlocked && s_mouseDown[(size_t)b] && !s_mouseButtonPrev[(size_t)b]; }
 bool Input::IsMouseReleased(MouseButton b) { return !s_gameplayBlocked && !s_mouseDown[(size_t)b] && s_mouseButtonPrev[(size_t)b]; }
 Vec2 Input::MousePosition() { return s_mouse; }
-Vec2 Input::MouseDelta() { return s_gameplayBlocked ? Vec2() : s_mouse - s_mousePrev; }
+Vec2 Input::MouseDelta() { return s_gameplayBlocked ? Vec2() : (s_mouse - s_mousePrev) * s_mouseSensitivity; }
+void Input::SetMouseSensitivity(float s) { s_mouseSensitivity = s < 0.05f ? 0.05f : (s > 8.0f ? 8.0f : s); }
+float Input::MouseSensitivity() { return s_mouseSensitivity; }
 Vec2 Input::ScrollDelta() { return s_gameplayBlocked ? Vec2() : s_scroll; }
 float Input::MouseX() { return s_mouse.x; }
 float Input::MouseY() { return s_mouse.y; }
@@ -94,7 +97,7 @@ bool Input::GameplayBlocked() { return s_gameplayBlocked; }
 
 void Input::SetMouseCaptured(bool captured) {
     s_captured = captured;
-    if (s_window) s_window->SetCursorMode(captured ? GLFW_CURSOR_DISABLED : GLFW_CURSOR_NORMAL);
+    if (s_window) s_window->SetCursorMode(captured ? 2 : 0);
     s_firstMouse = true;
 }
 

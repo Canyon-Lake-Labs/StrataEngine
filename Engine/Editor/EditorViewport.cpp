@@ -27,7 +27,12 @@ struct GizmoDrag {
     Vec3 startScale;
     Quat startRot;
     Vec3 axisDir;
-    float accum = 0.0f;
+    // Rotation drag state: angle around the ring plane (or its screen projection
+    // if the camera is nearly edge-on), integrated from mouse motion.
+    Vec3 ringU, ringV;
+    float lastAngle = 0.0f;
+    float angleAccum = 0.0f;
+    bool usePlane = false;
     Vec3 anchor;         // scale: world position of the fixed (opposite) face
     Vec3 anchorLocal;    // scale: that face's point in local, unscaled bounds space
     Vec3 startWorldScale;   // scale: world scale at drag start
@@ -518,6 +523,20 @@ void EditorApp::DrawViewport() {
             g_drag.startPos = sel->transform.WorldPosition();
             g_drag.startScale = sel->transform.scale;
             g_drag.startRot = sel->transform.WorldRotation();
+            if (tool == GizmoTool::Rotate) {
+                int i = g_drag.axis;
+                g_drag.ringU = axes[(i + 1) % 3];
+                g_drag.ringV = axes[(i + 2) % 3];
+                Vec3 hit;
+                if (IntersectPlane(ray, g_drag.startPos, g_drag.axisDir, hit)) {
+                    g_drag.usePlane = true;
+                    g_drag.lastAngle = std::atan2(Dot(hit - g_drag.startPos, g_drag.ringV),
+                                                   Dot(hit - g_drag.startPos, g_drag.ringU));
+                } else {
+                    g_drag.usePlane = false;
+                    g_drag.lastAngle = std::atan2(mouse.y - c0.y, mouse.x - c0.x);
+                }
+            }
             if (tool == GizmoTool::Scale) {
                 int a = g_drag.axis;
                 g_drag.startWorldScale = sw;
@@ -567,10 +586,35 @@ void EditorApp::DrawViewport() {
                     }
                     MarkEdited();
                 } else {
-                    g_drag.accum += io.MouseDelta.x * 0.5f;
-                    float deg = snapEnabled ? Snap(g_drag.accum, angleStep) : g_drag.accum;
-                    sel->transform.SetWorldRotation((Quat::FromAxisAngle(g_drag.axisDir, Radians(deg)) * g_drag.startRot).Normalized());
-                    MarkEdited();
+                    // Track the mouse's angular position around the projected ring.
+                    // Integrating unwrapped deltas gives free continuous rotation and
+                    // avoids a jump when the cursor crosses the +/-PI seam.
+                    float current = g_drag.lastAngle;
+                    bool valid = false;
+                    if (g_drag.usePlane) {
+                        Vec3 hit;
+                        if (IntersectPlane(ray, g_drag.startPos, g_drag.axisDir, hit)) {
+                            current = std::atan2(Dot(hit - g_drag.startPos, g_drag.ringV),
+                                                 Dot(hit - g_drag.startPos, g_drag.ringU));
+                            valid = true;
+                        }
+                    }
+                    if (!valid) {
+                        current = std::atan2(mouse.y - c0.y, mouse.x - c0.x);
+                        valid = true;
+                    }
+                    if (valid) {
+                        float delta = g_drag.lastAngle - current;
+                        while (delta > 3.14159265f) delta -= 6.2831853f;
+                        while (delta < -3.14159265f) delta += 6.2831853f;
+                        g_drag.angleAccum -= delta;   // screen/plane angle -> object rotation
+                        g_drag.lastAngle = current;
+                        float deg = Degrees(g_drag.angleAccum);
+                        if (snapEnabled) deg = Snap(deg, angleStep);
+                        sel->transform.SetWorldRotation(
+                            (Quat::FromAxisAngle(g_drag.axisDir, Radians(deg)) * g_drag.startRot).Normalized());
+                        MarkEdited();
+                    }
                 }
             }
         }

@@ -5,6 +5,7 @@
 
 #include "Core/FileSystem.h"
 #include "Core/Json.h"
+#include "Runtime/PresentationConfig.h"
 #include <string>
 #include <vector>
 
@@ -17,8 +18,10 @@ struct Project {
     std::string engineVersion;
     fs::Path root;                   // folder containing the .strataproj
     fs::Path file;                   // full path of the .strataproj
+    PresentationConfig presentation; // standalone player splash/menu (editor ignores it)
 
     fs::Path AssetsDir() const { return root / "Assets"; }
+    fs::Path SavesDir() const { return root / "Saves"; }
     bool Valid() const { return !root.empty(); }
 
     Json ToJson() const;

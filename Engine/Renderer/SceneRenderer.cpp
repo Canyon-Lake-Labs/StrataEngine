@@ -63,6 +63,35 @@ std::vector<Drawable> Collect(Scene& scene, bool forRender) {
 }
 } // namespace
 
+void ApplyRenderQuality(RenderSettings& rs, RenderQuality q) {
+    switch (q) {
+    case RenderQuality::VeryLow:
+        rs.shadows = true; rs.shadowResolution = 512; rs.softShadows = false; rs.shadowSoftness = 0.0f;
+        rs.ssao = false; rs.bloom = false; rs.fxaa = true; rs.sharpen = false; rs.fog = true;
+        rs.ssaoStrength = 0.0f; rs.bloomStrength = 0.16f; rs.exposure = 0.95f;
+        break;
+    case RenderQuality::Low:
+        rs.shadows = true; rs.shadowResolution = 1024; rs.softShadows = false; rs.shadowSoftness = 0.0f;
+        rs.ssao = false; rs.bloom = true; rs.fxaa = true; rs.sharpen = false; rs.fog = true;
+        rs.ssaoStrength = 0.0f; rs.bloomStrength = 0.22f;
+        break;
+    case RenderQuality::Medium:
+        rs.shadows = true; rs.shadowResolution = 1536; rs.softShadows = true; rs.shadowSoftness = 0.55f;
+        rs.ssao = true; rs.ssaoStrength = 0.70f; rs.bloom = true; rs.fxaa = true; rs.sharpen = false; rs.fog = true;
+        break;
+    case RenderQuality::Ultra:
+        rs.shadows = true; rs.shadowResolution = 4096; rs.softShadows = true; rs.shadowSoftness = 1.0f;
+        rs.ssao = true; rs.ssaoStrength = 1.0f; rs.bloom = true; rs.fxaa = true; rs.sharpen = true; rs.fog = true;
+        break;
+    case RenderQuality::High:
+    case RenderQuality::Custom:
+    default:
+        rs.shadows = true; rs.shadowResolution = 2048; rs.softShadows = true; rs.shadowSoftness = 1.0f;
+        rs.ssao = true; rs.ssaoStrength = 1.0f; rs.bloom = true; rs.fxaa = true; rs.sharpen = false; rs.fog = true;
+        break;
+    }
+}
+
 SceneRenderer::~SceneRenderer() = default;
 
 bool SceneRenderer::Initialize() {
@@ -140,7 +169,8 @@ void SceneRenderer::SetViewModel(Mesh* mesh, const Mat4& model, const Material& 
     m_viewmodel.active = mesh && mesh->Uploaded();
 }
 
-void SceneRenderer::ShadowPass(Scene& scene, const Vec3& lightDir, Mat4& lightVP) {
+void SceneRenderer::ShadowPass(Scene& scene, const Vec3& lightPos, const Vec3& lightDir,
+                                int lightType, float range, float spotAngle, Mat4& lightVP) {
     auto items = Collect(scene, true);
     AABB b;
     for (auto& d : items) {
@@ -157,8 +187,17 @@ void SceneRenderer::ShadowPass(Scene& scene, const Vec3& lightDir, Mat4& lightVP
     }
     Vec3 dir = Normalize(lightDir);
     Vec3 up = std::fabs(dir.y) > 0.99f ? Vec3(1, 0, 0) : Vec3(0, 1, 0);
-    Mat4 view = Mat4::LookAt(center - dir * radius * 2.0f, center, up);
-    Mat4 proj = Mat4::Ortho(-radius, radius, -radius, radius, 0.1f, radius * 4.0f);
+    Mat4 view;
+    Mat4 proj;
+    if (lightType == 2) {
+        // Spot shadows use a real perspective shadow camera from the light position.
+        view = Mat4::LookAt(lightPos, lightPos + dir, up);
+        float fov = Clamp(spotAngle * 1.25f, 4.0f, 140.0f);
+        proj = Mat4::Perspective(Radians(fov), 1.0f, 0.05f, std::max(range * 2.0f, 1.0f));
+    } else {
+        view = Mat4::LookAt(center - dir * radius * 2.0f, center, up);
+        proj = Mat4::Ortho(-radius, radius, -radius, radius, 0.1f, radius * 4.0f);
+    }
     lightVP = proj * view;
 
     m_shadow.Bind();
@@ -261,6 +300,8 @@ void SceneRenderer::DrawViewModel(const Camera& cam, Scene& scene) {
     m_lit.SetVec3("uLightColor[0]", Vec3(2.2f, 2.0f, 1.8f));
     m_lit.SetInt("uShadowLight", -1);
     m_lit.SetInt("uReceiveShadow", 0);
+    m_lit.SetFloat("uShadowBias", 0.0012f);
+    m_lit.SetFloat("uShadowSoftness", 1.0f);
     m_lit.SetFloat("uFlat", 0.0f);
     m_lit.SetFloat("uSelection", 0.0f);   // never rim-light the viewmodel
     const Material& m = m_viewmodel.material;
@@ -391,7 +432,7 @@ void SceneRenderer::Render(Scene& scene, const Camera& cam, Framebuffer& target,
     m_drawCalls = 0;
 
     // Gather lights.
-    struct L { int type; Vec3 pos, dir, color; float range, spotCos; bool shadow; };
+    struct L { int type; Vec3 pos, dir, color; float range, spotCos, spotAngle; bool shadow; };
     std::vector<L> lights;
     int shadowIdx = -1;
     for (auto& up : scene.Objects()) {
@@ -406,11 +447,17 @@ void SceneRenderer::Render(Scene& scene, const Camera& cam, Framebuffer& target,
         l.color = lc->color * lc->intensity;
         l.range = lc->range;
         l.spotCos = std::cos(Radians(lc->spotAngleDeg * 0.5f));
+        l.spotAngle = lc->spotAngleDeg;
         l.shadow = lc->castShadows;
         lights.push_back(l);
     }
-    for (size_t i = 0; i < lights.size(); ++i)
-        if (lights[i].type == 0 && (shadowIdx < 0 || (lights[i].shadow && !lights[(size_t)shadowIdx].shadow))) shadowIdx = (int)i;
+    int dirShadow = -1, spotShadow = -1;
+    for (size_t i = 0; i < lights.size(); ++i) {
+        if (!lights[i].shadow) continue;
+        if (lights[i].type == 0 && dirShadow < 0) dirShadow = (int)i;
+        else if (lights[i].type == 2 && spotShadow < 0) spotShadow = (int)i;
+    }
+    shadowIdx = dirShadow >= 0 ? dirShadow : spotShadow;
 
     Vec3 sunDir = Vec3(0, 1, 0), sunColor = Vec3(1.0f, 0.96f, 0.88f);
     for (const auto& l : lights) {
@@ -421,6 +468,9 @@ void SceneRenderer::Render(Scene& scene, const Camera& cam, Framebuffer& target,
         }
     }
 
+    int shadowRes = Clamp(rs.shadowResolution, 256, 4096);
+    if (m_shadow.Width() != shadowRes || m_shadow.Height() != shadowRes)
+        m_shadow.Create(shadowRes, shadowRes, true);
     Mat4 lightVP;
     bool haveShadow = rs.shadows && shadowIdx >= 0;
     glEnable(GL_DEPTH_TEST);
@@ -428,7 +478,10 @@ void SceneRenderer::Render(Scene& scene, const Camera& cam, Framebuffer& target,
     glEnable(GL_CULL_FACE);
     glCullFace(GL_BACK);
     glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
-    if (haveShadow) ShadowPass(scene, lights[(size_t)shadowIdx].dir, lightVP);
+    if (haveShadow) {
+        const L& sl = lights[(size_t)shadowIdx];
+        ShadowPass(scene, sl.pos, sl.dir, sl.type, sl.range, sl.spotAngle, lightVP);
+    }
 
     int targetW = target.Width(), targetH = target.Height();
     if (m_hdr.Width() != targetW || m_hdr.Height() != targetH) m_hdr.Create(targetW, targetH, false, true, true);
@@ -451,6 +504,8 @@ void SceneRenderer::Render(Scene& scene, const Camera& cam, Framebuffer& target,
     m_lit.SetVec3("uFogColor", scene.settings.fogColor);
     m_lit.SetFloat("uFogDensity", rs.fog ? scene.settings.fogDensity : 0.0f);
     m_lit.SetFloat("uEnvIntensity", scene.settings.environmentIntensity);
+    m_lit.SetFloat("uShadowBias", rs.shadowBias);
+    m_lit.SetFloat("uShadowSoftness", rs.softShadows ? rs.shadowSoftness : 0.0f);
     m_lit.SetInt("uLightCount", (int)lights.size());
     m_lit.SetInt("uShadowLight", haveShadow ? shadowIdx : -1);
     for (size_t i = 0; i < lights.size(); ++i) {

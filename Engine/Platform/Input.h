@@ -44,7 +44,9 @@ public:
     static bool IsMousePressed(MouseButton button);
     static bool IsMouseReleased(MouseButton button);
     static Vec2 MousePosition();
-    static Vec2 MouseDelta();
+    static Vec2 MouseDelta();   // scaled by SetMouseSensitivity()
+    static void SetMouseSensitivity(float s);   // player option; 1 = unscaled
+    static float MouseSensitivity();
     static Vec2 ScrollDelta();
     static float MouseX();
     static float MouseY();
@@ -71,6 +73,7 @@ public:
 
 private:
     static void InstallCallbacks();
+    static float s_mouseSensitivity;
     static std::array<bool, (size_t)Key::Count> s_down;
     static std::array<bool, (size_t)Key::Count> s_prev;
     static std::array<bool, (size_t)MouseButton::Count> s_mouseDown;

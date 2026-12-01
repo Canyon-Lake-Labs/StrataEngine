@@ -163,6 +163,15 @@ void EditorApp::DrawMenuBar() {
         if (ImGui::MenuItem("Hide Tooltips", nullptr, &hideTooltips) && hideTooltips)
             showViewportHelp = false;
         ImGui::Separator();
+        if (ImGui::BeginMenu("Quality")) {
+            if (ImGui::MenuItem("Very Low")) ApplyRenderQuality(rs, RenderQuality::VeryLow);
+            if (ImGui::MenuItem("Low")) ApplyRenderQuality(rs, RenderQuality::Low);
+            if (ImGui::MenuItem("Medium")) ApplyRenderQuality(rs, RenderQuality::Medium);
+            if (ImGui::MenuItem("High")) ApplyRenderQuality(rs, RenderQuality::High);
+            if (ImGui::MenuItem("Ultra")) ApplyRenderQuality(rs, RenderQuality::Ultra);
+            if (ImGui::MenuItem("Custom")) ApplyRenderQuality(rs, RenderQuality::Custom);
+            ImGui::EndMenu();
+        }
         if (ImGui::BeginMenu("Render Settings")) {
             ImGui::MenuItem("Shadows", nullptr, &rs.shadows);
             ImGui::MenuItem("Bloom", nullptr, &rs.bloom);
@@ -174,6 +183,10 @@ void EditorApp::DrawMenuBar() {
             ImGui::SetNextItemWidth(100);
             ImGui::DragFloat("SSAO Strength", &rs.ssaoStrength, 0.01f, 0.0f, 1.0f, "%.2f");
             ImGui::EndDisabled();
+            ImGui::DragInt("Shadow Resolution", &rs.shadowResolution, 256, 256, 4096);
+            ImGui::Checkbox("Soft Shadows", &rs.softShadows);
+            ImGui::DragFloat("Shadow Bias", &rs.shadowBias, 0.00001f, 0.00005f, 0.01f, "%.5f");
+            ImGui::DragFloat("Shadow Softness", &rs.shadowSoftness, 0.01f, 0.0f, 1.0f, "%.2f");
             ImGui::MenuItem("Grid", nullptr, &rs.grid);
             ImGui::MenuItem("Overlays", nullptr, &rs.overlays);
             ImGui::EndMenu();
