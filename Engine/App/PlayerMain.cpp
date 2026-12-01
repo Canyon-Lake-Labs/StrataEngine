@@ -133,7 +133,7 @@ int main(int argc, char** argv) {
     std::string currentScene = scenePath;   // absolute path of the scene being played
     auto relScene = [&](const std::string& abs) {
         fs::Path r = fs::Path(abs).lexically_relative(projectRoot);
-        return (r.empty() || r.native().rfind("..", 0) == 0) ? abs : r.generic_string();
+        return (r.empty() || r.generic_string().rfind("..", 0) == 0) ? abs : r.generic_string();
     };
     auto startGame = [&](const std::string& sceneAbs, const SaveData* save) {
         if (inGame) runtime.Stop();
