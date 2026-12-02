@@ -204,6 +204,11 @@ void EditorApp::DrawMenuBar() {
         if (ImGui::MenuItem("Console", "`", console.open)) console.open = !console.open;
         ImGui::MenuItem("Script Editor", nullptr, &showScriptEditor);
         ImGui::MenuItem("Stats", nullptr, &showStats);
+        {
+            size_t unread = notes.UnreadCount();
+            std::string label = unread ? "Notifications (" + std::to_string(unread) + ")" : "Notifications";
+            ImGui::MenuItem(label.c_str(), nullptr, &showNotifications);
+        }
         if (ImGui::MenuItem("Viewport Tools", nullptr, &showViewportTools) && showViewportTools)
             resetViewportToolsPos = true;
         ImGui::EndMenu();

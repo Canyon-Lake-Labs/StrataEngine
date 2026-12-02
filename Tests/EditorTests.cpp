@@ -41,3 +41,29 @@ TEST(EditorPrefsRejectsBadValues) {
     CHECK_NEAR(p.snapStep, d.snapStep, 1e-6f);
     CHECK(!p.showFps);
 }
+
+#include "Editor/EditorNotifications.h"
+
+TEST(NotificationsExpireAndCollapse) {
+    NotificationCenter nc;
+    nc.Push(3, "low disk", 0.0);
+    nc.Push(3, "low disk", 1.0);
+    nc.Push(3, "low disk", 2.0);
+    CHECK(nc.History().size() == 1);
+    CHECK(nc.History()[0].text == "low disk  (x3)");
+    CHECK(nc.Active(3.0).size() == 1);
+    CHECK(nc.Active(10.0).empty());
+    nc.Push(4, "boom", 11.0);
+    CHECK(nc.Active(15.0).size() == 1);   // errors stay longer than warnings
+    CHECK(nc.UnreadCount() == 2);
+    nc.MarkAllRead();
+    CHECK(nc.UnreadCount() == 0);
+}
+
+TEST(NotificationsHistoryIsCapped) {
+    NotificationCenter nc;
+    for (int i = 0; i < 500; ++i) nc.Push(2, "msg " + std::to_string(i), (double)i);
+    CHECK(nc.History().size() == 200);
+    CHECK(nc.History().back().text == "msg 499");
+    CHECK(nc.Active(499.5, 3).size() == 3);   // 4 s TTL leaves 496..499, capped to 3
+}

@@ -404,6 +404,7 @@ void EditorApp::Frame() {
         ImGui::End();
     }
 
+    DrawNotifications();
     SaveConfig();   // preferences persist as soon as they change (the web build never reaches shutdown)
     ImGui::Render();
     Framebuffer::BindDefault(window.FramebufferWidth(), window.FramebufferHeight());
@@ -486,6 +487,7 @@ int EditorApp::Run(int argc, char** argv) {
     std::string ini = fs::Join(fs::UserDataDirectory(), "editor_layout.ini").string();
     fs::CreateDirectories(fs::UserDataDirectory());
     LoadConfig();
+    InstallNotifications();
     static std::string iniStore = ini;
     io.IniFilename = iniStore.c_str();
     ImGui_ImplGlfw_InitForOpenGL(window.Handle(), true);

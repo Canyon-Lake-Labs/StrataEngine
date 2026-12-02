@@ -6,6 +6,7 @@
 #include "Assets/AssetManager.h"
 #include "Assets/Project.h"
 #include "Core/Updater.h"
+#include "Editor/EditorNotifications.h"
 #include "Map/Fgd.h"
 #include "Platform/Window.h"
 #include "Renderer/Camera.h"
@@ -115,6 +116,11 @@ public:
     std::string scriptEditorStatus;
     bool scriptEditorDirty = false;
     ConsoleState console;
+    NotificationCenter notes;          // Warn/Error log lines surface as toasts (EditorNotify.cpp)
+    int notesSink = -1;
+    bool showNotifications = false;
+    void InstallNotifications();
+    void DrawNotifications();          // toasts + history window
 
     // --- Undo/redo (scene snapshots)
     std::string committed;
