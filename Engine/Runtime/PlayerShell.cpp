@@ -367,8 +367,8 @@ void PlayerShell::DrawPause(int w, int h, ShellEvents& ev) {
     float s = UiScale(w, h), W = (float)w, H = (float)h;
     ImDrawList* dl = ImGui::GetBackgroundDrawList();
     dl->AddRectFilled(ImVec2(0, 0), ImVec2(W, H), IM_COL32(0, 0, 0, 160));
-    float cx = W * 0.5f;
-    TextC(dl, 40.0f * s, cx, H * 0.18f, White(1), "PAUSED");
+    float L = W * 0.08f;
+    TextL(dl, 40.0f * s, L, H * 0.18f, White(1), "PAUSED");
     struct Item { const char* label; int id; };
     std::vector<Item> items = {{"Resume", 0}, {"Save Game", 1}, {"Settings", 2}};
     if (m_cfg.menu.startWithMenu) items.push_back({"Main Menu", 3});
@@ -382,12 +382,12 @@ void PlayerShell::DrawPause(int w, int h, ShellEvents& ev) {
     bool moved = ImGui::GetIO().MouseDelta.x != 0 || ImGui::GetIO().MouseDelta.y != 0;
     int clicked = -1;
     for (int i = 0; i < (int)items.size(); ++i) {
-        ImVec2 p0(cx - bw * 0.5f, y0 + i * (bh + gap)), p1(p0.x + bw, p0.y + bh);
+        ImVec2 p0(L, y0 + i * (bh + gap)), p1(p0.x + bw, p0.y + bh);
         bool hover = mouse.x >= p0.x && mouse.x <= p1.x && mouse.y >= p0.y && mouse.y <= p1.y;
         if (hover && moved) m_selected = i;
         bool sel = m_selected == i;
         if (sel) { dl->AddRectFilled(p0, p1, Col(m_accent, 0.2f), 4.0f * s); dl->AddRectFilled(p0, ImVec2(p0.x + 4.0f * s, p1.y), Col(m_accent, 1), 2.0f * s); }
-        TextC(dl, 22.0f * s, cx, p0.y + 9.0f * s, sel ? White(1) : White(0.65f), items[i].label);
+        TextL(dl, 22.0f * s, p0.x + 18.0f * s, p0.y + 9.0f * s, sel ? White(1) : White(0.65f), items[i].label);
         if (hover && ImGui::IsMouseClicked(0)) clicked = i;
     }
     if (activate) clicked = m_selected;

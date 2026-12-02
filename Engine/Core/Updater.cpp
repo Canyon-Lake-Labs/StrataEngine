@@ -429,6 +429,157 @@ bool InstallUpdate(const std::string& archivePath, const std::string& appName, s
     return true;
 }
 
+namespace {
+// Picks this platform's package out of a release's asset list.
+void PickAsset(const Json& release, std::string& name, std::string& url) {
+    if (!release.contains("assets") || !release["assets"].is_array()) return;
+    for (const auto& asset : release["assets"]) {
+        std::string n = GetOr<std::string>(asset, "name", "");
+        std::string u = GetOr<std::string>(asset, "browser_download_url", "");
+        if (n.empty() || u.empty()) continue;
+#if defined(_WIN32)
+        bool match = n.find("win") != std::string::npos && EndsWith(n, ".zip");
+#else
+        bool match = n.find("linux") != std::string::npos && (EndsWith(n, ".tar.gz") || EndsWith(n, ".tgz"));
+#endif
+        if (match) { name = n; url = u; return; }
+    }
+}
+
+fs::Path EnginesDir() { return fs::UserDataDirectory() / "engines"; }
+
+const char* EditorFile() {
+#if defined(_WIN32)
+    return "StrataEditor.exe";
+#else
+    return "StrataEditor";
+#endif
+}
+
+bool SafeVersion(const std::string& v) {
+    if (v.empty() || v.size() > 32) return false;
+    for (char c : v) if (!std::isalnum((unsigned char)c) && c != '.' && c != '-' && c != '_') return false;
+    return v.find("..") == std::string::npos;
+}
+} // namespace
+
+bool VersionNewer(const std::string& a, const std::string& b) {
+    return IsNewerVersion(NormalizeVersion(a), NormalizeVersion(b));
+}
+
+std::vector<EngineRelease> ListEngineReleases(std::string* error) {
+    std::vector<EngineRelease> out;
+    std::string body = HttpGetUrl(
+        "https://api.github.com/repos/Canyon-Lake-Labs/StrataEngine/releases?per_page=50",
+        "application/vnd.github+json");
+    if (body.empty()) {
+        if (error) *error = "Could not reach the release service. Check your network.";
+        return out;
+    }
+    Json j = Json::parse(body, nullptr, false);
+    if (j.is_discarded() || !j.is_array()) {
+        if (error) *error = "The release service returned an unreadable response.";
+        return out;
+    }
+    for (const auto& r : j) {
+        if (GetOr<bool>(r, "draft", false)) continue;
+        EngineRelease e;
+        e.version = NormalizeVersion(GetOr<std::string>(r, "tag_name", ""));
+        if (!SafeVersion(e.version)) continue;
+        e.url = GetOr<std::string>(r, "html_url", "");
+        e.notes = GetOr<std::string>(r, "body", "");
+        PickAsset(r, e.assetName, e.downloadUrl);
+        out.push_back(std::move(e));
+    }
+    std::stable_sort(out.begin(), out.end(), [](const EngineRelease& a, const EngineRelease& b) {
+        return IsNewerVersion(a.version, b.version);
+    });
+    return out;
+}
+
+std::vector<InstalledEngine> ListInstalledEngines() {
+    std::vector<InstalledEngine> out;
+    InstalledEngine cur;
+    cur.version = CurrentVersion();
+    cur.editorPath = (fs::ExecutableDirectory() / EditorFile()).string();
+    cur.current = true;
+    out.push_back(cur);
+    for (const auto& e : fs::ListDirectory(EnginesDir())) {
+        if (!e.isDirectory) continue;
+        std::string v = fs::FileName(e.path);
+        if (v == cur.version || !SafeVersion(v)) continue;
+        fs::Path exe = e.path / EditorFile();
+        if (!fs::IsFile(exe)) continue;
+        InstalledEngine ie;
+        ie.version = v;
+        ie.editorPath = exe.string();
+        out.push_back(ie);
+    }
+    std::stable_sort(out.begin(), out.end(), [](const InstalledEngine& a, const InstalledEngine& b) {
+        return IsNewerVersion(a.version, b.version);
+    });
+    return out;
+}
+
+std::string EngineEditorPath(const std::string& version) {
+    std::string v = NormalizeVersion(version);
+    for (const auto& e : ListInstalledEngines()) if (e.version == v) return e.editorPath;
+    return {};
+}
+
+bool InstallEngine(const EngineRelease& release, std::string* error) {
+    if (!SafeVersion(release.version)) { if (error) *error = "Invalid version."; return false; }
+    if (!EngineEditorPath(release.version).empty()) return true;
+    UpdateInfo info;
+    info.assetName = release.assetName;
+    info.downloadUrl = release.downloadUrl;
+    std::string archive;
+    if (!DownloadUpdate(info, &archive, error)) return false;
+
+    fs::Path staging = fs::UserDataDirectory() / "updates" / ("engine-" + release.version);
+    fs::RemoveRecursive(staging);
+    if (!fs::CreateDirectories(staging)) { if (error) *error = "Could not create a staging folder."; return false; }
+    std::string ext = fs::Extension(fs::Path(archive));
+    std::string cmd = "tar -x" + std::string(ext == "gz" || ext == "tgz" ? "zf " : "f ") +
+                      Quote(archive) + " -C " + Quote(staging.string());
+    if (std::system(cmd.c_str()) != 0) {
+        fs::RemoveRecursive(staging);
+        if (error) *error = "Could not extract the package. tar is required.";
+        return false;
+    }
+    fs::Path root = staging;
+    auto entries = fs::ListDirectory(staging);
+    if (entries.size() == 1 && entries[0].isDirectory) root = entries[0].path;
+    if (!fs::IsFile(root / EditorFile())) {
+        fs::RemoveRecursive(staging);
+        if (error) *error = "The package does not contain a Strata editor.";
+        return false;
+    }
+    fs::Path dest = EnginesDir() / release.version;
+    fs::RemoveRecursive(dest);
+    if (!fs::CreateDirectories(EnginesDir()) || !fs::Move(root, dest)) {
+        fs::RemoveRecursive(staging);
+        if (error) *error = "Could not move the engine into place.";
+        return false;
+    }
+    fs::RemoveRecursive(staging);
+    fs::Remove(fs::Path(archive));
+#if !defined(_WIN32)
+    for (const char* n : {"StrataEditor", "StrataHub", "StrataPlayer", "StrataLauncher"}) fs::SetExecutable(dest / n);
+#endif
+    return true;
+}
+
+bool UninstallEngine(const std::string& version, std::string* error) {
+    std::string v = NormalizeVersion(version);
+    if (!SafeVersion(v)) { if (error) *error = "Invalid version."; return false; }
+    if (v == CurrentVersion()) { if (error) *error = "The running engine cannot be removed."; return false; }
+    fs::Path dir = EnginesDir() / v;
+    if (!fs::IsDirectory(dir)) { if (error) *error = "That version is not installed."; return false; }
+    if (!fs::RemoveRecursive(dir)) { if (error) *error = "Could not delete the engine folder."; return false; }
+    return true;
+}
+
 bool OpenUpdateUrl(const std::string& url) {
     if (url.rfind("https://", 0) != 0 && url.rfind("http://", 0) != 0) return false;
 #if defined(_WIN32)

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.2
+
+- Strata Hub: new Engines tab lists every published release, downloads and installs any version side by side, and can uninstall them.
+- Strata Hub: each project can be opened with a chosen engine version (default: the version the project was saved with).
+- Player: only the engine intro plays; the main menu and pause menu are left-aligned.
+- Fixed Windows builds broken by the `near`/`far` macros.
+
 ## 0.3.1
 - Player: "Strata Source" engine intro (two triangles connect, spin, zoom out, copyright at bottom right) before the project splash; skip with any key or `--no-intro`.
 - Physics: real mesh colliders (static triangle BVH, dynamic convex hulls).

@@ -88,10 +88,36 @@ std::wstring Widen(const std::string& s) {
 }
 #endif
 
-void LaunchEditor(const std::string& projectPath) {
-    fs::Path exe = fs::ExecutableDirectory() / "StrataEditor";
+fs::Path EngineChoicePath() { return fs::UserDataDirectory() / "hub-engine-choices.json"; }
+
+// project file -> engine version chosen in the Hub. Empty means "the version the project was saved with".
+std::string LoadEngineChoice(const std::string& projectPath) {
+    Json j = Json::parse(fs::ReadText(EngineChoicePath()), nullptr, false);
+    if (j.is_discarded() || !j.is_object() || !j.contains(projectPath) || !j[projectPath].is_string()) return {};
+    return j[projectPath].get<std::string>();
+}
+
+void SaveEngineChoice(const std::string& projectPath, const std::string& version) {
+    Json j = Json::parse(fs::ReadText(EngineChoicePath()), nullptr, false);
+    if (j.is_discarded() || !j.is_object()) j = Json::object();
+    if (version.empty()) j.erase(projectPath); else j[projectPath] = version;
+    fs::CreateDirectories(fs::UserDataDirectory());
+    fs::WriteText(EngineChoicePath(), j.dump(2));
+}
+
+// Chosen version, else the project's own version, else this build. Falls back when it is not installed.
+std::string ResolveEditor(const std::string& projectPath, const Project* p, std::string* usedVersion) {
+    std::string want = LoadEngineChoice(projectPath);
+    if (want.empty() && p) want = p->engineVersion;
+    std::string path = want.empty() ? std::string() : EngineEditorPath(want);
+    if (!path.empty()) { if (usedVersion) *usedVersion = want; return path; }
+    if (usedVersion) *usedVersion = CurrentVersion();
+    return EngineEditorPath(CurrentVersion());
+}
+
+void LaunchEditor(const std::string& projectPath, const std::string& editorPath) {
+    fs::Path exe = editorPath;
 #if defined(_WIN32)
-    exe += ".exe";
     std::wstring wexe = Widen(exe.string());
     std::wstring wargs = L"\"" + Widen(projectPath) + L"\"";
     ShellExecuteW(nullptr, L"open", wexe.c_str(), wargs.c_str(), nullptr, SW_SHOWNORMAL);
@@ -173,6 +199,9 @@ int main(int argc, char** argv) {
     bool showDelete = false;
     UpdateInfo updateInfo;
     std::string updateStatus;
+    std::vector<EngineRelease> releases;
+    bool releasesLoaded = false;
+    std::string engineStatus;
 
     int frame = 0;
     while (!window.ShouldClose()) {
@@ -204,7 +233,7 @@ int main(int argc, char** argv) {
                     std::string label = valid ? p.name : fs::FileName(fs::Path(projects[(size_t)i]));
                     if (ImGui::Selectable((label + "##" + std::to_string(i)).c_str(), selected == i, ImGuiSelectableFlags_AllowDoubleClick)) {
                         selected = i;
-                        if (ImGui::IsMouseDoubleClicked(0) && valid) LaunchEditor(projects[(size_t)i]);
+                        if (ImGui::IsMouseDoubleClicked(0) && valid) LaunchEditor(projects[(size_t)i], ResolveEditor(projects[(size_t)i], &p, nullptr));
                     }
                     ImGui::SameLine();
                     if (valid) ImGui::TextDisabled("  %s", p.root.string().c_str());
@@ -212,8 +241,24 @@ int main(int argc, char** argv) {
                     if (selected == i) {
                         ImGui::Indent();
                         if (ImGui::Button("Open")) {
-                            if (valid) LaunchEditor(projects[(size_t)i]);
+                            if (valid) LaunchEditor(projects[(size_t)i], ResolveEditor(projects[(size_t)i], &p, nullptr));
                             else status = "Cannot open an invalid project.";
+                        }
+                        if (valid) {
+                            ImGui::SameLine();
+                            std::string used;
+                            ResolveEditor(projects[(size_t)i], &p, &used);
+                            std::string chosen = LoadEngineChoice(projects[(size_t)i]);
+                            ImGui::SetNextItemWidth(170);
+                            if (ImGui::BeginCombo("##engine", ("Engine " + used + (chosen.empty() ? " (auto)" : "")).c_str())) {
+                                if (ImGui::Selectable("Auto (project's version)", chosen.empty()))
+                                    SaveEngineChoice(projects[(size_t)i], "");
+                                for (const auto& e : ListInstalledEngines())
+                                    if (ImGui::Selectable(("Engine " + e.version + (e.current ? " (this Hub)" : "")).c_str(), chosen == e.version))
+                                        SaveEngineChoice(projects[(size_t)i], e.version);
+                                ImGui::EndCombo();
+                            }
+                            if (ImGui::IsItemHovered()) ImGui::SetTooltip("Engine used to open this project. Install more in the Engines tab.");
                         }
                         ImGui::SameLine();
                         if (ImGui::Button("Remove From Hub")) removeIndex = i;
@@ -309,6 +354,50 @@ int main(int argc, char** argv) {
                         if (!updateInfo.notes.empty()) { ImGui::Separator(); ImGui::TextWrapped("%s", updateInfo.notes.c_str()); }
                     }
                 }
+                ImGui::EndTabItem();
+            }
+            if (ImGui::BeginTabItem("Engines")) {
+                if (ImGui::Button("Refresh Releases") || !releasesLoaded) {
+                    releasesLoaded = true;
+                    std::string err;
+                    releases = ListEngineReleases(&err);
+                    engineStatus = err;
+                }
+                ImGui::SameLine();
+                ImGui::TextDisabled("Install any version side by side, then pick one per project in the Projects tab.");
+                if (!engineStatus.empty()) ImGui::TextColored(ImVec4(1, 0.7f, 0.25f, 1), "%s", engineStatus.c_str());
+                ImGui::BeginChild("engine-list", ImVec2(0, 0), true);
+                auto installed = ListInstalledEngines();
+                for (const auto& e : installed) {
+                    ImGui::Text("%s", e.version.c_str());
+                    ImGui::SameLine();
+                    ImGui::TextDisabled(e.current ? "installed (this Hub)" : "installed");
+                    if (!e.current) {
+                        ImGui::SameLine();
+                        if (ImGui::SmallButton(("Uninstall##i" + e.version).c_str())) {
+                            std::string err;
+                            engineStatus = UninstallEngine(e.version, &err) ? "Removed " + e.version + "." : err;
+                        }
+                    }
+                }
+                ImGui::Separator();
+                ImGui::TextDisabled("Available");
+                for (const auto& r : releases) {
+                    bool have = !EngineEditorPath(r.version).empty();
+                    ImGui::Text("%s", r.version.c_str());
+                    if (VersionNewer(r.version, CurrentVersion())) { ImGui::SameLine(); ImGui::TextColored(ImVec4(1, 0.7f, 0.25f, 1), "newer"); }
+                    ImGui::SameLine();
+                    if (have) ImGui::TextDisabled("installed");
+                    else if (r.downloadUrl.empty()) ImGui::TextDisabled("no package for this platform");
+                    else if (ImGui::SmallButton(("Download & Install##r" + r.version).c_str())) {
+                        std::string err;
+                        engineStatus = InstallEngine(r, &err) ? "Installed " + r.version + "." : "Install failed: " + err;
+                    }
+                    ImGui::SameLine();
+                    if (ImGui::SmallButton(("Notes##n" + r.version).c_str())) OpenUpdateUrl(r.url);
+                }
+                if (releases.empty() && releasesLoaded && engineStatus.empty()) ImGui::TextDisabled("No releases found.");
+                ImGui::EndChild();
                 ImGui::EndTabItem();
             }
             if (ImGui::BeginTabItem("About")) {
