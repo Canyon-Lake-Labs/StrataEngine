@@ -1,5 +1,10 @@
 # Roadmap
 
+## 0.3.9
+
+- Animation workspace, state machines, blend spaces, IK, retargeting.
+- Next: connect poses to mesh skinning; IK/retarget panels.
+
 ## 0.3.8
 
 - Material assets, variants, presets and previews; shader editor with highlighting, errors and live preview.

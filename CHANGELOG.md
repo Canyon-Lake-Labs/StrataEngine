@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.9
+
+- Animation workspace (View > Animation): timeline with keyframe add/drag/delete, Step/Linear/Smooth interpolation, scrubber and preview controls, events track, root motion, 1D/2D blend spaces, state machines (parameters, conditions, crossfade, exit time, live preview), `.animlib` libraries, and import/apply to the selected Animator.
+- Core in `Engine/Animation/AnimationTools.*`: pose blending, event collection, two-bone IK, bone-map retargeting. 10 new unit tests.
+- Skeletal animation is pose-level only (not wired to mesh skinning); IK and retargeting have no editor panel. The window is build-checked only.
+- See `docs/animation.md`.
+
 ## 0.3.8
 
 - Fix: black screen in the editor/web viewport. v0.3.7 placed the tone-map functions in the bloom-bright shader, where `uToneMapper` and `aces` are undefined, so the shader failed to compile. They now live in the post shader. Not verified here (no GL on the build machine); check on a real machine. The v0.3.7 release assets contain the bug.

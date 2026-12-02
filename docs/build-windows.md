@@ -17,13 +17,13 @@ After a MinGW cross-build, run:
 ./Scripts/package-windows.sh
 ```
 
-It creates `dist/windows/StrataEngine-0.3.8/` with the editor, player, Hub, required
+It creates `dist/windows/StrataEngine-0.3.9/` with the editor, player, Hub, required
 MinGW runtime DLLs, templates, resources, and licenses. This is a compile-level
 artifact; it has not been executed on Windows.
 
 ## Windows installer
 
-On Windows CI, CPack builds `StrataEngine-0.3.8-win64-setup.exe` with NSIS. The
+On Windows CI, CPack builds `StrataEngine-0.3.9-win64-setup.exe` with NSIS. The
 installer includes Strata Hub, Strata Editor, Strata Player, templates, resources
 and licenses, and creates Start-menu shortcuts. The editor, Hub and player are
 linked as GUI applications, so they do not open a console window; the updater

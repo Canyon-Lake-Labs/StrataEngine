@@ -409,6 +409,7 @@ void EditorApp::Frame() {
     DrawCommandPalette();
     DrawScriptEditor();
     DrawMaterialEditor();
+    DrawAnimationEditor();
     DrawMisc();
     DrawPreferences();
     DrawShortcuts();

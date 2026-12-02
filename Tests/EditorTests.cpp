@@ -557,3 +557,177 @@ TEST(GlslUniformsAndTemplates) {
     }
     CHECK(std::string(ShaderPreviewVertexSource()).find("gl_VertexID") != std::string::npos);
 }
+
+#include "Animation/AnimationTools.h"
+#include "Components/Component.h"
+
+static AnimClip MakeMoveClip(const char* name, float len, float dx, bool loop) {
+    AnimClip c; c.name = name; c.length = len; c.loop = loop; c.rootBone = "root";
+    BoneTrack t; t.bone = "root";
+    Keyframe a; a.time = 0; a.position = Vec3(0, 0, 0);
+    Keyframe b; b.time = len; b.position = Vec3(dx, 0, 0);
+    t.keys = {a, b};
+    c.tracks.push_back(t);
+    return c;
+}
+
+TEST(AnimSampleInterpolation) {
+    AnimClip c = MakeMoveClip("m", 2.0f, 4.0f, false);
+    CHECK_NEAR(SampleClip(c, 1.0f)["root"].position.x, 2.0f, 1e-4f);
+    CHECK_NEAR(SampleClip(c, -5.0f)["root"].position.x, 0.0f, 1e-4f);
+    CHECK_NEAR(SampleClip(c, 99.0f)["root"].position.x, 4.0f, 1e-4f);
+    c.tracks[0].keys[0].interp = Interp::Step;
+    CHECK_NEAR(SampleClip(c, 1.0f)["root"].position.x, 0.0f, 1e-4f);
+    c.tracks[0].keys[0].interp = Interp::Smooth;
+    CHECK_NEAR(SampleClip(c, 1.0f)["root"].position.x, 2.0f, 1e-3f);
+    CHECK(SampleClip(c, 0.25f)["root"].position.x < 0.5f);
+}
+
+TEST(AnimBlendPoses) {
+    Pose a, b;
+    a["x"].position = Vec3(0, 0, 0); b["x"].position = Vec3(10, 0, 0);
+    b["only"].position = Vec3(1, 2, 3);
+    Pose m = BlendPoses(a, b, 0.25f);
+    CHECK_NEAR(m["x"].position.x, 2.5f, 1e-4f);
+    CHECK(m.count("only") == 1);
+}
+
+TEST(AnimEventsAndWrap) {
+    AnimClip c = MakeMoveClip("m", 2.0f, 1.0f, true);
+    c.events = {{0.5f, "a", ""}, {1.5f, "b", "x"}};
+    CHECK(CollectEvents(c, 0.0f, 1.0f).size() == 1);
+    CHECK(CollectEvents(c, 0.0f, 2.0f).size() == 2);
+    auto w = CollectEvents(c, 1.8f, 0.6f);   // wrapped past the end
+    CHECK(w.size() == 1 && w[0].name == "a");
+    CHECK(CollectEvents(c, 0.5f, 0.5f).empty());
+}
+
+TEST(AnimRootMotion) {
+    AnimClip c = MakeMoveClip("m", 2.0f, 4.0f, true);
+    CHECK_NEAR(RootMotionDelta(c, 0.0f, 1.0f).x, 2.0f, 1e-3f);
+    // wrap: 1.5 -> 2.0 (+1) then 0 -> 0.5 (+1)
+    CHECK_NEAR(RootMotionDelta(c, 1.5f, 0.5f).x, 2.0f, 1e-3f);
+    Pose p = SampleClip(c, 1.0f);
+    p["root"].position.y = 3;
+    StripRootMotion(p, "root");
+    CHECK_NEAR(p["root"].position.x, 0.0f, 1e-5f);
+    CHECK_NEAR(p["root"].position.y, 3.0f, 1e-5f);
+}
+
+TEST(AnimBlendSpaceWeights) {
+    BlendSpace bs;
+    bs.samples = {{0, 0, "idle"}, {1, 0, "walk"}, {3, 0, "run"}};
+    auto w = BlendSpaceWeights(bs, 2.0f);
+    float sum = 0; for (auto& p : w) sum += p.second;
+    CHECK_NEAR(sum, 1.0f, 1e-4f);
+    CHECK(w.size() == 2);
+    auto lo = BlendSpaceWeights(bs, -4.0f);
+    CHECK(lo.size() >= 1 && lo[0].first == 0);
+    bs.is2D = true;
+    bs.samples = {{0, 0, "a"}, {1, 0, "b"}, {0, 1, "c"}, {1, 1, "d"}};
+    auto w2 = BlendSpaceWeights(bs, 0.3f, 0.4f);
+    float s2 = 0; for (auto& p : w2) s2 += p.second;
+    CHECK_NEAR(s2, 1.0f, 1e-4f);
+    CHECK(BlendSpaceWeights(BlendSpace(), 0).empty());
+}
+
+TEST(AnimStateMachineTransitions) {
+    AnimLibrary lib;
+    lib.clips.push_back(MakeMoveClip("idle", 1.0f, 0.0f, true));
+    lib.clips.push_back(MakeMoveClip("run", 1.0f, 2.0f, true));
+    lib.clips.back().events = {{0.5f, "step", ""}};
+    AnimStateMachine m; m.entry = "Idle";
+    m.states = {{"Idle", "idle", false, 1.0f}, {"Run", "run", false, 1.0f}};
+    Transition t; t.from = "Idle"; t.to = "Run"; t.duration = 0.2f;
+    t.conditions = {{"speed", CondOp::Greater, 0.5f}};
+    m.transitions.push_back(t);
+    lib.machines.push_back(m);
+    AnimMachineRuntime rt(&lib, &lib.machines[0]);
+    CHECK(rt.current == "Idle");
+    rt.Update(0.1f);
+    CHECK(rt.current == "Idle");
+    rt.SetParam("speed", 1.0f);
+    rt.Update(0.05f);
+    CHECK(rt.current == "Run" && rt.previous == "Idle");
+    CHECK(rt.fade < 1.0f);
+    rt.Update(0.5f);
+    CHECK_NEAR(rt.fade, 1.0f, 1e-4f);
+    CHECK(rt.CurrentPose().count("root") == 1);
+    EvaluateCondition({"f", CondOp::False, 0}, rt.params);
+    CHECK(EvaluateCondition({"speed", CondOp::Equal, 1.0f}, rt.params));
+    CHECK(!EvaluateCondition({"speed", CondOp::Less, 1.0f}, rt.params));
+}
+
+TEST(AnimTwoBoneIK) {
+    Vec3 nm, ne;
+    SolveTwoBoneIK(Vec3(0, 0, 0), Vec3(1, 0, 0), Vec3(2, 0, 0), Vec3(1, 1, 0), Vec3(0, 0, 5), nm, ne);
+    CHECK_NEAR(Length(ne - Vec3(1, 1, 0)), 0.0f, 1e-3f);
+    CHECK_NEAR(Length(nm), 1.0f, 1e-3f);
+    CHECK_NEAR(Length(ne - nm), 1.0f, 1e-3f);
+    SolveTwoBoneIK(Vec3(0, 0, 0), Vec3(1, 0, 0), Vec3(2, 0, 0), Vec3(10, 0, 0), Vec3(0, 1, 0), nm, ne);
+    CHECK_NEAR(Length(ne), 2.0f, 1e-3f);
+
+    Skeleton sk;
+    sk.bones = {{"a", -1, {}}, {"b", 0, {}}, {"c", 1, {}}};
+    sk.bones[1].bind.position = Vec3(1, 0, 0);
+    sk.bones[2].bind.position = Vec3(1, 0, 0);
+    Pose p = sk.BindPose();
+    CHECK(ApplyTwoBoneIK(sk, p, "a", "b", "c", Vec3(1, 1, 0), Vec3(0, 0, 5)));
+    std::vector<Vec3> pos; std::vector<Quat> rot;
+    sk.WorldTransforms(p, pos, rot);
+    CHECK_NEAR(Length(pos[2] - Vec3(1, 1, 0)), 0.0f, 1e-2f);
+    CHECK(!ApplyTwoBoneIK(sk, p, "a", "c", "b", Vec3(), Vec3()));
+}
+
+TEST(AnimRetarget) {
+    Skeleton a, b;
+    a.bones = {{"mixamorig:Hips", -1, {}}, {"mixamorig:Spine", 0, {}}};
+    b.bones = {{"hips", -1, {}}, {"spine", 0, {}}, {"extra", 1, {}}};
+    BoneMap m = AutoBoneMap(a, b);
+    CHECK(m.size() == 2 && m["mixamorig:Hips"] == "hips");
+    Pose src = a.BindPose();
+    src["mixamorig:Spine"].rotation = Quat::FromAxisAngle(Vec3(0, 1, 0), 0.5f);
+    src["mixamorig:Hips"].position = Vec3(0, 2, 0);
+    Pose out = RetargetPose(src, a, b, m, 0.5f);
+    CHECK(out.count("spine") == 1 && out.count("extra") == 0);
+    CHECK_NEAR(out["hips"].position.y, 1.0f, 1e-4f);
+    CHECK_NEAR(out["spine"].rotation.y, std::sin(0.25f), 1e-3f);
+}
+
+TEST(AnimLibraryJsonRoundTrip) {
+    AnimLibrary lib; lib.name = "L";
+    lib.clips.push_back(MakeMoveClip("run", 1.0f, 3.0f, true));
+    lib.clips[0].events = {{0.4f, "step", "L"}};
+    lib.clips[0].tracks[0].keys[0].interp = Interp::Smooth;
+    lib.blendSpaces.push_back({"loco", true, "sx", "sy", {{0, 0, "idle"}, {1, 2, "run"}}});
+    AnimStateMachine m; m.entry = "A"; m.params["speed"] = 2;
+    m.states = {{"A", "run", false, 1.5f}};
+    Transition t; t.from = "*"; t.to = "A"; t.hasExitTime = true; t.exitTime = 0.5f;
+    t.conditions = {{"speed", CondOp::NotEqual, 3.0f}};
+    m.transitions.push_back(t);
+    lib.machines.push_back(m);
+    AnimLibrary r = LibraryFromJson(LibraryToJson(lib));
+    CHECK(r.name == "L" && r.clips.size() == 1 && r.blendSpaces.size() == 1 && r.machines.size() == 1);
+    CHECK(r.clips[0].events.size() == 1 && r.clips[0].events[0].arg == "L");
+    CHECK(r.clips[0].tracks[0].keys[0].interp == Interp::Smooth);
+    CHECK(r.blendSpaces[0].is2D && r.blendSpaces[0].samples[1].y == 2.0f);
+    CHECK(r.machines[0].transitions[0].conditions[0].op == CondOp::NotEqual);
+    CHECK(r.machines[0].states[0].speed == 1.5f && r.machines[0].params["speed"] == 2.0f);
+    AnimLibrary bad = LibraryFromJson(Json("junk"));
+    CHECK(bad.clips.empty());
+    AnimLibrary none;
+    CHECK(!LoadAnimLibrary("/nonexistent/x.animlib", none));
+}
+
+TEST(AnimAnimatorBridge) {
+    Animator a; a.loop = true; a.smooth = true;
+    a.keys.push_back({0.0f, Vec3(0, 0, 0), Vec3(), Vec3(1, 1, 1)});
+    a.keys.push_back({2.0f, Vec3(4, 0, 0), Vec3(), Vec3(1, 1, 1)});
+    AnimClip c = ClipFromAnimator(a, "clip");
+    CHECK_NEAR(c.length, 2.0f, 1e-4f);
+    CHECK(c.tracks.size() == 1 && c.tracks[0].keys[0].interp == Interp::Smooth);
+    Animator b;
+    ApplyClipToAnimator(c, b);
+    CHECK(b.keys.size() == 2 && b.loop && b.smooth);
+    CHECK_NEAR(b.keys[1].position.x, 4.0f, 1e-5f);
+}

@@ -37,9 +37,9 @@ jobs:
       - name: Package portable folder
         shell: cmd
         run: |
-          cmake --install build-win-msvc --config Release --prefix dist/windows/StrataEngine-0.3.8
+          cmake --install build-win-msvc --config Release --prefix dist/windows/StrataEngine-0.3.9
           cd /d dist\windows
-          cmake -E tar cf StrataEngine-0.3.8-win64.zip --format=zip StrataEngine-0.3.8
+          cmake -E tar cf StrataEngine-0.3.9-win64.zip --format=zip StrataEngine-0.3.9
       - name: Build NSIS installer
         shell: cmd
         run: |
@@ -49,14 +49,14 @@ jobs:
       - name: Upload Windows package
         uses: actions/upload-artifact@v4
         with:
-          name: StrataEngine-0.3.8-win64
-          path: dist/windows/StrataEngine-0.3.8-win64.zip
+          name: StrataEngine-0.3.9-win64
+          path: dist/windows/StrataEngine-0.3.9-win64.zip
           if-no-files-found: error
       - name: Upload Windows installer
         uses: actions/upload-artifact@v4
         with:
-          name: StrataEngine-0.3.8-win64-setup
-          path: StrataEngine-0.3.8-win64-setup.exe
+          name: StrataEngine-0.3.9-win64-setup
+          path: StrataEngine-0.3.9-win64-setup.exe
           if-no-files-found: error
       - name: Unit tests
         run: ctest --test-dir build-win-msvc -C Release --output-on-failure
