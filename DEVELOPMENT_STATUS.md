@@ -1,4 +1,4 @@
-# Development Status — 0.3.0
+# Development Status — 0.3.1
 
 ## Working
 
