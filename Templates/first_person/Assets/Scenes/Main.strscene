@@ -20,7 +20,7 @@
           "type": "Light"
         }
       ],
-      "id": "7bf8c44ac2b2984d",
+      "id": "e952f649c2056fe9",
       "isFolder": false,
       "layer": 0,
       "name": "Sun",
@@ -105,7 +105,7 @@
           "useGravity": true
         }
       ],
-      "id": "6523b7a6d0fe803d",
+      "id": "521afd6d7b7d4d42",
       "isFolder": false,
       "layer": 0,
       "name": "Start Platform",
@@ -181,7 +181,7 @@
           "walkSpeed": 4.5
         }
       ],
-      "id": "c191bf10c2787eb1",
+      "id": "f86ce23644205033",
       "isFolder": false,
       "layer": 0,
       "name": "Player",
@@ -247,11 +247,11 @@
           "type": "BoxCollider"
         }
       ],
-      "id": "536d37962d445ded",
+      "id": "6602f4f951475180",
       "isFolder": false,
       "layer": 0,
       "name": "Body",
-      "parent": "c191bf10c2787eb1",
+      "parent": "f86ce23644205033",
       "position": [
         0.0,
         0.8999999761581421,
@@ -488,11 +488,11 @@
           "worldModel": ""
         }
       ],
-      "id": "10e053c5fbc37ca6",
+      "id": "b5e13ac6889d5edb",
       "isFolder": false,
       "layer": 0,
       "name": "Main Camera",
-      "parent": "c191bf10c2787eb1",
+      "parent": "f86ce23644205033",
       "position": [
         0.0,
         1.6200000047683716,
@@ -569,7 +569,7 @@
           "useGravity": true
         }
       ],
-      "id": "715e589fcb16b2d6",
+      "id": "0eff579dd9ffeb1e",
       "isFolder": false,
       "layer": 0,
       "name": "Cube",
@@ -650,7 +650,7 @@
           "useGravity": true
         }
       ],
-      "id": "c81de205bb97b5ee",
+      "id": "23a0afddc04d90f6",
       "isFolder": false,
       "layer": 0,
       "name": "Sphere",
@@ -688,7 +688,7 @@
           "useDefault": true
         }
       ],
-      "id": "8d25c784572f2a41",
+      "id": "4b17391f3a7ea9d7",
       "isFolder": false,
       "layer": 0,
       "name": "Game Menu",

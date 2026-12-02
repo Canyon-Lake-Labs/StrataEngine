@@ -20,7 +20,7 @@
           "type": "Light"
         }
       ],
-      "id": "ae477df56e71da8a",
+      "id": "6367ec6f2cf2aee6",
       "isFolder": false,
       "layer": 0,
       "name": "Sun",
@@ -57,7 +57,7 @@
           "type": "Camera"
         }
       ],
-      "id": "73392bf21a467a85",
+      "id": "c184bfcbdfc48d6c",
       "isFolder": false,
       "layer": 0,
       "name": "Main Camera",
@@ -142,7 +142,7 @@
           "useGravity": true
         }
       ],
-      "id": "5914fe77b8cff84d",
+      "id": "2625de1f8390293a",
       "isFolder": false,
       "layer": 0,
       "name": "Floor",
@@ -227,7 +227,7 @@
           "useGravity": true
         }
       ],
-      "id": "9318519e322d6211",
+      "id": "7cd09672c3058843",
       "isFolder": false,
       "layer": 0,
       "name": "Cube",
@@ -308,7 +308,7 @@
           "useGravity": true
         }
       ],
-      "id": "5a0995d3348f67b2",
+      "id": "4f2631b6f188b7dd",
       "isFolder": false,
       "layer": 0,
       "name": "Sphere",
@@ -379,7 +379,7 @@
           "type": "Script"
         }
       ],
-      "id": "20b674da55943ce6",
+      "id": "b6ab70b01be7307a",
       "isFolder": false,
       "layer": 0,
       "name": "Spinning Cube",
