@@ -20,7 +20,7 @@
           "type": "Light"
         }
       ],
-      "id": "e597291801770e86",
+      "id": "2bf8f86d4fcf4212",
       "isFolder": false,
       "layer": 0,
       "name": "Directional Light",
@@ -57,7 +57,7 @@
           "type": "Camera"
         }
       ],
-      "id": "5e1653e229665fe5",
+      "id": "643c37098e3e0852",
       "isFolder": false,
       "layer": 0,
       "name": "Main Camera",
@@ -142,7 +142,7 @@
           "useGravity": true
         }
       ],
-      "id": "22a627d03dc71954",
+      "id": "4d0bce9782a495fe",
       "isFolder": false,
       "layer": 0,
       "name": "Floor",

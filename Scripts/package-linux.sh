@@ -3,7 +3,7 @@
 # Package a portable Linux build from build-make/ (run after a successful build).
 set -eu
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
-OUT="$ROOT/dist/linux/StrataEngine-0.3.2"
+OUT="$ROOT/dist/linux/StrataEngine-0.3.3"
 rm -rf "$OUT"
 mkdir -p "$OUT"
 cp "$ROOT/build-make/StrataEditor" "$ROOT/build-make/StrataPlayer" "$ROOT/build-make/StrataHub" "$OUT/"
@@ -23,5 +23,5 @@ cd "$(dirname "$0")" || exit 1
 exec ./StrataHub "$@"
 SH
 chmod +x "$OUT/StrataEditor.sh" "$OUT/StrataHub.sh" "$OUT/StrataEditor" "$OUT/StrataHub" "$OUT/StrataPlayer"
-tar -C "$ROOT/dist/linux" -czf "$ROOT/dist/linux/StrataEngine-0.3.2-linux-x86_64.tar.gz" "StrataEngine-0.3.2"
-echo "Packaged: $ROOT/dist/linux/StrataEngine-0.3.2-linux-x86_64.tar.gz"
+tar -C "$ROOT/dist/linux" -czf "$ROOT/dist/linux/StrataEngine-0.3.3-linux-x86_64.tar.gz" "StrataEngine-0.3.3"
+echo "Packaged: $ROOT/dist/linux/StrataEngine-0.3.3-linux-x86_64.tar.gz"

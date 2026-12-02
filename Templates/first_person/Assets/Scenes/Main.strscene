@@ -20,7 +20,7 @@
           "type": "Light"
         }
       ],
-      "id": "c2e59ba7f0f10793",
+      "id": "5f1a74beeaba8824",
       "isFolder": false,
       "layer": 0,
       "name": "Sun",
@@ -105,7 +105,7 @@
           "useGravity": true
         }
       ],
-      "id": "970ca16d885287b2",
+      "id": "2a18e468a1912dfc",
       "isFolder": false,
       "layer": 0,
       "name": "Start Platform",
@@ -171,6 +171,7 @@
           "radius": 0.3499999940395355,
           "readInput": true,
           "respawnOnFall": true,
+          "showDebug": false,
           "skinWidth": 0.014999999664723873,
           "snapDistance": 0.30000001192092896,
           "sprintSpeed": 7.5,
@@ -180,7 +181,7 @@
           "walkSpeed": 4.5
         }
       ],
-      "id": "869473f44e0647df",
+      "id": "5cb478a7bad4c6e5",
       "isFolder": false,
       "layer": 0,
       "name": "Player",
@@ -246,11 +247,11 @@
           "type": "BoxCollider"
         }
       ],
-      "id": "5e1bc1f50dcb501d",
+      "id": "a224a90551191221",
       "isFolder": false,
       "layer": 0,
       "name": "Body",
-      "parent": "869473f44e0647df",
+      "parent": "5cb478a7bad4c6e5",
       "position": [
         0.0,
         0.8999999761581421,
@@ -487,11 +488,11 @@
           "worldModel": ""
         }
       ],
-      "id": "18658a19f62fc686",
+      "id": "c7c3187b2dbb3606",
       "isFolder": false,
       "layer": 0,
       "name": "Main Camera",
-      "parent": "869473f44e0647df",
+      "parent": "5cb478a7bad4c6e5",
       "position": [
         0.0,
         1.6200000047683716,
@@ -568,7 +569,7 @@
           "useGravity": true
         }
       ],
-      "id": "29e119a12bf35e78",
+      "id": "de13e316253e81b8",
       "isFolder": false,
       "layer": 0,
       "name": "Cube",
@@ -649,7 +650,7 @@
           "useGravity": true
         }
       ],
-      "id": "316dcd5918c833c7",
+      "id": "69341b70d67e836c",
       "isFolder": false,
       "layer": 0,
       "name": "Sphere",
@@ -687,7 +688,7 @@
           "useDefault": true
         }
       ],
-      "id": "ddfc0aac4f33e462",
+      "id": "be817ae93190a88a",
       "isFolder": false,
       "layer": 0,
       "name": "Game Menu",
