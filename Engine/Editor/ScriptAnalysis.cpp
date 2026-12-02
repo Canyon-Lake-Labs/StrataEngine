@@ -5,6 +5,7 @@
 #include "Editor/ScriptTools.h"
 #include <algorithm>
 #include <cctype>
+#include <cstdlib>
 #include <set>
 
 namespace strata {
