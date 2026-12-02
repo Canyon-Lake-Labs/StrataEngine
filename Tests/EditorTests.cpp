@@ -156,3 +156,19 @@ TEST(BuildLogSessionsNestAndTrackFailure) {
     b.Clear();
     CHECK(b.Title().empty());
 }
+
+#include "Editor/EditorActions.h"
+
+TEST(EditorActionsAreUniqueAndSearchable) {
+    const auto& t = EditorActions();
+    CHECK(t.size() > 15);
+    for (size_t i = 0; i < t.size(); ++i) {
+        CHECK(*t[i].id && *t[i].title && *t[i].category);
+        for (size_t j = i + 1; j < t.size(); ++j) CHECK(std::string(t[i].id) != std::string(t[j].id));
+    }
+    const EditorAction* save = FindEditorAction("file.save");
+    CHECK(save != nullptr);
+    CHECK(save && ActionMatches(*save, "SAVE") && ActionMatches(*save, "file") && ActionMatches(*save, ""));
+    CHECK(save && !ActionMatches(*save, "zzzz"));
+    CHECK(FindEditorAction("nope") == nullptr);
+}

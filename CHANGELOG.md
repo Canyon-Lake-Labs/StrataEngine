@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.4
+
+- Editor UI overhaul:
+  - Restructured menu bar (File, Edit, View, Project, GameObject, Component, Window, Help), Play/Pause/Stop, a Build button and a workspace selector in the toolbar.
+  - Ten workspace presets (General, Level Design, Scripting, Animation, Materials, Lighting, UI Design, Physics, Debugging, Multiplayer), saveable custom workspaces and Reset Layout. The active workspace is restored on start.
+  - Persistent preferences (theme, accent, UI scale, snapping, panel visibility) in a Preferences window; searchable Keyboard Shortcuts window.
+  - Notification toasts and history for warnings and errors.
+  - Dockable Console, Output, Profiler (per-phase CPU frame times) and Build Log panels. Export, Compile Game and Build & Run write to the Build Log.
+  - The command palette (Ctrl+Shift+P) also finds menu actions (Save, Undo, Play, Build, window toggles).
+
 ## 0.3.3
 
 - Player movement: new native `CharacterController` component driven by `CharacterMotor`, a kinematic capsule using collide-and-slide in substeps of at most 1/120 s.

@@ -5,7 +5,7 @@
     "output": "executable",
     "outputFolder": ""
   },
-  "engineVersion": "0.3.3",
+  "engineVersion": "0.3.4",
   "format": "strataproj",
   "name": "gdscript",
   "presentation": {

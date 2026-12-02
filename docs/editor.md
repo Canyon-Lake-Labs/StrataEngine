@@ -96,9 +96,17 @@ Tool shortcuts: `1` Move, `2` Rotate, `3` Scale, `B` Block, `Shift+E` Entity, `S
 
 **+ New / GameObject > New Folder** creates an empty organizational object (serialized `isFolder` flag) that is selected and ready to rename. Folders are shown distinctly in the Hierarchy. Drag objects in and out with the normal reparenting (world position is kept). Undo, delete and duplicate treat a folder like any object. A folder still has a transform, so moving it moves its children.
 
+## Workspaces, preferences and panels
+
+- **Window > Workspace** (or the toolbar combo) switches between ten presets: General, Level Design, Scripting, Animation, Materials, Lighting, UI Design, Physics, Debugging, Multiplayer. Save your own layout under a name; **Reset Layout** restores the active preset. The layout and active workspace persist between sessions.
+- **Window > Preferences** holds theme (dark, light, industrial), accent color, UI scale, snapping, tooltips and panel visibility, saved automatically.
+- **Help > Keyboard Shortcuts** lists every shortcut with a search box.
+- Warnings and errors appear as toast notifications; the history is in **Window > Notifications**.
+- Bottom panels, all dockable: Project Browser, Console, Output (filterable log), Profiler (CPU time per phase: runtime, viewport, panels, render) and Build Log (output of Export Standalone, Compile Game and Build & Run).
+
 ## Command palette
 
-`Ctrl+Shift+P` (or **View > Command Palette...**) opens a searchable list of console commands with descriptions. Type to filter, Up/Down + Enter or click to run, Escape closes. Commands that need arguments open the console with the name pre-typed and a hint instead of running.
+`Ctrl+Shift+P` (or **View > Command Palette...**) opens a searchable list of console commands and menu actions (Save Scene, Undo, Play, Build, window toggles, Reset Layout). Type to filter, Up/Down + Enter or click to run, Escape closes. Commands that need arguments open the console with the name pre-typed and a hint instead of running.
 
 ## Prefabs
 
@@ -120,7 +128,7 @@ Open a script by double-clicking it in the Project Browser or using **Edit Scrip
 
 ## Console
 
-Toggle with `~`. The console is a normal floating window: drag it by the title bar and resize it from any edge. It never docks. Ctrl+Shift+P opens the command palette. Scene Editor camera look captures the cursor only while RMB is held over the Viewport; releasing RMB restores it. Gameplay input is live only while the running Game View is hovered and focused, so editing panels do not fire the gun or move the player. Viewport Tools is brought above viewport content and clamped inside the viewport; the Scene/Game tabs stay pinned at the top of the viewport. Commands: help, clear, version, quit, status, scene_list, scene_load, scene_save, object_list, object_create, object_delete, show_fps, r_wireframe, r_vsync, editor_reload. Tab completes, Up/Down recalls history.
+Toggle with `~`. The console floats by default; drag it by the title bar, resize it from any edge, or dock it into the bottom panel. Ctrl+Shift+P opens the command palette. Scene Editor camera look captures the cursor only while RMB is held over the Viewport; releasing RMB restores it. Gameplay input is live only while the running Game View is hovered and focused, so editing panels do not fire the gun or move the player. Viewport Tools is brought above viewport content and clamped inside the viewport; the Scene/Game tabs stay pinned at the top of the viewport. Commands: help, clear, version, quit, status, scene_list, scene_load, scene_save, object_list, object_create, object_delete, show_fps, r_wireframe, r_vsync, editor_reload. Tab completes, Up/Down recalls history.
 
 ## Launch flags
 

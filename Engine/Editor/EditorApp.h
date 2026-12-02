@@ -229,6 +229,7 @@ public:
     void DrawConsole();                // EditorConsole.cpp
     void DrawCommandPalette();         // EditorConsole.cpp
     void OpenCommandPalette();
+    void RunAction(const std::string& id);   // palette menu actions (EditorConsole.cpp)
     void DrawProjectManager();         // EditorProjectManager.cpp
     void DrawMisc();                   // about / physics settings / stats
     void HandleShortcuts();

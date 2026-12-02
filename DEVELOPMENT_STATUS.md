@@ -1,9 +1,10 @@
-# Development Status — 0.3.3
+# Development Status — 0.3.4
 
 ## Working
 
 - Linux build, editor, Hub and standalone player.
-- `StrataTests`: **165 tests, 0 failed, 0 failed checks**.
+- **Editor UI (0.3.4):** 10 workspace presets plus custom workspaces, persistent preferences, Keyboard Shortcuts window, notification toasts/history, dockable Console/Output/Profiler/Build Log, and a command palette that also runs menu actions. The logic behind these is unit-tested; the windows themselves have not been click-tested on this display-less build machine.
+- `StrataTests`: **178 tests, 0 failed, 0 failed checks**.
 - **Character controller (0.3.3):**
   - Native `CharacterController` + `CharacterMotor`: capsule collide-and-slide in substeps of at most 1/120 s, with step-up, ground snap, slope limit, ceiling hits, coyote time, jump buffer, variable jump, air jumps and fall reset.
   - Six modes: First Person, Third Person, Top Down, Free Fly, Spectator, Custom.
@@ -67,7 +68,8 @@
 - Team Create is a file-sync server and client (`Tools/TeamCreate`). There is no in-editor presence, locking or conflict UI yet; the last write wins.
 - No audio output device was available here, so playback was not heard. The no-device path works.
 - GI/lightmap baking, HDR env maps, point shadows, volumetric fog, SSR, DOF, motion blur, decals and water remain roadmap items.
-- The editor still needs saved layouts, material/asset thumbnails, a fully searchable hierarchy, and broader UI click-testing.
+- The editor still needs material/asset thumbnails, a fully searchable hierarchy, and broader UI click-testing.
+- Bottom panels for Debugger, Asset Import and Animation Timeline do not exist yet. Output/Profiler/Build Log visibility is per-session (their docking position is saved). The Profiler shows CPU time only, not GPU time.
 - The Build menu, folder picker and Build & Run launch have not been clicked through in the UI. The export code and CLI were tested.
 - Scale gizmo and several interactive editor paths still need broader manual testing.
 - Physics is an original Box3D-inspired oriented-body solver, not a full Box3D port. It has no vehicles, cloth or multithreading.

@@ -1,5 +1,9 @@
 # Roadmap
 
+## 0.3.4
+
+- Editor UI: workspaces, preferences, shortcuts window, notifications, dockable bottom panels, searchable palette actions.
+
 ## 0.3.3
 
 - Native character controller (six modes) with a debug view; templates moved off Lua controllers; StrataPlayer console; Team Create sync server/client; weapon self-hit and beam drawing fixes; headless playable-scene tests.

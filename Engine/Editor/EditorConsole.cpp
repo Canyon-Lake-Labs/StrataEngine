@@ -3,6 +3,7 @@
 // Strata Engine - Canyon Lake Labs
 // Developer console: toggled with ~, real commands, history, autocomplete, filter.
 #include "Editor/EditorApp.h"
+#include "Editor/EditorActions.h"
 #include "Core/Log.h"
 #include <imgui.h>
 #include <misc/cpp/imgui_stdlib.h>
@@ -166,6 +167,37 @@ void EditorApp::ExecCommand(const std::string& line) {
     }
 }
 
+void EditorApp::RunAction(const std::string& id) {
+    bool editing = play == PlayState::Edit;
+    bool canBuild = inProject && editing;
+    auto need = [&](bool ok, const char* why) { if (!ok) STRATA_WARN("{}", why); return ok; };
+    if (id == "file.new_scene") { if (need(inProject && editing, "Open a project and stop play mode first")) NewScene(); }
+    else if (id == "file.save") { if (need(inProject && editing, "Open a project and stop play mode first")) SaveScene(); }
+    else if (id == "edit.undo") { if (need(editing, "Stop play mode to undo")) Undo(); }
+    else if (id == "edit.redo") { if (need(editing, "Stop play mode to redo")) Redo(); }
+    else if (id == "edit.duplicate") { if (need(editing, "Stop play mode to edit")) DuplicateSelection(); }
+    else if (id == "edit.delete") { if (need(editing, "Stop play mode to edit")) DeleteSelection(); }
+    else if (id == "edit.focus") FocusSelection();
+    else if (id == "play.play") { if (editing) Play(); }
+    else if (id == "play.pause") Pause();
+    else if (id == "play.stop") { if (!editing) Stop(); }
+    else if (id == "build.export") { if (need(canBuild, "Open a project and stop play mode first")) ExportStandaloneBuild(true); }
+    else if (id == "build.compile") { if (need(canBuild, "Open a project and stop play mode first")) CompileGameBuild(true); }
+    else if (id == "build.run") { if (need(canBuild, "Open a project and stop play mode first")) BuildAndRun(); }
+    else if (id == "window.hierarchy") showHierarchy = !showHierarchy;
+    else if (id == "window.inspector") showInspector = !showInspector;
+    else if (id == "window.browser") showBrowser = !showBrowser;
+    else if (id == "window.console") console.open = !console.open;
+    else if (id == "window.output") showOutput = !showOutput;
+    else if (id == "window.profiler") showProfiler = !showProfiler;
+    else if (id == "window.buildlog") showBuildLog = !showBuildLog;
+    else if (id == "window.notifications") showNotifications = !showNotifications;
+    else if (id == "window.preferences") showPreferences = true;
+    else if (id == "window.shortcuts") showShortcuts = true;
+    else if (id == "window.reset_layout") ApplyWorkspace(activeWorkspace);
+    else STRATA_WARN("Unknown action '{}'", id);
+}
+
 void EditorApp::DrawCommandPalette() {
     if (!palette.open) return;
     // Case-insensitive match on name or description; name prefix hits sort first.
@@ -174,12 +206,17 @@ void EditorApp::DrawCommandPalette() {
         return v;
     };
     std::string q = lower(palette.query);
-    std::vector<const CommandInfo*> hits;
+    // A hit is either a console command or a menu action (exactly one pointer is set).
+    struct Hit { const CommandInfo* cmd; const EditorAction* act; };
+    auto hitName = [](const Hit& h) { return std::string(h.cmd ? h.cmd->name : h.act->title); };
+    std::vector<Hit> hits;
+    for (const auto& a : EditorActions())
+        if (ActionMatches(a, palette.query)) hits.push_back({nullptr, &a});
     for (const auto& c : CommandTable())
         if (q.empty() || lower(c.name).find(q) != std::string::npos || lower(c.desc).find(q) != std::string::npos)
-            hits.push_back(&c);
-    std::stable_sort(hits.begin(), hits.end(), [&](const CommandInfo* a, const CommandInfo* b) {
-        return (lower(a->name).rfind(q, 0) == 0) > (lower(b->name).rfind(q, 0) == 0);
+            hits.push_back({&c, nullptr});
+    std::stable_sort(hits.begin(), hits.end(), [&](const Hit& a, const Hit& b) {
+        return (lower(hitName(a)).rfind(q, 0) == 0) > (lower(hitName(b)).rfind(q, 0) == 0);
     });
     if (hits.empty()) palette.selected = 0;
     else palette.selected = std::clamp(palette.selected, 0, (int)hits.size() - 1);
@@ -201,43 +238,48 @@ void EditorApp::DrawCommandPalette() {
 
     if (palette.focus) { ImGui::SetKeyboardFocusHere(); palette.focus = false; }
     ImGui::SetNextItemWidth(-1);
-    if (ImGui::InputTextWithHint("##palette_q", "Type a command...", &palette.query, ImGuiInputTextFlags_EnterReturnsTrue))
+    if (ImGui::InputTextWithHint("##palette_q", "Type a command or action...", &palette.query, ImGuiInputTextFlags_EnterReturnsTrue))
         run = true;
     if (ImGui::IsItemEdited()) palette.selected = 0;
     ImGui::Separator();
 
-    const CommandInfo* chosen = nullptr;
+    const Hit* chosen = nullptr;
     ImGui::BeginChild("##palette_list", {0, ImGui::GetTextLineHeightWithSpacing() * 10.0f});
     for (int i = 0; i < (int)hits.size(); ++i) {
-        const CommandInfo& c = *hits[i];
-        std::string label = std::string(c.name) + (c.args[0] ? std::string(" ") + c.args : "");
+        const Hit& h = hits[i];
+        std::string label = h.cmd ? std::string(h.cmd->name) + (h.cmd->args[0] ? std::string(" ") + h.cmd->args : "")
+                                  : std::string(h.act->title);
         ImGui::PushID(i);
-        if (ImGui::Selectable(label.c_str(), i == palette.selected)) { palette.selected = i; chosen = &c; }
+        if (ImGui::Selectable(label.c_str(), i == palette.selected)) { palette.selected = i; chosen = &h; }
         ImGui::SameLine(240);
-        ImGui::TextDisabled("%s", c.desc);
+        if (h.cmd) ImGui::TextDisabled("%s", h.cmd->desc);
+        else ImGui::TextDisabled("%s%s%s", h.act->category, h.act->keys[0] ? "  " : "", h.act->keys);
         if (move && i == palette.selected) ImGui::SetScrollHereY();
         ImGui::PopID();
     }
-    if (hits.empty()) ImGui::TextDisabled("No matching commands");
+    if (hits.empty()) ImGui::TextDisabled("No matching commands or actions");
     ImGui::EndChild();
     palette.hint.clear();
-    if (!hits.empty() && hits[palette.selected]->needsArgs)
-        palette.hint = std::string("Needs an argument: ") + hits[palette.selected]->name + " " +
-                       hits[palette.selected]->args + "  (Enter opens the console with it pre-typed)";
+    if (!hits.empty() && hits[palette.selected].cmd && hits[palette.selected].cmd->needsArgs)
+        palette.hint = std::string("Needs an argument: ") + hits[palette.selected].cmd->name + " " +
+                       hits[palette.selected].cmd->args + "  (Enter opens the console with it pre-typed)";
     if (!palette.hint.empty()) ImGui::TextColored({1.0f, 0.8f, 0.3f, 1.0f}, "%s", palette.hint.c_str());
-    if (run && !hits.empty()) chosen = hits[palette.selected];
+    if (run && !hits.empty()) chosen = &hits[palette.selected];
 
-    if (chosen) {
-        if (chosen->needsArgs) {
+    if (chosen && chosen->act) {
+        palette.open = false;
+        RunAction(chosen->act->id);
+    } else if (chosen) {
+        if (chosen->cmd->needsArgs) {
             // Needs an argument: hand over to the console with the name pre-typed.
             palette.open = false;
             console.open = true;
             console.focusInput = true;
-            console.input = std::string(chosen->name) + " ";
-            STRATA_INFO("{} {} - type the argument and press Enter", chosen->name, chosen->args);
+            console.input = std::string(chosen->cmd->name) + " ";
+            STRATA_INFO("{} {} - type the argument and press Enter", chosen->cmd->name, chosen->cmd->args);
         } else {
             palette.open = false;
-            ExecCommand(chosen->name);
+            ExecCommand(chosen->cmd->name);
         }
     }
     ImGui::End();
