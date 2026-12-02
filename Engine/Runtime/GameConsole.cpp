@@ -4,6 +4,7 @@
 #include "Runtime/GameConsole.h"
 #include "Core/Log.h"
 #include "Core/Time.h"
+#include "Physics/CharacterMotor.h"
 #include "Runtime/Runtime.h"
 #include <imgui.h>
 #include <misc/cpp/imgui_stdlib.h>
@@ -43,6 +44,7 @@ const Cmd kCmds[] = {
     {"map", "<scene path>", "Load a scene", true},
     {"restart", "", "Restart the current scene", false},
     {"cl_showfps", "[0|1]", "Show the FPS counter", false},
+    {"cl_showcontroller", "[0|1]", "Show the character controller debug view", false},
     {"quit", "", "Quit the game", false},
 };
 } // namespace
@@ -83,7 +85,9 @@ void GameConsole::Exec(Runtime& rt, Scene& scene, const std::string& line) {
         scene.settings.gravity.y = (float)atof(t[1].c_str());
     } else if (c == "setpos" && t.size() > 3) {
         if (GameObject* p = scene.Find("Player")) {
-            p->transform.position = Vec3((float)atof(t[1].c_str()), (float)atof(t[2].c_str()), (float)atof(t[3].c_str()));
+            Vec3 pos((float)atof(t[1].c_str()), (float)atof(t[2].c_str()), (float)atof(t[3].c_str()));
+            if (auto* cc = p->Get<CharacterController>()) CharacterMotor::Teleport(*cc, pos);
+            else p->transform.position = pos;
             if (auto* rb = p->Get<Rigidbody>()) rb->velocity = Vec3(0, 0, 0);
         } else Print("No object named Player");
     } else if (c == "getpos") {
@@ -103,6 +107,9 @@ void GameConsole::Exec(Runtime& rt, Scene& scene, const std::string& line) {
         m_restart = true;
     } else if (c == "cl_showfps") {
         m_showFps = Flag(t, m_showFps);
+    } else if (c == "cl_showcontroller") {
+        rt.SetControllerDebugAll(Flag(t, rt.ControllerDebugAll()));
+        Print(std::format("cl_showcontroller = {}", rt.ControllerDebugAll() ? 1 : 0));
     } else if (c == "quit") {
         rt.RequestQuit();
     } else {

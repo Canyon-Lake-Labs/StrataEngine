@@ -1,7 +1,77 @@
 {
-  "engineVersion": "0.3.0",
+  "build": {
+    "backend": "compiled",
+    "executableName": "",
+    "output": "executable",
+    "outputFolder": ""
+  },
+  "engineVersion": "0.3.2",
   "format": "strataproj",
   "name": "gdscript",
+  "presentation": {
+    "menu": {
+      "accentColor": "#E8742A",
+      "backgroundCamera": "",
+      "backgroundColor": "#080A0F",
+      "backgroundScene": "",
+      "chapters": [],
+      "credits": [],
+      "entries": [
+        {
+          "id": "continue",
+          "label": "",
+          "visible": true
+        },
+        {
+          "id": "new_game",
+          "label": "",
+          "visible": true
+        },
+        {
+          "id": "load_game",
+          "label": "",
+          "visible": true
+        },
+        {
+          "id": "chapters",
+          "label": "",
+          "visible": true
+        },
+        {
+          "id": "settings",
+          "label": "",
+          "visible": true
+        },
+        {
+          "id": "credits",
+          "label": "",
+          "visible": true
+        },
+        {
+          "id": "quit",
+          "label": "",
+          "visible": true
+        }
+      ],
+      "music": "",
+      "musicVolume": 0.6000000238418579,
+      "startWithMenu": true,
+      "subtitle": "",
+      "title": ""
+    },
+    "splash": {
+      "copyright": "Copyright (c) {year} Canyon Lake Labs",
+      "enabled": true,
+      "engineName": "STRATA ENGINE",
+      "fadeIn": 0.800000011920929,
+      "fadeOut": 0.800000011920929,
+      "hold": 1.600000023841858,
+      "skippable": true,
+      "tagline": "",
+      "year": "2026"
+    }
+  },
   "startScene": "Assets/Scenes/Main.strscene",
-  "version": 1
+  "version": 1,
+  "weaponsEnabled": true
 }

@@ -353,7 +353,7 @@ void CharacterMotor::Teleport(CharacterController& cc, const Vec3& position) {
     cc.accumulator = 0;
 }
 
-void CharacterMotor::ReadInput(CharacterController& cc, float /*dt*/) {
+void CharacterMotor::ReadInput(CharacterController& cc, float dt) {
     if (Input::GameplayBlocked()) {
         cc.moveInput = Vec2(); cc.verticalInput = 0;
         cc.sprintInput = cc.crouchInput = cc.jumpHeld = false;
@@ -367,6 +367,9 @@ void CharacterMotor::ReadInput(CharacterController& cc, float /*dt*/) {
     cc.jumpHeld = Input::IsKeyDown(Key::Space);
     if (!fly && Input::IsKeyPressed(Key::Space)) cc.RequestJump();
     cc.verticalInput = fly ? std::max(key(Key::Space), key(Key::E)) - std::max(key(Key::LeftControl), key(Key::Q)) : 0.0f;
+    constexpr float kKeyTurnRate = 120.0f;   // degrees per second for arrow-key look
+    cc.targetYaw += (key(Key::Left) - key(Key::Right)) * kKeyTurnRate * dt;
+    cc.targetPitch += (key(Key::Up) - key(Key::Down)) * kKeyTurnRate * 0.5f * dt;
     if (Input::IsMouseCaptured()) {
         Vec2 md = Input::MouseDelta();
         cc.targetYaw -= md.x * cc.mouseSensitivity;
@@ -575,8 +578,13 @@ void CharacterMotor::Update(Scene& scene, CharacterController& cc, float dt) {
     if (!cc.initialized) {
         cc.initialized = true;
         cc.lastPosition = pos;
+        cc.spawnPosition = pos;
         cc.yaw = cc.targetYaw = o->transform.euler.y;
         cc.pitch = cc.targetPitch = Clamp(0.0f, cc.minPitch, cc.maxPitch);
+    }
+    if (cc.respawnOnFall && pos.y < cc.fallResetY) {
+        Teleport(cc, cc.spawnPosition);
+        pos = cc.spawnPosition;
     }
     UpdateLook(cc, dt);
     cc.hitWall = cc.hitCeiling = cc.steppedUp = cc.snapped = false;

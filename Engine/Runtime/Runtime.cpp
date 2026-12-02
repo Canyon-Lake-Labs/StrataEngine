@@ -103,7 +103,10 @@ bool Runtime::Use() {
     if (!cam) return false;
     Ray r{cam->transform.WorldPosition(), SafeNormalize(cam->transform.Forward())};
     RaycastHit hit;
-    if (!m_physics.Raycast(*m_scene, r, 50.0f, hit) || !hit.object) return false;
+    const GameObject* self = nullptr;   // don't "use" the player's own body
+    for (GameObject* p = cam; p && !self; p = p->transform.parent)
+        if (p->Get<CharacterController>()) self = p;
+    if (!m_physics.Raycast(*m_scene, r, 50.0f, hit, self) || !hit.object) return false;
     for (GameObject* o = hit.object; o; o = o->transform.parent) {
         auto* io = o->Get<EntityIOComponent>();
         if (!io || !io->interactable || !io->enabled) continue;

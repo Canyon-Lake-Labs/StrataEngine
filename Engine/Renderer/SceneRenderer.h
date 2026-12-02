@@ -21,7 +21,7 @@ struct RenderSettings {
     bool grid = true;
     bool outline = false;     // optional inverted-hull selection outline (off by default; the lit shader draws a rim instead)
     bool sky = true;
-    bool overlays = false;    // queued debug lines (colliders, light gizmos); Viewport Tools toggle
+    bool overlays = false;    // editor gizmos (colliders, lights, cameras); Viewport Tools toggle
     bool bloom = true;
     bool fxaa = true;
     bool sharpen = false;     // optional clamped unsharp mask in post (4-tap)

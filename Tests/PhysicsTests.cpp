@@ -129,6 +129,27 @@ TEST(physics_raycast) {
     CHECK_NEAR(hit.distance, 4.5, 1e-4);
 }
 
+// The shooter's own body (and its children) can be skipped, so a ray cast from inside it
+// reaches what is in front.
+TEST(physics_raycast_ignore) {
+    Scene s;
+    s.settings.floorEnabled = false;
+    auto* body = s.CreatePrimitive("cube", "Shooter");
+    auto* arm = s.CreatePrimitive("cube", "Arm", body);
+    arm->transform.position = Vec3(0, 0, -0.8f);
+    auto* target = s.CreatePrimitive("cube", "Target");
+    target->transform.position = Vec3(0, 0, -6);
+    PhysicsWorld w;
+    RaycastHit hit;
+    Ray ray{Vec3(0, 0, 0), Vec3(0, 0, -1)};
+    CHECK(w.Raycast(s, ray, 100, hit));
+    CHECK(hit.object == body || hit.object == arm);
+    CHECK(w.Raycast(s, ray, 100, hit, body));
+    CHECK(hit.object == target);
+    CHECK_NEAR(hit.distance, 5.5, 1e-4);
+    CHECK(!w.Raycast(s, ray, 3, hit, body));
+}
+
 static GameObject* MakePlatform(Scene& s) {
     auto* plat = s.CreatePrimitive("cube", "Platform");
     plat->transform.scale = Vec3(4, 1, 4);   // top at y = 0.5, edge at x = 2

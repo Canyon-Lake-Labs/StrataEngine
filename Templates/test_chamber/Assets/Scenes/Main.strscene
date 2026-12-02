@@ -20,7 +20,7 @@
           "type": "Light"
         }
       ],
-      "id": "1a893084b1a513dc",
+      "id": "b0936251e7bbb830",
       "isFolder": false,
       "layer": 0,
       "name": "Sun",
@@ -261,7 +261,7 @@
           "worldModel": ""
         }
       ],
-      "id": "045301515ea266b7",
+      "id": "86e6e798cbb7e7b4",
       "isFolder": false,
       "layer": 0,
       "name": "Main Camera",
@@ -336,6 +336,7 @@
           "drag": 0.05000000074505806,
           "enabled": true,
           "friction": 0.4000000059604645,
+          "gravityScale": 1.0,
           "lockRotation": false,
           "mask": 4294967295,
           "mass": 0.0,
@@ -345,7 +346,7 @@
           "useGravity": true
         }
       ],
-      "id": "ecd110dc085403da",
+      "id": "467736f2c4771dda",
       "isFolder": false,
       "layer": 0,
       "name": "Floor",
@@ -420,6 +421,7 @@
           "drag": 0.05000000074505806,
           "enabled": true,
           "friction": 0.4000000059604645,
+          "gravityScale": 1.0,
           "lockRotation": false,
           "mask": 4294967295,
           "mass": 0.0,
@@ -429,7 +431,7 @@
           "useGravity": true
         }
       ],
-      "id": "127427dc5faf64e4",
+      "id": "f293f165c7d59b94",
       "isFolder": false,
       "layer": 0,
       "name": "Wall Back",
@@ -504,6 +506,7 @@
           "drag": 0.05000000074505806,
           "enabled": true,
           "friction": 0.4000000059604645,
+          "gravityScale": 1.0,
           "lockRotation": false,
           "mask": 4294967295,
           "mass": 0.0,
@@ -513,7 +516,7 @@
           "useGravity": true
         }
       ],
-      "id": "e3dc3b536665f084",
+      "id": "918ce3233b354ac5",
       "isFolder": false,
       "layer": 0,
       "name": "Wall Left",
@@ -588,6 +591,7 @@
           "drag": 0.05000000074505806,
           "enabled": true,
           "friction": 0.4000000059604645,
+          "gravityScale": 1.0,
           "lockRotation": false,
           "mask": 4294967295,
           "mass": 0.0,
@@ -597,7 +601,7 @@
           "useGravity": true
         }
       ],
-      "id": "a5a37b605b712f95",
+      "id": "4cf43f00afda07c6",
       "isFolder": false,
       "layer": 0,
       "name": "Wall Right",
@@ -638,7 +642,7 @@
           "type": "Light"
         }
       ],
-      "id": "d61592075964c832",
+      "id": "a1a2cd741c426bbd",
       "isFolder": false,
       "layer": 0,
       "name": "Warm Point Light",
@@ -679,7 +683,7 @@
           "type": "Light"
         }
       ],
-      "id": "fa52e2c910f4ec64",
+      "id": "123889d5ad558a3f",
       "isFolder": false,
       "layer": 0,
       "name": "Spot Light",
@@ -754,6 +758,7 @@
           "drag": 0.05000000074505806,
           "enabled": true,
           "friction": 0.4000000059604645,
+          "gravityScale": 1.0,
           "lockRotation": false,
           "mask": 4294967295,
           "mass": 0.0,
@@ -763,7 +768,7 @@
           "useGravity": true
         }
       ],
-      "id": "43c62453adb14d2e",
+      "id": "487fdf572915113e",
       "isFolder": false,
       "layer": 0,
       "name": "Pedestal",
@@ -834,7 +839,7 @@
           "type": "Script"
         }
       ],
-      "id": "c72b8477dfab9f09",
+      "id": "7a11affaa4980576",
       "isFolder": false,
       "layer": 0,
       "name": "Spinning Cube",
@@ -901,7 +906,7 @@
           "type": "Script"
         }
       ],
-      "id": "7f75eb29ba04d5a2",
+      "id": "224202f7f22cc68f",
       "isFolder": false,
       "layer": 0,
       "name": "Floating Orb",
@@ -972,6 +977,7 @@
           "drag": 0.05000000074505806,
           "enabled": true,
           "friction": 0.4000000059604645,
+          "gravityScale": 1.0,
           "lockRotation": false,
           "mask": 4294967295,
           "mass": 1.0,
@@ -986,7 +992,7 @@
           "type": "Script"
         }
       ],
-      "id": "8408cc19b207c843",
+      "id": "03ed8e2fbc8f74ea",
       "isFolder": false,
       "layer": 0,
       "name": "Player Ball",
@@ -1061,6 +1067,7 @@
           "drag": 0.05000000074505806,
           "enabled": true,
           "friction": 0.4000000059604645,
+          "gravityScale": 1.0,
           "lockRotation": false,
           "mask": 4294967295,
           "mass": 1.0,
@@ -1070,7 +1077,7 @@
           "useGravity": true
         }
       ],
-      "id": "a43cf09ce5df6b8b",
+      "id": "9e8c8864b0b087c3",
       "isFolder": false,
       "layer": 0,
       "name": "Crate 1",
@@ -1145,6 +1152,7 @@
           "drag": 0.05000000074505806,
           "enabled": true,
           "friction": 0.4000000059604645,
+          "gravityScale": 1.0,
           "lockRotation": false,
           "mask": 4294967295,
           "mass": 1.0,
@@ -1154,7 +1162,7 @@
           "useGravity": true
         }
       ],
-      "id": "07137bdd9e335cac",
+      "id": "edf81afea2f9fe47",
       "isFolder": false,
       "layer": 0,
       "name": "Crate 2",
@@ -1229,6 +1237,7 @@
           "drag": 0.05000000074505806,
           "enabled": true,
           "friction": 0.4000000059604645,
+          "gravityScale": 1.0,
           "lockRotation": false,
           "mask": 4294967295,
           "mass": 1.0,
@@ -1238,7 +1247,7 @@
           "useGravity": true
         }
       ],
-      "id": "dd3f27d44bb61405",
+      "id": "449dcad0a926f252",
       "isFolder": false,
       "layer": 0,
       "name": "Crate 3",
@@ -1313,6 +1322,7 @@
           "drag": 0.05000000074505806,
           "enabled": true,
           "friction": 0.4000000059604645,
+          "gravityScale": 1.0,
           "lockRotation": false,
           "mask": 4294967295,
           "mass": 1.0,
@@ -1322,7 +1332,7 @@
           "useGravity": true
         }
       ],
-      "id": "aec78826e889ebf1",
+      "id": "75fc4d3306d46f57",
       "isFolder": false,
       "layer": 0,
       "name": "Crate 4",
@@ -1397,6 +1407,7 @@
           "drag": 0.05000000074505806,
           "enabled": true,
           "friction": 0.4000000059604645,
+          "gravityScale": 1.0,
           "lockRotation": false,
           "mask": 4294967295,
           "mass": 1.0,
@@ -1406,7 +1417,7 @@
           "useGravity": true
         }
       ],
-      "id": "e62706d95bf45597",
+      "id": "2c854b8192999ded",
       "isFolder": false,
       "layer": 0,
       "name": "Crate 5",
@@ -1477,6 +1488,7 @@
           "drag": 0.05000000074505806,
           "enabled": true,
           "friction": 0.4000000059604645,
+          "gravityScale": 1.0,
           "lockRotation": false,
           "mask": 4294967295,
           "mass": 0.5,
@@ -1486,7 +1498,7 @@
           "useGravity": true
         }
       ],
-      "id": "70363af1bb135c7e",
+      "id": "a09000ee44e662c6",
       "isFolder": false,
       "layer": 0,
       "name": "Bouncer 1",
@@ -1557,6 +1569,7 @@
           "drag": 0.05000000074505806,
           "enabled": true,
           "friction": 0.4000000059604645,
+          "gravityScale": 1.0,
           "lockRotation": false,
           "mask": 4294967295,
           "mass": 0.5,
@@ -1566,7 +1579,7 @@
           "useGravity": true
         }
       ],
-      "id": "32db5c14f4ac7e0b",
+      "id": "19a02dc0b1f73d86",
       "isFolder": false,
       "layer": 0,
       "name": "Bouncer 2",
@@ -1637,6 +1650,7 @@
           "drag": 0.05000000074505806,
           "enabled": true,
           "friction": 0.4000000059604645,
+          "gravityScale": 1.0,
           "lockRotation": false,
           "mask": 4294967295,
           "mass": 0.5,
@@ -1646,7 +1660,7 @@
           "useGravity": true
         }
       ],
-      "id": "61e1bee9690ab111",
+      "id": "7ab01ca38e9d3ab6",
       "isFolder": false,
       "layer": 0,
       "name": "Bouncer 3",
@@ -1678,7 +1692,7 @@
           "type": "Script"
         }
       ],
-      "id": "bd553836a5b420e8",
+      "id": "ce5bbdcce70e2bd9",
       "isFolder": false,
       "layer": 0,
       "name": "Spawner",

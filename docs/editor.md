@@ -79,7 +79,7 @@ Tool shortcuts: `1` Move, `2` Rotate, `3` Scale, `B` Block, `Shift+E` Entity, `S
 ## Input focus and look capture
 - Gameplay input is active only while the Game View is hovered/focused and the window has focus. Otherwise Lua and weapons see no input; the Hammer camera and ImGui widgets are unaffected.
 - In the Scene Editor, holding RMB that started over the Viewport captures the cursor for mouse-look. It releases on RMB up, leaving the viewport, changing tabs, Stop, or window focus loss. The Game View and StrataPlayer do not capture on RMB.
-- The first-person template's WASD is view-relative: the body yaws with the view and the camera only pitches.
+- In the first-person template, WASD moves relative to the view. The `CharacterController` turns the body to the view yaw and places the camera at eye height with the view's pitch and yaw. Arrow keys also turn the view.
 
 ## Weapons and viewmodels
 - Weapon definitions live in project assets: `Assets/Weapons/*.strweapon` (JSON). A Weapon component's **Weapon Asset** field points at one; **Reload From Asset** reapplies it and **Save To Asset** writes it back. Scene values are only a cached fallback if the file is missing or invalid. The Asset Browser can create a weapon object or assign a weapon to the selection. Shared sources are in `Templates/Weapons`.

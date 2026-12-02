@@ -238,6 +238,8 @@ void EditorApp::DrawMenuBar() {
     if (ImGui::BeginMenu("Debug")) {
         ImGui::MenuItem("Wireframe", nullptr, &rs.wireframe);
         ImGui::MenuItem("Debug Overlays", nullptr, &rs.overlays);
+        bool ccDebug = runtime.ControllerDebugAll();
+        if (ImGui::MenuItem("Controller Debug (all)", nullptr, &ccDebug)) runtime.SetControllerDebugAll(ccDebug);
         ImGui::MenuItem("Selection Outline", nullptr, &rs.outline);
         bool vs = window.GetVSync();
         if (ImGui::MenuItem("VSync", nullptr, &vs)) window.SetVSync(vs);

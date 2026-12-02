@@ -1,5 +1,32 @@
 # Changelog
 
+## 0.3.3
+
+- Player movement: new native `CharacterController` component driven by `CharacterMotor`, a kinematic capsule using collide-and-slide in substeps of at most 1/120 s.
+  - Handles step-up, ground snapping, slope limits, ceiling hits, coyote time, jump buffering, variable jump height, air jumps and a fall reset to the spawn point.
+  - Modes: First Person, Third Person (collision-aware camera boom), Top Down, Free Fly, Spectator and Custom.
+  - Every tuning value is in the Inspector.
+- The First-Person and Third-Person templates use the native controller. The old Lua controllers (`fps_controller.lua`, `fps_camera.lua`, `third_person_camera.lua`) were removed.
+- Arrow keys turn the camera (120°/s) as well as the mouse.
+- Controller debug view:
+  - Draws the capsule (green on the ground, yellow in the air), the ground probe, contacts, the ground normal, the wish direction and the velocity.
+  - Shows a readout of velocity, grounded state, slope, wall/ceiling/step/snap flags, input, and frame and physics timing.
+  - Turn it on per object with the Inspector's **Show Debug**, for every controller with **Debug > Controller Debug (all)**, or with `cl_showcontroller` in the console.
+- StrataPlayer console (`` ` `` key):
+  - Commands: `help`, `sv_cheats`, `noclip`, `noclip_speed`, `god`, `notarget`, `timescale`, `gravity`, `setpos`, `getpos`, `ent_list`, `ent_find`, `map`, `restart`, `cl_showfps`, `cl_showcontroller`, `quit`.
+  - Cheat commands need `sv_cheats 1`.
+  - `setpos` teleports the controller and resets its velocity and ground state.
+- Editor console: `asset_list [filter]` and `asset_unused`.
+- Weapons: a project setting (`weaponsEnabled`) turns weapons, the viewmodel and the crosshair off, and **Remove All Weapons From Scene** clears weapons from the open scene.
+- Team Create (experimental):
+  - `Tools/TeamCreate/server.mjs` serves a project folder through a token-protected loopback HTTP API, meant to run behind a tunnel.
+  - `sync.mjs` pulls the project and keeps edits in sync both ways.
+- Fixed weapon and use raycasts hitting the shooter's own body. `PhysicsWorld::Raycast` now takes an object to ignore.
+- Fixed weapon beams not drawing in the editor Game View and in StrataPlayer: queued lines were discarded unless editor overlays were on.
+- 165 tests passing, including:
+  - 20 movement scenarios (stairs, ramps, slopes, corners, jumps near walls, doorways and more) at 20, 30, 144 and 240 fps.
+  - A test that plays the shipped first- and third-person template scenes through `Runtime` with injected key presses at 30, 60 and 144 fps.
+
 ## 0.3.2
 
 - Strata Hub: new Engines tab lists every published release, downloads and installs any version side by side, and can uninstall them.

@@ -121,12 +121,14 @@ void PhysicsWorld::Update(Scene& scene, float dt) {
     m_stats.steps = steps;
 }
 
-bool PhysicsWorld::Raycast(const Scene& scene, const Ray& ray, float maxDist, RaycastHit& hit) const {
+bool PhysicsWorld::Raycast(const Scene& scene, const Ray& ray, float maxDist, RaycastHit& hit,
+                           const GameObject* ignore) const {
     bool any = false;
     float best = maxDist;
     for (auto& up : scene.Objects()) {
         GameObject* o = up.get();
         if (!o->ActiveInHierarchy() || !HasCollider(*o)) continue;
+        if (ignore && (o == ignore || o->IsDescendantOf(ignore))) continue;
         float t = 0;
         auto* mc = o->Get<MeshCollider>();
         Mesh* mesh = mc ? AssetManager::Get().GetMesh(mc->meshPath) : nullptr;

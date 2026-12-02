@@ -338,6 +338,78 @@ TEST(char_frame_rate_independent) {
     CHECK_NEAR(r.Pos().y, 0, 1e-3);
 }
 
+// 20b. The geometry cases hold at low and high frame rates, not only at 60 fps.
+TEST(char_geometry_low_high_fps) {
+    for (float fps : {20.0f, 30.0f, 144.0f, 240.0f}) {
+        {   // stairs up then down
+            Rig r;
+            for (int i = 0; i < 8; ++i) {
+                float top = 0.25f * (i + 1);
+                r.Box(Vec3(0, top * 0.5f, -2 - 0.4f * i - 0.2f), Vec3(3, top, 0.4f));
+            }
+            r.Box(Vec3(0, 1.0f, -2 - 3.2f - 10), Vec3(3, 2.0f, 20));
+            r.cc->moveInput = Vec2(0, 1);
+            r.Run(2.5f, fps);
+            CHECK_NEAR(r.Pos().y, 2.0, 0.01);
+            r.cc->moveInput = Vec2(0, -1);
+            r.Run(3.5f, fps);
+            CHECK_NEAR(r.Pos().y, 0, 0.01);
+            CHECK(r.Pos().z > 0.0f);
+        }
+        {   // walkable slope up, steep slope blocked
+            Rig up(Vec3(), true, -90.0f);
+            Ramp(up, 30.0f);
+            up.cc->moveInput = Vec2(0, 1);
+            up.Run(2.0f, fps);
+            CHECK(up.cc->grounded);
+            CHECK(up.Pos().x > 6.0f);
+            Rig steep(Vec3(), true, -90.0f);
+            Ramp(steep, 60.0f);
+            steep.cc->moveInput = Vec2(0, 1);
+            steep.Run(3.0f, fps);
+            CHECK(steep.Pos().y < 0.45f);
+        }
+        {   // slope down stays glued
+            Rig r(Vec3(10.0f, RampY(30.0f, 10.0f) + 0.06f, 0), true, 90.0f);
+            Ramp(r, 30.0f);
+            r.Run(0.2f, fps);
+            r.cc->moveInput = Vec2(0, 1);
+            int air = 0;
+            r.Run(1.5f, fps, [&] { if (!r.cc->grounded) ++air; });
+            CHECK(air == 0);
+        }
+        {   // inside corner: settles, no penetration
+            Rig r;
+            r.Box(Vec3(0, 1.5f, -3), Vec3(20, 3, 0.2f));
+            r.Box(Vec3(3, 1.5f, 0), Vec3(0.2f, 3, 20));
+            r.cc->moveInput = Vec2(1, 1);
+            r.Run(2.5f, fps);
+            CHECK(r.Pos().x < 2.9f - r.cc->radius + 0.01f);
+            CHECK(r.Pos().z > -2.9f + r.cc->radius - 0.01f);
+        }
+        {   // jump against a wall reaches full height
+            Rig r;
+            r.Box(Vec3(0, 2.5f, -1), Vec3(10, 5, 0.2f));
+            r.cc->moveInput = Vec2(0, 1);
+            r.Run(0.5f, fps);
+            r.cc->RequestJump();
+            r.cc->jumpHeld = true;
+            float top = 0;
+            r.Run(1.5f, fps, [&] { top = std::max(top, r.Pos().y); });
+            CHECK_NEAR(top, r.cc->jumpHeight, 0.04);
+            CHECK(r.cc->grounded);
+        }
+        {   // doorway passes
+            Rig r(Vec3(0.2f, 0, 0));
+            r.Box(Vec3(-0.45f - 2.5f, 1.5f, -3), Vec3(5, 3, 0.3f));
+            r.Box(Vec3(0.45f + 2.5f, 1.5f, -3), Vec3(5, 3, 0.3f));
+            r.cc->moveInput = Vec2(0, 1);
+            r.Run(3.0f, fps);
+            CHECK(r.Pos().z < -5.0f);
+        }
+    }
+}
+
 // 21. Repeated jumps: every hop reaches the same height and the character never sinks.
 TEST(char_repeated_jumps) {
     Rig r;
@@ -607,4 +679,156 @@ TEST(char_cameras) {
     cp = cam->transform.WorldPosition();
     CHECK(cp.z < 2.4f - 0.15f);
     CHECK(cp.z > 1.0f);
+}
+
+// 34. Falling below fallResetY teleports back to the play-start position with no velocity.
+TEST(char_fall_reset) {
+    Rig r(Vec3(2, 0, 3), false);
+    r.cc->fallResetY = -5.0f;
+    r.Run(1.0f);   // free fall from y=0 crosses -5 at ~1 s
+    float lowest = 0;
+    r.Run(1.5f, 60.0f, [&] { lowest = std::min(lowest, r.Pos().y); });
+    CHECK(lowest > -5.0f - 1.0f);   // never falls far past the reset line
+    r.cc->respawnOnFall = false;
+    r.Run(2.0f);
+    CHECK(r.Pos().y < -10.0f);
+    r.cc->respawnOnFall = true;
+    r.Run(1.0f / 60.0f);
+    CHECK_NEAR(r.Pos().x, 2, 1e-3);
+    CHECK_NEAR(r.Pos().z, 3, 1e-3);
+    CHECK(r.Pos().y > -1.0f);
+}
+
+// The debug and fall-reset fields survive a scene save/load.
+TEST(char_debug_fields_roundtrip) {
+    Rig a;
+    a.cc->showDebug = true;
+    a.cc->respawnOnFall = false;
+    a.cc->fallResetY = -12.5f;
+    Scene b;
+    CHECK(b.FromJson(a.s.ToJson()));
+    auto* p = b.Find("Player");
+    auto* cc = p ? p->Get<CharacterController>() : nullptr;
+    CHECK(cc && cc->showDebug && !cc->respawnOnFall);
+    CHECK(cc && std::fabs(cc->fallResetY + 12.5f) < 1e-5f);
+    Rig d;
+    CHECK(!d.cc->showDebug);
+}
+
+#include "Core/FileSystem.h"
+
+// The first and third person templates drive the player with the native controller,
+// not a Lua movement script.
+TEST(char_templates_use_native_controller) {
+    int checked = 0;
+    for (const char* base : {"Templates", "../Templates", "../../Templates"}) {
+        for (const char* t : {"first_person", "third_person"}) {
+            fs::Path scene = fs::Path(base) / t / "Assets/Scenes/Main.strscene";
+            if (!fs::Exists(scene)) continue;
+            Scene s;
+            std::string err;
+            CHECK(s.Load(scene.string(), &err));
+            int controllers = 0;
+            for (auto& o : s.Objects()) {
+                if (auto* cc = o->Get<CharacterController>()) {
+                    ++controllers;
+                    CHECK(cc->readInput);
+                    CHECK(cc->mode == (std::string(t) == "first_person" ? CharacterMode::FirstPerson
+                                                                         : CharacterMode::ThirdPerson));
+                    if (auto* sc = o->Get<ScriptComponent>())
+                        CHECK(sc->scriptPath.find("controller") == std::string::npos);
+                }
+            }
+            CHECK(controllers == 1);
+            ++checked;
+        }
+        if (checked) break;
+    }
+    CHECK(checked == 2);   // templates must be reachable from the test working directory
+}
+
+#include "Platform/Input.h"
+#include "Runtime/Runtime.h"
+
+namespace {
+// Key events as the window callback delivers them (1 = GLFW_PRESS, 0 = GLFW_RELEASE).
+void Press(Key k) { Input::OnKey((int)k, 0, 1, 0); }
+void Release(Key k) { Input::OnKey((int)k, 0, 0, 0); }
+} // namespace
+
+// Plays each shipped template the way StrataPlayer does: scene file -> Runtime::Start ->
+// Runtime::Update every frame, with keys fed through Input's window callbacks. Closes the
+// start menu, stands, walks and jumps at a low, normal and high frame rate.
+TEST(char_template_scenes_playable) {
+    int played = 0;
+    for (const char* base : {"Templates", "../Templates", "../../Templates"}) {
+        for (const char* t : {"first_person", "third_person"}) {
+            fs::Path path = fs::Path(base) / t / "Assets/Scenes/Main.strscene";
+            if (!fs::Exists(path)) continue;
+            for (int fps : {30, 60, 144}) {
+                Scene s;
+                CHECK(s.Load(path.string()));
+                GameObject* p = s.Find("Player");
+                auto* cc = p ? p->Get<CharacterController>() : nullptr;
+                CHECK(cc != nullptr);
+                if (!cc) continue;
+                Input::Reset();
+                Input::SetGameplayBlocked(false);
+                Runtime rt;
+                rt.Start(s);
+                const float dt = 1.0f / fps;
+                float lowest = 1e9f, highest = -1e9f;
+                auto run = [&](float seconds) {
+                    int n = std::max(1, (int)std::lround(seconds * fps));
+                    for (int i = 0; i < n; ++i) {
+                        rt.Update(dt);
+                        Input::EndFrame();
+                        float y = CharacterMotor::Feet(*cc).y;
+                        lowest = std::min(lowest, y);
+                        highest = std::max(highest, y);
+                    }
+                };
+                if (rt.MenuOpen()) {
+                    Press(Key::Escape);
+                    run(dt);
+                    Release(Key::Escape);
+                }
+                CHECK(!rt.MenuOpen());
+
+                run(0.5f);   // stand still
+                Vec3 start = CharacterMotor::Feet(*cc);
+                CHECK(cc->grounded);
+                CHECK_NEAR(start.y, 0.0f, 0.02f);
+
+                Press(Key::W);
+                run(0.7f);
+                Release(Key::W);
+                run(0.5f);
+                Vec3 walked = CharacterMotor::Feet(*cc);
+                float dx = walked.x - start.x, dz = walked.z - start.z;
+                float dist = std::sqrt(dx * dx + dz * dz);
+                CHECK(dist > 2.0f && dist < 4.0f);   // 4.5 m/s for 0.7 s, plus accel/decel
+                if (std::string(t) == "first_person") CHECK(dz < -2.0f);   // yaw 0 faces -Z
+                CHECK(cc->grounded);
+                CHECK(Length(cc->velocity) < 0.05f);
+                CHECK_NEAR(walked.y, 0.0f, 0.02f);
+
+                highest = -1e9f;
+                Press(Key::Space);
+                run(0.6f);   // hold through the rise for a full-height jump
+                Release(Key::Space);
+                run(1.4f);
+                CHECK_NEAR(highest, cc->jumpHeight, 0.08f);
+                CHECK(cc->grounded);
+                CHECK_NEAR(CharacterMotor::Feet(*cc).y, 0.0f, 0.02f);
+                CHECK(lowest > -0.05f);   // never sank into the platform
+
+                rt.Stop();
+                Input::Reset();
+                ++played;
+            }
+        }
+        if (played) break;
+    }
+    CHECK(played == 6);
 }

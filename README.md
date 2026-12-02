@@ -4,7 +4,7 @@
 
 Strata Engine is a native C++20 game engine and editor from Canyon Lake Labs. It uses OpenGL 3.3, GLFW, Dear ImGui, Lua 5.4, OpenAL and a Box3D-inspired custom rigid-body solver.
 
-Version 0.3.0 is the current release. [Development status](DEVELOPMENT_STATUS.md) lists what works and what still needs work.
+Version 0.3.3 is the current release. [Development status](DEVELOPMENT_STATUS.md) lists what works and what still needs work.
 
 ## Screenshots
 
@@ -53,6 +53,10 @@ Templates: Empty, Basic 3D, First-Person Prototype, Third-Person Prototype, and 
 ## Player presentation
 
 For projects, StrataPlayer shows an optional splash and a main menu (Continue, New Game, Load Game, Chapters, Settings, Credits, Quit) over a live scene. Esc pauses and F5 quicksaves into `<project>/Saves/*.strsave`. Everything is configured by the optional `presentation` block in the project file; see [Runtime](docs/runtime.md#player-presentation). The editor does not show the splash or menu. The main menu, New Game and pause overlay were click-tested on Linux; see [Test results](docs/verification.md).
+
+## Player movement
+
+The First-Person and Third-Person templates use the native `CharacterController`, a capsule with stairs, slopes, coyote time, jump buffering and six camera modes. Turn on its debug view with **Show Debug** in the Inspector, **Debug > Controller Debug (all)**, or `cl_showcontroller` in the StrataPlayer console (`` ` ``). See [Runtime](docs/runtime.md#character-controller).
 
 ## Editor highlights
 

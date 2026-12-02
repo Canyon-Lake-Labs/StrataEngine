@@ -8,8 +8,7 @@ function init(self)
 end
 
 function update(self, dt)
-  -- Match the camera/view yaw and keep the body upright. The camera is a child of
-  -- the player, so forward() is the authoritative world view direction.
+  -- Keep the body upright and turn it to face the camera's view direction.
   local yawDeg = select(2, self:getRotation())
   local fx, fy, fz = 0, 0, 0
   if camera then fx, fy, fz = camera:forward() end

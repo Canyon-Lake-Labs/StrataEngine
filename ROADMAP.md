@@ -1,5 +1,13 @@
 # Roadmap
 
+## 0.3.3
+
+- Native character controller (six modes) with a debug view; templates moved off Lua controllers; StrataPlayer console; Team Create sync server/client; weapon self-hit and beam drawing fixes; headless playable-scene tests.
+
+## 0.3.1 – 0.3.2
+
+- Mesh colliders, joints, CCD, glTF/GLB import, particles, transform animation, grid navigation, Compile Game, Hub engine versions.
+
 ## 0.3.0
 
 - Real ring-drag rotation gizmo with snapping and undo/redo; spot-light shadow maps, soft PCF, configurable shadow resolution and real render-quality presets; standalone splash and main menu, save/load/pause/settings/credits in StrataPlayer; player pointer capture and legacy-menu suppression.
@@ -20,9 +28,11 @@ Renderer, scenes, assets, physics, Lua, audio, docking editor, Play/Pause/Stop, 
 - Finish Windows packaging and test the Windows runtime.
 - Native Windows file dialogs.
 - More gizmo testing and snapping edge cases.
-- Done since 0.3.0: Lua timers/HUD/save variables, interaction (use key).
-- Prefabs, animation, skeletal meshes, PBR materials.
+- Done since 0.3.0: Lua timers/HUD/save variables, interaction (use key), glTF/GLB static meshes, native character controller.
+- Character controller next steps: moving-platform velocity inheritance, crouch capsule resize with head-clearance check, ladders/swimming volumes.
+- Team Create in the editor: presence, object locks and conflict prompts on top of the existing sync server.
+- Prefab overrides, skeletal meshes and skinned animation.
 - Script hot reload and a script debugger.
 - UI tests and a CI build matrix.
-- FBX/glTF/GLB importers, thumbnails, and reimport settings.
+- FBX importer, thumbnails, and reimport settings.
 - Brush/CSG editing.

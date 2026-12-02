@@ -597,7 +597,7 @@ void SceneRenderer::Render(Scene& scene, const Camera& cam, Framebuffer& target,
     }
 
     glDisable(GL_CULL_FACE);
-    if (rs.overlays) FlushLines(cam); else m_lines.clear();
+    FlushLines(cam);   // callers queue only what they want shown (gizmos obey rs.overlays)
     glEnable(GL_CULL_FACE);
 
     // SSAO sees the world only. Alpha is then cleared so the viewmodel pass

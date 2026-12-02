@@ -8,12 +8,51 @@ Direct lighting uses PBR/GGX with inverse-square light attenuation and softened 
 MeshRenderer `doubleSided` (default false) disables backface culling for that object's lit and shadow draws; the lit shader already flips the normal on back faces. Collision is unaffected. The selection rim is editor-only: the player and viewmodel pass render with `uSelection=0`.
 
 ## Physics
-Strata's solver is an original C++20, Box3D-inspired rigid-body simulation. It uses oriented boxes and spheres, SAT box manifolds with up to four contact points, sequential normal and two-axis friction impulses, restitution, warm starting, quaternion integration and per-island sleeping. Dynamic bodies use box/sphere inertia tensors; static bodies participate in contacts. Mesh colliders use mesh bounds for simulation and mesh triangles for raycasts.
+Strata's solver is an original C++20, Box3D-inspired rigid-body simulation. It uses oriented boxes and spheres, SAT box manifolds with up to four contact points, sequential normal and two-axis friction impulses, restitution, warm starting, quaternion integration and per-island sleeping. Dynamic bodies use box/sphere inertia tensors; static bodies participate in contacts. Static mesh colliders use a triangle BVH, dynamic ones a convex hull. Joints (ball, hinge with optional angle limits, fixed) and a swept test for fast bodies are included.
 
-Limits: this is not a full Box3D port. It has no continuous collision detection, joints, motors, vehicle/tire model, cloth, height-field contacts, multithreading, SIMD, large-world coordinates or full convex-hull support. Flat four-point face manifolds are reduced to a support centroid to keep stacks stable; edge/overhang contacts retain torque so boxes tip naturally. `lockRotation` keeps characters upright. The floor is a static plane contact.
+Limits: this is not a full Box3D port. It has no motors, vehicle/tire model, cloth, height-field contacts, multithreading, SIMD or large-world coordinates. Flat four-point face manifolds are reduced to a support centroid to keep stacks stable; edge/overhang contacts retain torque so boxes tip naturally. `lockRotation` keeps characters upright. The floor is a static plane contact.
 
-## First-person template
-The generated player Rigidbody sets `lockRotation`; `fps_controller.lua` derives the body yaw from the camera's world forward and moves W/S/A/D in that view basis (W is always view-forward), while `fps_camera.lua` applies local pitch only. Gameplay input is blocked while the Game View is not hovered or the window is unfocused, so clicking the editor UI cannot fire or move the player.
+## Character controller
+`CharacterController` is a kinematic capsule (origin at the feet) moved by `CharacterMotor` with collide-and-slide in fixed substeps of at most 1/120 s, so movement is frame-rate independent. It handles walking, sprinting, crouch speed, acceleration/friction, air control, slope limits, step-up onto stairs, ground snapping on the way down, coyote time, jump buffering, variable jump height, optional air jumps and a fall reset back to the spawn point. Modes: First Person, Third Person (collision-aware boom), Top Down, Free Fly, Spectator (no collision) and Custom (motor runs, camera is left to scripts). The controller ignores its own child colliders, and weapon/use raycasts skip the shooter's body.
+
+Every tuning value is editable in the Inspector. Input: WASD move, mouse or arrow keys look, Space jump, Shift sprint, Ctrl crouch, and E/Q (or Space/Ctrl) rise/fall in the fly modes. Gameplay input is blocked while the Game View is not hovered or the window is unfocused, so clicking editor UI cannot fire or move the player.
+
+The first-person and third-person templates use this controller; the Player object holds the controller and a child body mesh, and the controller drives "Main Camera".
+
+### Debug view
+The debug view draws the following in the world:
+
+- the capsule (green on the ground, yellow in the air)
+- the last ground probe (cyan when it hit)
+- contact points with their normals
+- the ground normal (blue)
+- the input direction (white)
+- the velocity (orange, 0.25 m per m/s)
+
+A text readout in the top-left shows:
+
+- speed, plus horizontal and vertical velocity, and the measured speed
+- grounded state and the object underneath
+- ground normal and slope angle
+- wall/ceiling/step/snap flags and the contact count
+- held inputs and look angles
+- frame time and physics substep time
+
+Ways to turn it on:
+
+- **Show Debug** on the component in the Inspector (saved with the scene)
+- **Debug > Controller Debug (all)** in the editor, for every controller
+- `cl_showcontroller [0|1]` in the StrataPlayer console, for every controller
+
+It draws only during play.
+
+## Console
+In StrataPlayer, `` ` `` opens the console. `help` lists every command.
+
+- **Always available:** `getpos`, `restart`, `cl_showfps`, `cl_showcontroller`, `echo`, `clear`, `quit`.
+- **Need `sv_cheats 1`:** `noclip`, `noclip_speed`, `god`, `notarget`, `timescale`, `gravity`, `setpos <x> <y> <z>`, `ent_list`, `ent_find`, `map <scene>`.
+
+`setpos` teleports the player's controller and clears its velocity and ground state. `god` and `notarget` set the script variables `cheat_god` and `cheat_notarget` for game scripts to read.
 
 ## Weapons
 Weapon stats are loaded from `.strweapon` project assets at scene start (`Assets/Weapons/`), and the templates create those files. The component keeps cached values as a fallback for old scenes or missing assets; the procedural viewmodel meshes remain as a fallback visual.

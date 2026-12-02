@@ -511,6 +511,9 @@ void EditorApp::DrawInspector() {
                 const char* modes[] = {"First Person", "Third Person", "Top Down", "Free Fly", "Spectator", "Custom (script)"};
                 if (ImGui::Combo("Mode", &mode, modes, IM_ARRAYSIZE(modes))) { cc->mode = (CharacterMode)mode; ed = true; }
                 ed |= ImGui::Checkbox("Read Player Input", &cc->readInput);
+                ImGui::SameLine();
+                ed |= ImGui::Checkbox("Show Debug", &cc->showDebug);
+                if (ImGui::IsItemHovered()) ImGui::SetTooltip("In play: draw the capsule, ground probe, contacts and velocity, and show a readout");
                 if (ImGui::TreeNodeEx("Movement", ImGuiTreeNodeFlags_DefaultOpen)) {
                     ed |= ImGui::DragFloat("Walk Speed", &cc->walkSpeed, 0.05f, 0, 50);
                     ed |= ImGui::DragFloat("Sprint Speed", &cc->sprintSpeed, 0.05f, 0, 80);
@@ -537,6 +540,9 @@ void EditorApp::DrawInspector() {
                     ed |= ImGui::SliderFloat("Max Slope", &cc->maxSlope, 0, 89, "%.0f deg");
                     ed |= ImGui::DragFloat("Step Height", &cc->stepHeight, 0.01f, 0, 2);
                     ed |= ImGui::DragFloat("Snap Distance", &cc->snapDistance, 0.01f, 0, 2);
+                    ed |= ImGui::DragFloat("Skin Width", &cc->skinWidth, 0.001f, 0.001f, 0.1f, "%.3f");
+                    ed |= ImGui::Checkbox("Respawn On Fall", &cc->respawnOnFall);
+                    if (cc->respawnOnFall) ed |= ImGui::DragFloat("Fall Reset Y", &cc->fallResetY, 0.5f, -10000, 10000);
                     ed |= ImGui::DragFloat("Radius", &cc->radius, 0.01f, 0.05f, 5);
                     ed |= ImGui::DragFloat("Height", &cc->height, 0.01f, 0.1f, 10);
                     cc->height = std::max(cc->height, cc->radius * 2.0f);

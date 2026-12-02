@@ -20,7 +20,7 @@
           "type": "Light"
         }
       ],
-      "id": "2f9c0dd3be6c6e95",
+      "id": "f9f9dfc8b91c30f5",
       "isFolder": false,
       "layer": 0,
       "name": "Sun",
@@ -53,6 +53,7 @@
             0.3799999952316284
           ],
           "castShadows": true,
+          "doubleSided": false,
           "emissive": [
             0.0,
             0.0,
@@ -94,6 +95,7 @@
           "drag": 0.05000000074505806,
           "enabled": true,
           "friction": 0.4000000059604645,
+          "gravityScale": 1.0,
           "lockRotation": false,
           "mask": 4294967295,
           "mass": 0.0,
@@ -103,7 +105,7 @@
           "useGravity": true
         }
       ],
-      "id": "9ea767683e8f9221",
+      "id": "ebc8288141b6cfb0",
       "isFolder": false,
       "layer": 0,
       "name": "Start Platform",
@@ -130,66 +132,62 @@
       "active": true,
       "components": [
         {
-          "albedo": [
-            0.20000000298023224,
-            0.6499999761581421,
-            0.8999999761581421
-          ],
-          "castShadows": true,
-          "emissive": [
+          "acceleration": 60.0,
+          "airAcceleration": 12.0,
+          "airFriction": 0.10000000149011612,
+          "camera": "",
+          "cameraOffset": [
             0.0,
-            0.0,
-            0.0
+            0.4000000059604645,
+            4.0
           ],
-          "enabled": true,
-          "mesh": "builtin:sphere",
-          "metallic": 0.0,
-          "receiveShadows": true,
-          "roughness": 0.6000000238418579,
-          "shininess": 32.0,
-          "specular": 0.30000001192092896,
-          "texture": "",
-          "type": "MeshRenderer",
-          "uvScale": 1.0
-        },
-        {
           "center": [
             0.0,
-            0.0,
+            0.8999999761581421,
             0.0
           ],
+          "collisionMask": 4294967295,
+          "coyoteTime": 0.11999999731779099,
+          "crouchSpeed": 2.200000047683716,
+          "deceleration": 50.0,
           "enabled": true,
-          "radius": 0.5,
-          "trigger": false,
-          "type": "SphereCollider"
-        },
-        {
-          "angularDrag": 0.15000000596046448,
-          "angularVelocity": [
-            0.0,
-            0.0,
-            0.0
-          ],
-          "drag": 0.05000000074505806,
-          "enabled": true,
-          "friction": 0.4000000059604645,
-          "lockRotation": false,
-          "mask": 4294967295,
-          "mass": 1.0,
-          "restitution": 0.30000001192092896,
-          "static": false,
-          "type": "Rigidbody",
-          "useGravity": true
+          "eyeHeight": 1.6200000047683716,
+          "fallResetY": -12.0,
+          "flySpeed": 10.0,
+          "gravity": 22.0,
+          "groundFriction": 8.0,
+          "height": 1.7999999523162842,
+          "jumpBuffer": 0.11999999731779099,
+          "jumpCut": 0.5,
+          "jumpHeight": 1.2000000476837158,
+          "lookSmoothing": 0.0,
+          "maxAirJumps": 0,
+          "maxFallSpeed": 40.0,
+          "maxPitch": 85.0,
+          "maxSlope": 50.0,
+          "minPitch": -85.0,
+          "mode": "ThirdPerson",
+          "mouseSensitivity": 0.11999999731779099,
+          "radius": 0.3499999940395355,
+          "readInput": true,
+          "respawnOnFall": true,
+          "skinWidth": 0.014999999664723873,
+          "snapDistance": 0.30000001192092896,
+          "sprintSpeed": 7.5,
+          "stepHeight": 0.3499999940395355,
+          "topDownHeight": 14.0,
+          "type": "CharacterController",
+          "walkSpeed": 4.5
         }
       ],
-      "id": "48b7246a875c21cb",
+      "id": "e9e0ea9d915fa208",
       "isFolder": false,
       "layer": 0,
       "name": "Player",
       "parent": "",
       "position": [
         0.0,
-        0.699999988079071,
+        0.0,
         0.0
       ],
       "rotation": [
@@ -209,6 +207,138 @@
       "active": true,
       "components": [
         {
+          "albedo": [
+            0.20000000298023224,
+            0.6499999761581421,
+            0.8999999761581421
+          ],
+          "castShadows": true,
+          "doubleSided": false,
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "enabled": true,
+          "mesh": "builtin:cylinder",
+          "metallic": 0.0,
+          "receiveShadows": true,
+          "roughness": 0.6000000238418579,
+          "shininess": 32.0,
+          "specular": 0.30000001192092896,
+          "texture": "",
+          "type": "MeshRenderer",
+          "uvScale": 1.0
+        },
+        {
+          "center": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "enabled": true,
+          "size": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "trigger": false,
+          "type": "BoxCollider"
+        }
+      ],
+      "id": "cacac364527ed26e",
+      "isFolder": false,
+      "layer": 0,
+      "name": "Body",
+      "parent": "e9e0ea9d915fa208",
+      "position": [
+        0.0,
+        0.8999999761581421,
+        0.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        0.699999988079071,
+        1.7999999523162842,
+        0.699999988079071
+      ],
+      "visgroups": [],
+      "visible": true
+    },
+    {
+      "active": true,
+      "components": [
+        {
+          "albedo": [
+            0.949999988079071,
+            0.8500000238418579,
+            0.30000001192092896
+          ],
+          "castShadows": true,
+          "doubleSided": false,
+          "emissive": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "enabled": true,
+          "mesh": "builtin:cube",
+          "metallic": 0.0,
+          "receiveShadows": true,
+          "roughness": 0.6000000238418579,
+          "shininess": 32.0,
+          "specular": 0.30000001192092896,
+          "texture": "",
+          "type": "MeshRenderer",
+          "uvScale": 1.0
+        },
+        {
+          "center": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "enabled": true,
+          "size": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "trigger": false,
+          "type": "BoxCollider"
+        }
+      ],
+      "id": "02d4bb02ce2a950d",
+      "isFolder": false,
+      "layer": 0,
+      "name": "Facing",
+      "parent": "e9e0ea9d915fa208",
+      "position": [
+        0.0,
+        1.5,
+        -0.4000000059604645
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        0.20000000298023224,
+        0.20000000298023224,
+        0.20000000298023224
+      ],
+      "visgroups": [],
+      "visible": true
+    },
+    {
+      "active": true,
+      "components": [
+        {
           "enabled": true,
           "far": 500.0,
           "fov": 60.0,
@@ -217,25 +347,20 @@
           "orthographic": false,
           "primary": true,
           "type": "Camera"
-        },
-        {
-          "enabled": true,
-          "script": "Assets/Scripts/third_person_camera.lua",
-          "type": "Script"
         }
       ],
-      "id": "02be6875b46f4127",
+      "id": "8d6e987a95aea415",
       "isFolder": false,
       "layer": 0,
       "name": "Main Camera",
       "parent": "",
       "position": [
         0.0,
-        3.700000047683716,
-        7.0
+        2.0,
+        4.0
       ],
       "rotation": [
-        -16.0,
+        0.0,
         0.0,
         0.0
       ],

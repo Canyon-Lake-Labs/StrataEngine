@@ -492,6 +492,8 @@ public:
     float stepHeight = 0.35f;
     float snapDistance = 0.3f;
     float skinWidth = 0.015f;
+    bool respawnOnFall = true;      // teleport back to the start position below fallResetY
+    float fallResetY = -50.0f;
 
     // Capsule.
     float radius = 0.35f;
@@ -504,10 +506,14 @@ public:
     float minPitch = -85.0f;
     float maxPitch = 85.0f;
     float lookSmoothing = 0.0f;     // seconds; 0 = raw
-    float eyeHeight = 1.62f;        // camera height above the origin (first person)
+    float eyeHeight = 1.62f;        // camera height above the capsule's feet (first person)
     Vec3 cameraOffset = Vec3(0.0f, 0.4f, 4.0f);   // third person: (right, up, back)
     float topDownHeight = 14.0f;
     std::string cameraName;         // camera to drive; empty = first Camera child, else primary camera
+
+    // Debug: draw the capsule, ground probe, contacts and velocity, and show a readout
+    // in play (also for every controller with the cl_showcontroller console command).
+    bool showDebug = false;
 
     // Runtime state (not serialized).
     Vec3 velocity;
@@ -537,6 +543,7 @@ public:
     Vec3 actualVelocity;            // measured position change / frame time
     Vec3 lastPosition;
     Vec3 probeStart, probeEnd;      // last ground probe (debug draw)
+    Vec3 spawnPosition;             // world position when play started (fall reset target)
 
     void RequestJump() { timeSinceJumpPressed = 0; }
     void ResetRuntime();

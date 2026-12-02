@@ -20,6 +20,7 @@ public:
     void Draw(Runtime& rt, Scene& scene);
     void Exec(Runtime& rt, Scene& scene, const std::string& line);
     bool ConsumeRestart() { bool r = m_restart; m_restart = false; return r; }
+    bool ShowFps() const { return m_showFps; }
     void Print(const std::string& s) { m_lines.push_back(s); m_scroll = true; }
 
 private:

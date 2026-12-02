@@ -7,6 +7,7 @@
 #include "Core/Log.h"
 #include "Assets/AssetManager.h"
 #include "Renderer/Mesh.h"
+#include "Runtime/ControllerDebug.h"
 #include "Runtime/MenuUI.h"
 #include <imgui.h>
 #include <algorithm>
@@ -341,10 +342,6 @@ void EditorApp::DrawViewport() {
     }
 
     RenderSettings r = rs;
-    // The block preview and orthographic construction grid need the line pass even when
-    // the user turned debug overlays off; collider/light gizmos still obey rs.overlays.
-    r.overlays = rs.overlays || g_block.active;
-    if (sceneMode && viewMode != 0) r.overlays = true;
     if (sceneMode && viewMode != 0) {
         // The perspective renderer still uses one grid plane. Orthographic
         // Hammer-style views get an explicit construction grid on their plane.
@@ -377,7 +374,7 @@ void EditorApp::DrawViewport() {
         }
     }
     if (gameView) {
-        r.grid = false; r.outline = false; r.overlays = false;
+        r.grid = false; r.outline = false;
         Mesh* vmMesh = nullptr;
         Mat4 vmModel;
         Material vmMaterial;
@@ -392,6 +389,7 @@ void EditorApp::DrawViewport() {
     } else {
         renderer.ClearViewModel();
     }
+    if (playing) ControllerDebug::QueueLines(scene, renderer, runtime.ControllerDebugAll());
     renderer.Render(scene, camera, viewFbo, r);
     Framebuffer::BindDefault(window.FramebufferWidth(), window.FramebufferHeight());
 
@@ -677,6 +675,9 @@ void EditorApp::DrawViewport() {
         std::snprintf(buf, sizeof buf, "%.0f fps  %d draws", fps, renderer.DrawCalls());
         dl->AddText(ImVec2(origin.x + 8, origin.y + 6), IM_COL32(255, 255, 255, 220), buf);
     }
+    if (gameView && playing && !runtime.MenuOpen())
+        ControllerDebug::DrawReadout(scene, dl, origin.x + 8, origin.y + (showFps ? 26.0f : 8.0f), io.DeltaTime,
+                                     runtime.ControllerDebugAll());
     if (gameView && !fullscreenGame)
         dl->AddRect(origin, ImVec2(origin.x + w, origin.y + h), IM_COL32(255, 180, 60, 200), 0, 0, 3.0f);
 

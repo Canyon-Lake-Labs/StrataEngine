@@ -15,6 +15,17 @@ namespace strata {
 
 namespace {
 float Rand01() { return (float)std::rand() / (float)RAND_MAX; }
+
+// The body carrying the weapon (nearest ancestor-or-self with a character controller,
+// else with a rigidbody). Weapon rays skip it so a camera inside the player's own
+// collider does not shoot the player.
+const GameObject* ShooterBody(const GameObject* o) {
+    for (const GameObject* p = o; p; p = p->transform.parent)
+        if (p->Get<CharacterController>()) return p;
+    for (const GameObject* p = o; p; p = p->transform.parent)
+        if (p->Get<Rigidbody>()) return p;
+    return nullptr;
+}
 }
 
 Camera WeaponSystem::PlayerCamera(Scene& scene) const {
@@ -285,7 +296,7 @@ void WeaponSystem::Fire(Scene& scene, PhysicsWorld& physics, GameObject* obj, We
         Ray ray(cam.position, dir);
         RaycastHit hit;
         Vec3 end = ray.At(w.range);
-        if (physics.Raycast(scene, ray, w.range, hit) && hit.object) {
+        if (physics.Raycast(scene, ray, w.range, hit, ShooterBody(obj)) && hit.object) {
             end = hit.point;
             if (auto* rb = hit.object->Get<Rigidbody>(); rb && !rb->isStatic) {
                 float invMass = 1.0f / std::max(0.05f, rb->mass);
@@ -317,7 +328,7 @@ void WeaponSystem::UpdatePhysicsGun(Scene& scene, PhysicsWorld& physics, GameObj
     if (Input::IsMousePressed(MouseButton::Left) && !w.grabbing) {
         Ray ray(cam.position, forward);
         RaycastHit hit;
-        if (physics.Raycast(scene, ray, w.grabDistance, hit) && hit.object) {
+        if (physics.Raycast(scene, ray, w.grabDistance, hit, ShooterBody(obj)) && hit.object) {
             if (auto* rb = hit.object->Get<Rigidbody>(); rb && !rb->isStatic) {
                 w.grabbed = hit.object->id;
                 w.grabbing = true;
@@ -358,7 +369,7 @@ void WeaponSystem::UpdatePhysicsGun(Scene& scene, PhysicsWorld& physics, GameObj
         } else {
             Ray ray(cam.position, forward);
             RaycastHit hit;
-            if (physics.Raycast(scene, ray, w.grabDistance, hit) && hit.object) {
+            if (physics.Raycast(scene, ray, w.grabDistance, hit, ShooterBody(obj)) && hit.object) {
                 if (auto* rb = hit.object->Get<Rigidbody>(); rb && !rb->isStatic)
                     rb->velocity += forward * (w.throwImpulse / std::max(0.05f, rb->mass));
                 m_beams.push_back({muzzle, hit.point, w.beamColor, 0.08f});

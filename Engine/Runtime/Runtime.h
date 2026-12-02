@@ -59,6 +59,11 @@ public:
     Cheats& GetCheats() { return m_cheats; }
     void SetNoclip(bool on);
 
+    // Character controller debug view for every controller, not only those with
+    // showDebug (console: cl_showcontroller; editor: Debug > Controller Debug (all)).
+    bool ControllerDebugAll() const { return m_controllerDebugAll; }
+    void SetControllerDebugAll(bool on) { m_controllerDebugAll = on; }
+
     // Use key: fire "OnUse" on the interactable object under the crosshair.
     bool Use();
 
@@ -91,6 +96,7 @@ private:
     bool m_quitRequested = false;
     bool m_paused = false;
     Cheats m_cheats;
+    bool m_controllerDebugAll = false;
     bool m_noclipApplied = false;
     bool m_savedGravity = true;
     uint32_t m_savedMask = 0xFFFFFFFFu;

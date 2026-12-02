@@ -63,7 +63,9 @@ public:
     // Exactly one fixed step (also used by tests).
     void Step(Scene& scene, float fixedDt);
 
-    bool Raycast(const Scene& scene, const Ray& ray, float maxDist, RaycastHit& hit) const;
+    // `ignore` (optional) skips that object and its descendants, e.g. the shooter's own body.
+    bool Raycast(const Scene& scene, const Ray& ray, float maxDist, RaycastHit& hit,
+                 const GameObject* ignore = nullptr) const;
 
     const PhysicsStats& Stats() const { return m_stats; }
 

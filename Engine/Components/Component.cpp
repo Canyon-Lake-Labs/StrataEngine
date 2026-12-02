@@ -623,11 +623,13 @@ Json CharacterController::ToJson() const {
                 {"coyoteTime", coyoteTime}, {"jumpBuffer", jumpBuffer}, {"jumpCut", jumpCutMultiplier},
                 {"maxAirJumps", maxAirJumps}, {"maxSlope", maxSlope}, {"stepHeight", stepHeight},
                 {"snapDistance", snapDistance}, {"skinWidth", skinWidth},
+                {"respawnOnFall", respawnOnFall}, {"fallResetY", fallResetY},
                 {"radius", radius}, {"height", height}, {"center", strata::ToJson(center)},
                 {"collisionMask", collisionMask}, {"mouseSensitivity", mouseSensitivity},
                 {"minPitch", minPitch}, {"maxPitch", maxPitch}, {"lookSmoothing", lookSmoothing},
                 {"eyeHeight", eyeHeight}, {"cameraOffset", strata::ToJson(cameraOffset)},
-                {"topDownHeight", topDownHeight}, {"camera", cameraName}};
+                {"topDownHeight", topDownHeight}, {"camera", cameraName},
+                {"showDebug", showDebug}};
 }
 
 void CharacterController::FromJson(const Json& j) {
@@ -656,6 +658,8 @@ void CharacterController::FromJson(const Json& j) {
     stepHeight = Clamp(GetOr(j, "stepHeight", 0.35f), 0.0f, 2.0f);
     snapDistance = Clamp(GetOr(j, "snapDistance", 0.3f), 0.0f, 2.0f);
     skinWidth = Clamp(GetOr(j, "skinWidth", 0.015f), 0.001f, 0.1f);
+    respawnOnFall = GetOr(j, "respawnOnFall", true);
+    fallResetY = GetOr(j, "fallResetY", -50.0f);
     radius = Clamp(GetOr(j, "radius", 0.35f), 0.05f, 5.0f);
     height = std::max(radius * 2.0f, GetOr(j, "height", 1.8f));
     center = GetVec3(j, "center", Vec3(0, height * 0.5f, 0));
@@ -668,6 +672,7 @@ void CharacterController::FromJson(const Json& j) {
     cameraOffset = GetVec3(j, "cameraOffset", Vec3(0.0f, 0.4f, 4.0f));
     topDownHeight = std::max(1.0f, GetOr(j, "topDownHeight", 14.0f));
     cameraName = GetOr(j, "camera", std::string());
+    showDebug = GetOr(j, "showDebug", false);
 }
 
 void CharacterController::ResetRuntime() {
@@ -678,7 +683,7 @@ void CharacterController::ResetRuntime() {
     inputDir = Vec3(); moveInput = Vec2(); sprintInput = crouchInput = jumpHeld = false; verticalInput = 0;
     timeSinceGrounded = fresh.timeSinceGrounded; timeSinceJumpPressed = fresh.timeSinceJumpPressed;
     airJumpsUsed = 0; jumping = false; initialized = false; accumulator = 0; lastStepDt = 0; lastSubsteps = 0;
-    actualVelocity = lastPosition = probeStart = probeEnd = Vec3();
+    actualVelocity = lastPosition = probeStart = probeEnd = spawnPosition = Vec3();
 }
 
 std::unique_ptr<Component> CharacterController::Clone() const {

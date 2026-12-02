@@ -14,6 +14,7 @@
 #include "Renderer/Camera.h"
 #include "Renderer/Framebuffer.h"
 #include "Renderer/SceneRenderer.h"
+#include "Runtime/ControllerDebug.h"
 #include "Runtime/MenuUI.h"
 #include "Runtime/PlayerShell.h"
 #include "Runtime/GameConsole.h"
@@ -282,9 +283,11 @@ int main(int argc, char** argv) {
                     renderer.SetViewModel(vmMesh, vmModel, vmMaterial, vmFov);
                 else
                     renderer.ClearViewModel();
-                if (inGame)
+                if (inGame) {
                     for (const auto& beam : runtime.Weapons().Beams())
                         renderer.AddLine(beam.a, beam.b, beam.color);
+                    ControllerDebug::QueueLines(scene, renderer, runtime.ControllerDebugAll());
+                }
                 renderer.Render(scene, cam, fbo, rs);
                 // Present: blit the scene framebuffer to the window.
                 glBindFramebuffer(GL_READ_FRAMEBUFFER, fbo.Handle());
@@ -339,6 +342,9 @@ int main(int argc, char** argv) {
             }
         }
         if (inGame && !shell.Active()) {
+            // Background list, so the console and menus draw over the readout.
+            ControllerDebug::DrawReadout(scene, ImGui::GetBackgroundDrawList(), 8.0f, console.ShowFps() ? 40.0f : 8.0f,
+                                         Time::UnscaledDeltaTime(), runtime.ControllerDebugAll());
             console.Draw(runtime, scene);
             if (console.ConsumeRestart()) { runtime.Stop(); runtime.Start(scene); }
         }
