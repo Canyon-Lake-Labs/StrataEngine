@@ -299,7 +299,7 @@ void EditorApp::DrawMisc() {
 }
 
 bool EditorApp::HasUnsavedChanges() const {
-    return sceneModified || editDirty || scriptEditorDirty;
+    return sceneModified || editDirty || AnyScriptDirty();
 }
 
 void EditorApp::DrawClosePrompt() {
@@ -318,14 +318,7 @@ void EditorApp::DrawClosePrompt() {
     if (ImGui::Button((std::string("Save and ") + leave).c_str(), ImVec2(140, 0))) {
         bool ok = true;
         if (sceneModified || editDirty) ok = SaveScene();
-        if (ok && scriptEditorDirty) {
-            if (!scriptEditorPath.empty() && fs::WriteText(scriptEditorPath, scriptEditorText)) {
-                scriptEditorDirty = false;
-            } else {
-                ok = false;
-                STRATA_ERROR("Could not save script '{}'", scriptEditorPath);
-            }
-        }
+        if (ok && AnyScriptDirty()) ok = SaveAllScripts();
         if (ok) {
             closeConfirm = false;
             closeConfirmed = true;
@@ -593,6 +586,7 @@ int EditorApp::Run(int argc, char** argv) {
         if (quit) {   // File > Exit / Discard / Save: return to the project menu instead of ending the loop
             if (inProject) {
                 sceneModified = editDirty = scriptEditorDirty = false;
+                scriptUI.tabs.clear(); scriptUI.active = -1;
                 CloseProject();
             }
             quit = false;

@@ -126,6 +126,19 @@ Create **GameObject > Game Menu**. The component can use the **Strata Default Me
 
 Open a script by double-clicking it in the Project Browser or using **Edit Script** in the Inspector. **Assets > New GDScript...** and **New Lua Script...** create a starter file. The script editor can save, reload, and check the GDScript-to-Lua translation.
 
+Features (0.3.5):
+
+- Tabs for several scripts, line numbers, Lua syntax highlighting (engine API names get their own colour), and find / replace with case and whole-word options.
+- Autocomplete (Ctrl+Space, and as you type) for keywords, snippets, words already in the file, and the engine API: `Input.`, `Scene.`, `Events.` and so on, plus `obj:` methods. Snippets and script templates are built in.
+- Error and warning highlighting: syntax errors come from the Lua compiler, warnings from a lint pass (unbalanced blocks, accidental globals). A Problems list jumps to the line.
+- Go to definition, find references, and Format Document (re-indents by block depth).
+- Breakpoints (click the gutter), a watch list, and a Debug panel showing locals at the stop.
+- Fold markers jump between a block's start and end. They are navigation only: the text is not collapsed, because the ImGui text widget cannot hide lines.
+
+**Debugger behaviour.** Lua cannot be blocked from inside its line hook, so a breakpoint hit is recorded and the editor pauses play at the end of that frame. Locals and watches show the values captured at the hit. Breakpoints use 1-based line numbers.
+
+**Hot reload.** Saving a script while the game is playing or paused reloads it in every object that uses it. The new code runs in the object's live environment: functions are replaced, and variables that already hold data keep their current values. Local variables captured by a replaced function start over. If the new file has a syntax error, the old code keeps running and the error is shown. Nothing reloads in Edit mode.
+
 ## Console
 
 Toggle with `~`. The console floats by default; drag it by the title bar, resize it from any edge, or dock it into the bottom panel. Ctrl+Shift+P opens the command palette. Scene Editor camera look captures the cursor only while RMB is held over the Viewport; releasing RMB restores it. Gameplay input is live only while the running Game View is hovered and focused, so editing panels do not fire the gun or move the player. Viewport Tools is brought above viewport content and clamped inside the viewport; the Scene/Game tabs stay pinned at the top of the viewport. Commands: help, clear, version, quit, status, scene_list, scene_load, scene_save, object_list, object_create, object_delete, show_fps, r_wireframe, r_vsync, editor_reload. Tab completes, Up/Down recalls history.

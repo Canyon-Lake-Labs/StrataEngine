@@ -1,5 +1,10 @@
 # Roadmap
 
+## 0.3.5
+
+- Script editor, debugger and hot reload; `Events` bus.
+- Next: a loadable C module interface (see docs/scripting.md), UI and networking script APIs, true text folding.
+
 ## 0.3.4
 
 - Editor UI: workspaces, preferences, shortcuts window, notifications, dockable bottom panels, searchable palette actions.

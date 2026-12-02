@@ -9,6 +9,7 @@
 #include "Editor/EditorBuildLog.h"
 #include "Editor/EditorNotifications.h"
 #include "Editor/EditorProfiler.h"
+#include "Editor/ScriptEditorState.h"
 #include "Map/Fgd.h"
 #include "Platform/Window.h"
 #include "Renderer/Camera.h"
@@ -118,6 +119,7 @@ public:
     std::string scriptEditorText;
     std::string scriptEditorStatus;
     bool scriptEditorDirty = false;
+    ScriptEditorState scriptUI;
     ConsoleState console;
     // Workspaces (EditorWorkspaceUI.cpp): presets rebuild the dock layout, custom ones are ini files.
     std::string activeWorkspace = "General";
@@ -225,6 +227,8 @@ public:
     void DrawInspector();              // EditorInspector.cpp
     void DrawBrowser();                // EditorBrowser.cpp
     void DrawScriptEditor();           // EditorScriptEditor.cpp
+    bool AnyScriptDirty() const;
+    bool SaveAllScripts();
     void OpenScriptEditor(const fs::Path& path);
     void DrawConsole();                // EditorConsole.cpp
     void DrawCommandPalette();         // EditorConsole.cpp

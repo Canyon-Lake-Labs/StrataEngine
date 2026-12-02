@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.3.5
+
+- Script editor:
+  - Tabs, line numbers, Lua syntax highlighting, find/replace, autocomplete with snippets and templates, go to definition, find references, Format Document.
+  - Error highlighting from the Lua compiler and warning highlighting from a lint pass, with a Problems list.
+  - Breakpoints, watch expressions and a locals view. Play pauses at the end of the frame where a breakpoint was hit.
+  - Fold markers for block navigation (the text itself is not collapsed).
+- Hot reload: saving a script during play replaces its functions in running objects and keeps their data. A syntax error leaves the old code running.
+- New `Events` script API (`Events.on`, `Events.off`, `Events.emit`). The script catalog now lists `Events` and `logError`.
+- Notes on C++ extension modules are in `docs/scripting.md` (design only, not implemented).
+- Fixed: the GDScript Rebuild check read an empty diagnostics list.
+
 ## 0.3.4
 
 - Editor UI overhaul:

@@ -10,6 +10,7 @@
 #include "AI/Navigation.h"
 
 struct lua_State;
+struct lua_Debug;
 
 namespace strata {
 
@@ -47,6 +48,10 @@ public:
     void OnCollision(GameObject* a, GameObject* b);
     void Stop(Scene* scene);   // releases environments and resets the Lua state
 
+    // Hot reload: replaces the functions of every running instance of `scriptPath`; data is kept.
+    // Returns the number of objects updated (0 on a syntax error, which leaves the old code running).
+    int ReloadScript(const std::string& scriptPath);
+
     // Runs a snippet in the global environment (console `lua` command / tests).
     bool RunString(const std::string& code, std::string* error = nullptr);
 
@@ -76,6 +81,17 @@ public:
     float HudWidth() const { return m_hudW; }
     float HudHeight() const { return m_hudH; }
 
+    // Debugger: line breakpoints keyed by project-relative script path (1-based lines).
+    // A hit records a snapshot and raises BreakHit(); the host pauses the simulation after the frame.
+    struct BreakHit {
+        std::string script; int line = 0;
+        std::vector<std::pair<std::string, std::string>> locals;
+        std::vector<std::pair<std::string, std::string>> watches;
+    };
+    void SetBreakpoints(const std::vector<std::pair<std::string, int>>& bps);
+    void SetWatches(const std::vector<std::string>& exprs) { m_watches = exprs; }
+    bool TakeBreakHit(BreakHit& out);
+
     int ErrorCount() const { return m_errors; }
     Scene* CurrentScene() const { return m_scene; }
     PhysicsWorld* Physics() const { return m_physics; }
@@ -85,6 +101,16 @@ private:
     void Reset();
     bool LoadScript(GameObject& obj);
     void CallHook(GameObject& obj, const char* fn, int extraArgs, GameObject* other, float dt);
+
+    void InstallHook();
+public:
+    void OnLine(lua_Debug* ar);
+private:
+
+    std::vector<std::pair<std::string, int>> m_breaks;
+    std::vector<std::string> m_watches;
+    bool m_hasHit = false;
+    BreakHit m_hit;
 
     lua_State* L = nullptr;
     Scene* m_scene = nullptr;

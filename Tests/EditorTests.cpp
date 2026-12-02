@@ -172,3 +172,184 @@ TEST(EditorActionsAreUniqueAndSearchable) {
     CHECK(save && !ActionMatches(*save, "zzzz"));
     CHECK(FindEditorAction("nope") == nullptr);
 }
+
+#include "Editor/ScriptTools.h"
+
+TEST(LuaTokenizerClassifiesTokens) {
+    std::string s = "local x = 12 -- hi\nprint(\"a--b\") --[[ long\ncomment ]] Input.keyDown";
+    auto t = TokenizeLua(s);
+    auto kind = [&](const char* w) { for (auto& k : t) if (s.compare(k.start, k.len, w) == 0) return k.kind; return TokKind::Punct; };
+    CHECK(kind("local") == TokKind::Keyword);
+    CHECK(kind("x") == TokKind::Ident);
+    CHECK(kind("12") == TokKind::Number);
+    CHECK(kind("print") == TokKind::Api);
+    CHECK(kind("\"a--b\"") == TokKind::String);
+    CHECK(kind("Input") == TokKind::Api);
+    int comments = 0; for (auto& k : t) if (k.kind == TokKind::Comment) ++comments;
+    CHECK(comments == 2);
+    TokenizeLua("\"unterminated");        // must not hang or crash
+    TokenizeLua("--[==[ never closed");
+}
+
+TEST(LuaFindReplaceAndNavigation) {
+    std::string s = "local speed = 1\nfunction update(self, dt)\n  speed = speed + 1\nend\n-- speed\n";
+    FindOptions w; w.wholeWord = true;
+    CHECK(FindAll(s, "speed", w).size() == 4);
+    CHECK(FindAll(s, "SPEED").size() == 4);
+    FindOptions cs; cs.caseSensitive = true;
+    CHECK(FindAll(s, "SPEED", cs).empty());
+    int n = 0;
+    std::string r = ReplaceAll(s, "speed", "v", w, &n);
+    CHECK(n == 4 && r.find("speed") == std::string::npos);
+    CHECK(FindDefinitionLine(s, "update") == 1);
+    CHECK(FindDefinitionLine(s, "speed") == 0);
+    CHECK(FindDefinitionLine(s, "nothing") == -1);
+    CHECK(FindReferenceLines(s, "speed").size() == 2);   // comment line ignored; lines 0 and 2
+    CHECK(WordAt("foo.bar", 5) == "bar");
+}
+
+TEST(LuaFoldAndFormat) {
+    std::string s = "function f()\nif x then\nfoo()\nend\nend\n";
+    auto f = FindFoldRegions(s);
+    CHECK(f.size() == 2 && f[0].startLine == 0 && f[0].endLine == 4 && f[1].startLine == 1 && f[1].endLine == 3);
+    std::string out = FormatLua("function f()\nif x then\nfoo()   \nelse\nbar()\nend\nend");
+    CHECK(out == "function f()\n    if x then\n        foo()\n    else\n        bar()\n    end\nend\n");
+    CHECK(FormatLua(out) == out);                       // idempotent
+    CHECK(FormatLua("for i=1,3 do\nx()\nend\n") == "for i=1,3 do\n    x()\nend\n");
+    CHECK(FormatLua("repeat\nx()\nuntil y\n") == "repeat\n    x()\nuntil y\n");
+}
+
+TEST(LuaDiagnostics) {
+    Diagnostic d = ParseLuaError("chunk:12: unexpected symbol near 'x'");
+    CHECK(d.line == 11 && d.error && d.message == "unexpected symbol near 'x'");
+    CHECK(ParseLuaError("C:\\a\\b.lua:3: oops").line == 2);
+    CHECK(ParseLuaError("no line here").line == -1);
+    CHECK(!LintLua("function update(self, dt)\nlocal a = 1\nend\n").size());
+    auto u = LintLua("function f()\nif x then\n  y()\n");
+    CHECK(!u.empty() && u[0].error);
+    auto g = LintLua("function update(self, dt)\n  count = 1\nend\n");
+    CHECK(g.size() == 1 && !g[0].error && g[0].line == 1);
+    CHECK(LintLua("local count = 0\nfunction update(self, dt)\n  count = count + 1\nend\n").empty());
+}
+
+TEST(LuaCompletion) {
+    std::string s = "Input.ke";
+    auto r = CompleteLua(s, (int)s.size());
+    CHECK(r.replaceStart == 6 && r.items.size() == 3);
+    for (auto& i : r.items) CHECK(i.label.rfind("key", 0) == 0);
+    std::string o = "self:set";
+    auto m = CompleteLua(o, (int)o.size());
+    CHECK(!m.items.empty());
+    std::string g = "Sce";
+    auto gr = CompleteLua(g, 3);
+    CHECK(!gr.items.empty() && gr.items[0].label == "Scene");
+    std::string loc = "local myThing = 1\nmyT";
+    auto lr = CompleteLua(loc, (int)loc.size());
+    CHECK(!lr.items.empty() && lr.items[0].label == "myThing");
+    CHECK(CompleteLua("", 0).items.empty());
+}
+
+TEST(LuaCatalogSnippetsTemplatesAreSane) {
+    const auto& api = LuaApiCatalog();
+    for (size_t i = 0; i < api.size(); ++i)
+        for (size_t j = i + 1; j < api.size(); ++j)
+            CHECK(!(std::string(api[i].owner) == api[j].owner && std::string(api[i].name) == api[j].name));
+    for (const auto& s : LuaSnippets()) CHECK(*s.trigger && *s.body);
+    CHECK(LuaTemplates().size() >= 4);
+    for (const auto& t : LuaTemplates()) {
+        CHECK(*t.id && *t.title);
+        CHECK(FormatLua(t.body) == t.body);               // templates are already well-formatted
+        for (auto& d : LintLua(t.body)) CHECK(!d.error);
+    }
+}
+
+#include "Scripting/ScriptSystem.h"
+#include "Components/Component.h"
+#include "Core/FileSystem.h"
+#include "Scene/Scene.h"
+
+TEST(LuaBreakpointHitSnapshotsLocalsAndWatches) {
+    fs::Path dir = fs::Path("/tmp") / "strata_bp_test";
+    fs::CreateDirectories(dir);
+    fs::Path file = dir / "bp.lua";
+    fs::WriteText(file, "function update(self, dt)\n    local hp = 7\n    local name = 'orc'\n    hp = hp + 1\nend\n");
+    Scene s;
+    auto* o = s.CreateObject("Obj");
+    auto* sc = o->Add<ScriptComponent>();
+    sc->scriptPath = file.string();
+    ScriptSystem sys;
+    sys.SetBreakpoints({{file.string(), 4}});
+    sys.SetWatches({"hp * 2", "missing.x"});
+    sys.Start(s);
+    sys.Update(s, 0.016f);
+    ScriptSystem::BreakHit hit;
+    CHECK(sys.TakeBreakHit(hit));
+    CHECK(hit.line == 4);
+    bool sawHp = false;
+    for (auto& l : hit.locals) if (l.first == "hp" && l.second == "7") sawHp = true;
+    CHECK(sawHp);
+    CHECK(hit.watches.size() == 2);
+    CHECK(hit.watches[0].second == "14");
+    CHECK(hit.watches[1].second.rfind("<error", 0) == 0);
+    CHECK(!sys.TakeBreakHit(hit));
+    sys.SetBreakpoints({});
+    sys.Update(s, 0.016f);
+    CHECK(!sys.TakeBreakHit(hit));
+    fs::RemoveRecursive(dir);
+}
+
+TEST(LuaHotReloadSwapsFunctionsAndKeepsData) {
+    fs::Path dir = fs::Path("/tmp") / "strata_hot_test";
+    fs::CreateDirectories(dir);
+    fs::Path file = dir / "hot.lua";
+    fs::WriteText(file, "count = 0\nfunction update(self, dt)\n    count = count + 1\nend\n");
+    Scene s;
+    auto* o = s.CreateObject("Obj");
+    auto* sc = o->Add<ScriptComponent>();
+    sc->scriptPath = file.string();
+    ScriptSystem sys;
+    sys.Start(s);
+    sys.Update(s, 0.016f); sys.Update(s, 0.016f);
+    // new version adds 10 per frame; a syntax error must leave the old code running
+    fs::WriteText(file, "function update(self, dt)\n    count = count + 10\nend\n");
+    CHECK(sys.ReloadScript(file.string()) == 1);
+    sys.Update(s, 0.016f);
+    fs::WriteText(file, "function update(self, dt) +++ end");
+    CHECK(sys.ReloadScript(file.string()) == 0);
+    sys.Update(s, 0.016f);
+    CHECK(!sc->failed);
+    fs::WriteText(file, "function update(self, dt)\n    Save.set(\"c\", count)\nend\n");
+    CHECK(sys.ReloadScript(file.string()) == 1);
+    sys.Update(s, 0.016f);
+    CHECK(sys.Vars()["c"].get<double>() == 22);
+    fs::RemoveRecursive(dir);
+}
+
+TEST(LuaEventsBusDeliversAndUnsubscribes) {
+    fs::Path dir = fs::Path("/tmp") / "strata_events_test";
+    fs::CreateDirectories(dir);
+    fs::Path file = dir / "ev.lua";
+    fs::WriteText(file,
+        "total = 0\n"
+        "function init(self)\n"
+        "    local a = Events.on(\"hit\", function(n) total = total + n end)\n"
+        "    Events.on(\"hit\", function(n) error(\"boom\") end)\n"
+        "    Events.emit(\"hit\", 5)\n"
+        "    Events.off(a)\n"
+        "    local ran = Events.emit(\"hit\", 100)\n"
+        "    Save.set(\"total\", total)\n"
+        "    Save.set(\"ran\", ran)\n"
+        "    Save.set(\"none\", Events.emit(\"nobody\"))\n"
+        "end\n");
+    Scene s;
+    auto* o = s.CreateObject("Obj");
+    auto* sc = o->Add<ScriptComponent>();
+    sc->scriptPath = file.string();
+    ScriptSystem sys;
+    sys.Start(s);
+    CHECK(!sc->failed);
+    CHECK(sys.Vars()["total"].get<double>() == 5);
+    CHECK(sys.Vars()["ran"].get<double>() == 1);
+    CHECK(sys.Vars()["none"].get<double>() == 0);
+    fs::RemoveRecursive(dir);
+}

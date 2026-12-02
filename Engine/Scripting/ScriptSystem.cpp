@@ -72,6 +72,83 @@ void ScriptSystem::Reset() {
     }
     lua_pop(L, 1);
     RegisterScriptApi(L, this);
+    InstallHook();
+}
+
+namespace {
+void BreakLineHook(lua_State* L, lua_Debug* ar) {
+    auto* self = *(ScriptSystem**)lua_getextraspace(L);
+    if (self) self->OnLine(ar);
+}
+
+std::string DescribeValue(lua_State* L, int idx) {
+    idx = lua_absindex(L, idx);
+    switch (lua_type(L, idx)) {
+        case LUA_TNIL: return "nil";
+        case LUA_TBOOLEAN: return lua_toboolean(L, idx) ? "true" : "false";
+        case LUA_TNUMBER: case LUA_TSTRING: { lua_pushvalue(L, idx); std::string r = lua_tostring(L, -1); lua_pop(L, 1); return r; }
+        default: return std::string("<") + luaL_typename(L, idx) + ">";
+    }
+}
+} // namespace
+
+void ScriptSystem::SetBreakpoints(const std::vector<std::pair<std::string, int>>& bps) {
+    m_breaks = bps;
+    InstallHook();
+}
+
+void ScriptSystem::InstallHook() {
+    if (!L) return;
+    *(ScriptSystem**)lua_getextraspace(L) = this;
+    if (m_breaks.empty()) lua_sethook(L, nullptr, 0, 0);
+    else lua_sethook(L, BreakLineHook, LUA_MASKLINE, 0);
+}
+
+bool ScriptSystem::TakeBreakHit(BreakHit& out) {
+    if (!m_hasHit) return false;
+    out = std::move(m_hit); m_hasHit = false;
+    return true;
+}
+
+void ScriptSystem::OnLine(lua_Debug* ar) {
+    if (m_hasHit) return;   // one hit per frame is enough; the host pauses afterwards
+    lua_getinfo(L, "Sl", ar);
+    if (!ar->source || ar->source[0] != '@') return;
+    const char* chunk = ar->source + 1;
+    bool hit = false;
+    for (const auto& b : m_breaks) if (b.second == ar->currentline && b.first == chunk) { hit = true; break; }
+    if (!hit) return;
+
+    m_hit = BreakHit{}; m_hit.script = chunk; m_hit.line = ar->currentline;
+    // Locals of the paused function; they also form the scope for watch expressions.
+    lua_newtable(L);                       // scope
+    for (int i = 1;; ++i) {
+        const char* name = lua_getlocal(L, ar, i);
+        if (!name) break;
+        if (name[0] != '(') {
+            m_hit.locals.push_back({name, DescribeValue(L, -1)});
+            lua_pushvalue(L, -1); lua_setfield(L, -3, name);
+        }
+        lua_pop(L, 1);
+    }
+    lua_newtable(L);                       // metatable: fall back to globals
+    lua_pushglobaltable(L); lua_setfield(L, -2, "__index");
+    lua_setmetatable(L, -2);
+    for (const auto& w : m_watches) {
+        std::string code = "return " + w;
+        std::string val;
+        if (luaL_loadstring(L, code.c_str()) != LUA_OK) { val = "<syntax error>"; lua_pop(L, 1); }
+        else {
+            lua_pushvalue(L, -2); lua_setupvalue(L, -2, 1);
+            lua_sethook(L, nullptr, 0, 0);     // never break inside a watch
+            if (lua_pcall(L, 0, 1, 0) != LUA_OK) { val = std::string("<error: ") + (lua_tostring(L, -1) ? lua_tostring(L, -1) : "?") + ">"; lua_pop(L, 1); }
+            else { val = DescribeValue(L, -1); lua_pop(L, 1); }
+            lua_sethook(L, BreakLineHook, LUA_MASKLINE, 0);
+        }
+        m_hit.watches.push_back({w, val});
+    }
+    lua_pop(L, 1);                         // scope
+    m_hasHit = true;
 }
 
 bool IsLuaBytecode(const std::string& code) {
@@ -167,6 +244,55 @@ bool ScriptSystem::LoadScript(GameObject& obj) {
         return fail(e);
     }
     return true;
+}
+
+// Hot reload: re-runs the script in a scratch environment and copies only its functions into the live
+// environment, so data fields set at runtime survive. Upvalue locals of replaced functions restart.
+int ScriptSystem::ReloadScript(const std::string& scriptPath) {
+    if (!m_scene) return 0;
+    fs::Path path = AssetManager::Get().Resolve(scriptPath);
+    if (!fs::IsFile(path)) return 0;
+    std::string code = fs::ReadText(path);
+    std::string ext = Lower(fs::Extension(path));
+    if ((ext == "gd" || ext == "gds") && !IsLuaBytecode(code)) {
+        std::string te; code = GDScriptToLua(code, &te);
+        if (!te.empty()) { Report("hot reload " + scriptPath + ": GDScript: " + te, true); return 0; }
+    }
+    int count = 0;
+    for (auto& o : m_scene->Objects()) {
+        auto* sc = o->Get<ScriptComponent>();
+        if (!sc || sc->scriptPath != scriptPath || sc->runtimeEnvRef < 0) continue;
+        if (luaL_loadbuffer(L, code.data(), code.size(), ("@" + scriptPath).c_str()) != LUA_OK) {
+            Report("hot reload " + scriptPath + ": " + (lua_tostring(L, -1) ? lua_tostring(L, -1) : "error"), true);
+            lua_pop(L, 1);
+            return count;   // syntax error: keep running the old code
+        }
+        // Run the new chunk directly in the live environment so its closures share it, then put back
+        // every non-function value it overwrote (top-level `count = 0` must not reset runtime state).
+        lua_rawgeti(L, LUA_REGISTRYINDEX, sc->runtimeEnvRef);     // [chunk, env]
+        lua_newtable(L);                                          // [chunk, env, saved]
+        lua_pushnil(L);
+        while (lua_next(L, -3)) {
+            if (!lua_isfunction(L, -1)) { lua_pushvalue(L, -2); lua_insert(L, -2); lua_rawset(L, -4); }
+            else lua_pop(L, 1);
+        }
+        lua_pushvalue(L, -2);                                     // [chunk, env, saved, env]
+        lua_setupvalue(L, -4, 1);                                 // chunk._ENV = env -> [chunk, env, saved]
+        lua_rotate(L, -3, -1);                                    // [env, saved, chunk]
+        bool ok = lua_pcall(L, 0, 0, 0) == LUA_OK;                // [env, saved] or [env, saved, err]
+        if (!ok) {
+            Report(o->name + ": hot reload: " + (lua_tostring(L, -1) ? lua_tostring(L, -1) : "error"), true);
+            lua_pop(L, 1);
+        }
+        lua_pushnil(L);
+        while (lua_next(L, -2)) { lua_pushvalue(L, -2); lua_insert(L, -2); lua_rawset(L, -5); }
+        lua_pop(L, 2);
+        if (!ok) continue;
+        sc->failed = false; sc->lastError.clear();
+        ++count;
+    }
+    if (count) Report("hot reloaded " + scriptPath + " (" + std::to_string(count) + " object" + (count == 1 ? "" : "s") + ")", false);
+    return count;
 }
 
 void ScriptSystem::CallHook(GameObject& obj, const char* fn, int extraArgs, GameObject* other, float dt) {

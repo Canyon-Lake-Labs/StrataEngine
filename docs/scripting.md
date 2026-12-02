@@ -80,3 +80,27 @@ Destroyed objects raise a Lua error when used. Scripts reload on the next Play. 
 - `obj:emit(count)` / `obj:stopEmit()` control a ParticleEmitter on the object.
 - `obj:playAnimation()` / `obj:stopAnimation()` / `obj:isAnimating()` control an Animator.
 - `Nav.build(floorY, stepHeight, agentHeight)` rasterizes static colliders into a grid; `Nav.path(from, to)` returns waypoints (A*), `Nav.isBlocked(pos)` and `Nav.setBlocked(pos, bool)` query/edit cells.
+
+## Events
+
+`Events` is a publish/subscribe bus between scripts. It lives in the Lua state, so handlers are cleared when play stops.
+
+```lua
+local id = Events.on("coin", function(value) score = score + value end)
+Events.emit("coin", 5)   -- calls every handler in subscription order, returns how many ran
+Events.off(id)
+```
+
+A handler that raises an error is logged with `logError` and does not stop the others.
+
+## C++ extensions and native gameplay modules
+
+Status: investigated, not implemented. Findings:
+
+- The runtime already has native components (for example `CharacterController`), so the most reliable way to add native gameplay today is to add a component in the engine source and rebuild. This is what the character controller does.
+- A loadable module (`.so` / `.dll`) would need a stable C ABI. Engine types such as `Scene` and `GameObject` use C++20 `std::` types in their layouts, so a module must be built with the same compiler and standard library as the engine. That makes a C++ ABI plugin fragile across the Windows and Linux releases.
+- Recommended design: a small C interface (`strata_module.h`) with a version number, `strata_module_init(host)` and `strata_module_update(dt)`, where the host passes a function table (find object, get/set transform, raise event). The same table would be exposed to Lua so native modules and scripts talk through `Events`.
+- Not safe to hot reload: unloading a module that registered components leaves dangling component factories. Modules would load at project open only.
+- Web build: dynamic loading is not available in the WebAssembly editor, so modules would be native-only.
+
+This is recorded as a roadmap item rather than shipped, because the module interface should be settled before games depend on it.

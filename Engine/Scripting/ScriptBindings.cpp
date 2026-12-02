@@ -546,6 +546,40 @@ void RegisterScriptApi(lua_State* L, ScriptSystem* sys) {
     SetFuncs(L, "Hud", hud);
     const luaL_Reg audio[] = {{"setMasterVolume", AudioMaster}, {nullptr, nullptr}};
     SetFuncs(L, "Audio", audio);
+
+    // Events: a script-to-script publish/subscribe bus. Lives in the Lua state, so it is
+    // cleared whenever the scripting state is reset (play start/stop).
+    static const char* kEventsPrelude = R"LUA(
+Events = {}
+local handlers, nextId = {}, 0
+function Events.on(name, fn)
+    nextId = nextId + 1
+    handlers[name] = handlers[name] or {}
+    handlers[name][nextId] = fn
+    return nextId
+end
+function Events.off(id)
+    for _, list in pairs(handlers) do list[id] = nil end
+end
+function Events.emit(name, ...)
+    local list = handlers[name]
+    if not list then return 0 end
+    local ids = {}
+    for id in pairs(list) do ids[#ids + 1] = id end
+    table.sort(ids)
+    local n = 0
+    for _, id in ipairs(ids) do
+        local fn = list[id]
+        if fn then
+            local ok, err = pcall(fn, ...)
+            if not ok then logError("Events." .. name .. ": " .. tostring(err)) end
+            n = n + 1
+        end
+    end
+    return n
+end
+)LUA";
+    if (luaL_dostring(L, kEventsPrelude) != LUA_OK) lua_pop(L, 1);
 }
 
 } // namespace strata
