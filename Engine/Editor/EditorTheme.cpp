@@ -99,6 +99,7 @@ void EditorApp::ApplyTheme() {
     c[ImGuiCol_TableBorderStrong] = border;
     c[ImGuiCol_TableBorderLight] = Alpha(border, 0.5f);
     c[ImGuiCol_TableRowBgAlt] = Alpha(frame, 0.2f);
+    s.FontScaleMain = uiScale;
 }
 
 } // namespace strata

@@ -4,6 +4,7 @@
 // Editor entry: window/GL/ImGui setup, main loop, dockspace, misc panels, native dialogs.
 #include "Editor/EditorApp.h"
 #include "Editor/EditorPrefs.h"
+#include "Editor/EditorWorkspace.h"
 #include "Audio/AudioSystem.h"
 #include "Core/Log.h"
 #include "Core/Time.h"
@@ -143,14 +144,22 @@ void EditorApp::SetupDockspace() {
     ImGui::Begin("##dockhost", nullptr, fl);
     ImGui::PopStyleVar();
     ImGuiID id = ImGui::GetID("StrataDock");
+    if (resetLayoutNext) { ImGui::DockBuilderRemoveNode(id); resetLayoutNext = false; }
     if (!ImGui::DockBuilderGetNode(id)) {
+        const WorkspacePreset* wp = FindWorkspacePreset(pendingPreset.empty() ? activeWorkspace : pendingPreset);
+        if (!wp) wp = FindWorkspacePreset("General");
+        pendingPreset.clear();
         ImGui::DockBuilderRemoveNode(id);
         ImGui::DockBuilderAddNode(id, ImGuiDockNodeFlags_DockSpace);
         ImGui::DockBuilderSetNodeSize(id, {vp->WorkSize.x, vp->WorkSize.y - top});
         ImGuiID main = id, left, right, bottom;
-        left = ImGui::DockBuilderSplitNode(main, ImGuiDir_Left, 0.20f, nullptr, &main);
-        right = ImGui::DockBuilderSplitNode(main, ImGuiDir_Right, 0.26f, nullptr, &main);
-        bottom = ImGui::DockBuilderSplitNode(main, ImGuiDir_Down, 0.28f, nullptr, &main);
+        left = wp->left > 0 ? ImGui::DockBuilderSplitNode(main, ImGuiDir_Left, wp->left, nullptr, &main) : 0;
+        right = wp->right > 0 ? ImGui::DockBuilderSplitNode(main, ImGuiDir_Right, wp->right, nullptr, &main) : 0;
+        bottom = wp->bottom > 0 ? ImGui::DockBuilderSplitNode(main, ImGuiDir_Down, wp->bottom, nullptr, &main) : 0;
+        // Panels a preset hides still get a home, so showing them later from Window works.
+        if (!left) left = ImGui::DockBuilderSplitNode(main, ImGuiDir_Left, 0.20f, nullptr, &main);
+        if (!right) right = ImGui::DockBuilderSplitNode(main, ImGuiDir_Right, 0.26f, nullptr, &main);
+        if (!bottom) bottom = ImGui::DockBuilderSplitNode(main, ImGuiDir_Down, 0.28f, nullptr, &main);
         ImGui::DockBuilderDockWindow("Hierarchy", left);
         ImGui::DockBuilderDockWindow("Inspector", right);
         ImGui::DockBuilderDockWindow("Project Browser", bottom);
@@ -341,6 +350,10 @@ void EditorApp::Frame() {
     // with the current cursor rect makes the click that leaves the Game View safe.
     ImGui_ImplOpenGL3_NewFrame();
     ImGui_ImplGlfw_NewFrame();
+    if (!pendingLayoutIni.empty()) {   // a saved workspace must load before NewFrame
+        ImGui::LoadIniSettingsFromMemory(pendingLayoutIni.c_str(), pendingLayoutIni.size());
+        pendingLayoutIni.clear();
+    }
     ImGui::NewFrame();
 
     ImGuiIO& io = ImGui::GetIO();
@@ -613,6 +626,8 @@ void EditorApp::LoadConfig() {
     showInspector = p.showInspector;
     showBrowser = p.showBrowser;
     showViewportTools = p.showViewportTools;
+    uiScale = p.uiScale;
+    activeWorkspace = p.workspace;
 }
 
 void EditorApp::SaveConfig() const {
@@ -629,6 +644,8 @@ void EditorApp::SaveConfig() const {
     p.showInspector = showInspector;
     p.showBrowser = showBrowser;
     p.showViewportTools = showViewportTools;
+    p.uiScale = uiScale;
+    p.workspace = activeWorkspace;
     std::string text = SerializeEditorPrefs(p);
     if (text == savedConfig) return;
     if (fs::WriteText(fs::Join(fs::UserDataDirectory(), "editor.cfg"), text)) savedConfig = text;

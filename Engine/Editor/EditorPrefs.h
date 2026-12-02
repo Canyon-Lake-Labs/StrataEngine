@@ -18,6 +18,8 @@ struct EditorPrefs {
     float snapStep = 0.5f;
     float angleStep = 15.0f;
     float arrowLookSpeed = 1.0f;
+    float uiScale = 1.0f;
+    std::string workspace = "General";   // active workspace preset or custom name
     bool showHierarchy = true, showInspector = true, showBrowser = true, showViewportTools = true;
 };
 

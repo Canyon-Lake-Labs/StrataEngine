@@ -67,3 +67,35 @@ TEST(NotificationsHistoryIsCapped) {
     CHECK(nc.History().back().text == "msg 499");
     CHECK(nc.Active(499.5, 3).size() == 3);   // 4 s TTL leaves 496..499, capped to 3
 }
+
+#include "Editor/EditorWorkspace.h"
+
+TEST(WorkspacePresetsAreComplete) {
+    const char* want[] = {"General","Level Design","Scripting","Animation","Materials","Lighting","UI Design","Physics","Debugging","Multiplayer"};
+    CHECK(WorkspacePresets().size() == 10);
+    for (const char* n : want) {
+        const WorkspacePreset* p = FindWorkspacePreset(n);
+        CHECK(p != nullptr);
+        if (!p) continue;
+        CHECK(p->left >= 0 && p->right >= 0 && p->left + p->right < 0.7f);   // viewport keeps >30% width
+        CHECK(p->bottom >= 0 && p->bottom < 0.5f);
+    }
+    CHECK(FindWorkspacePreset("nope") == nullptr);
+}
+
+TEST(WorkspaceNamesAreSanitized) {
+    CHECK(SanitizeWorkspaceName("  My Layout 2 ") == "My Layout 2");
+    CHECK(SanitizeWorkspaceName("../../etc/passwd") == "etcpasswd");
+    CHECK(SanitizeWorkspaceName("***").empty());
+    CHECK(SanitizeWorkspaceName(std::string(100, 'a')).size() == 48);
+}
+
+TEST(EditorPrefsUiScaleAndWorkspace) {
+    EditorPrefs p; p.uiScale = 1.5f; p.workspace = "Level Design";
+    EditorPrefs q = ParseEditorPrefs(SerializeEditorPrefs(p));
+    CHECK_NEAR(q.uiScale, 1.5f, 1e-5f);
+    CHECK(q.workspace == "Level Design");
+    EditorPrefs bad = ParseEditorPrefs("uiScale=9\nworkspace=\n");
+    CHECK_NEAR(bad.uiScale, 1.0f, 1e-6f);
+    CHECK(bad.workspace == "General");
+}

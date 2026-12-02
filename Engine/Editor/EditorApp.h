@@ -101,6 +101,7 @@ public:
     float snapStep = 0.5f, angleStep = 15.0f;
     ThemeKind theme = ThemeKind::Dark;
     float accent[3] = {0.95f, 0.55f, 0.15f};
+    float uiScale = 1.0f;               // ImGui FontScaleMain (Preferences)
 
     // --- Panels
     bool showHierarchy = true, showInspector = true, showBrowser = true, showProjectSettings = false;
@@ -116,6 +117,15 @@ public:
     std::string scriptEditorStatus;
     bool scriptEditorDirty = false;
     ConsoleState console;
+    // Workspaces (EditorWorkspaceUI.cpp): presets rebuild the dock layout, custom ones are ini files.
+    std::string activeWorkspace = "General";
+    std::string pendingPreset;         // preset to apply when the dockspace is next built
+    std::string pendingLayoutIni;      // custom layout text, loaded before NewFrame
+    bool resetLayoutNext = false;
+    char workspaceNameBuf[64] = "";
+    void ApplyWorkspace(const std::string& name);
+    bool SaveWorkspace(const std::string& name);
+    void DrawWorkspaceMenu();
     NotificationCenter notes;          // Warn/Error log lines surface as toasts (EditorNotify.cpp)
     int notesSink = -1;
     bool showNotifications = false;

@@ -4,6 +4,7 @@
 // Main menu bar, toolbar and keyboard shortcuts.
 #include "Core/UiFont.h"
 #include "Editor/EditorApp.h"
+#include <algorithm>
 #include "Core/Log.h"
 #include <imgui.h>
 #include <imgui_internal.h>
@@ -198,6 +199,8 @@ void EditorApp::DrawMenuBar() {
         ImGui::EndMenu();
     }
     if (ImGui::BeginMenu("Window")) {
+        if (ImGui::BeginMenu("Workspace")) { DrawWorkspaceMenu(); ImGui::EndMenu(); }
+        ImGui::Separator();
         ImGui::MenuItem("Hierarchy", nullptr, &showHierarchy);
         ImGui::MenuItem("Inspector", nullptr, &showInspector);
         ImGui::MenuItem("Project Browser", nullptr, &showBrowser);
@@ -292,6 +295,11 @@ void EditorApp::DrawToolbar() {
     if (ImGui::Button("Step")) StepOnce();
     ImGui::EndDisabled();
     ImGui::EndDisabled();
+    ImGui::SameLine();
+    ImGui::BeginDisabled(!proj || !editing);
+    if (ImGui::Button("Build")) BuildAndRun();
+    ImGui::EndDisabled();
+    if (!hideTooltips && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) ImGui::SetTooltip("Build & Run (Build menu has export options)");
     ImGui::SameLine(); ImGui::TextDisabled("|"); ImGui::SameLine();
 
     ImGui::SetNextItemWidth(110);
@@ -306,6 +314,13 @@ void EditorApp::DrawToolbar() {
     } else if (sceneModified) {
         ImGui::SameLine();
         ImGui::TextDisabled("* unsaved");
+    }
+    // Workspace selector, right-aligned
+    ImGui::SameLine(std::max(ImGui::GetCursorPosX() + 8.0f, ImGui::GetWindowWidth() - 200.0f));
+    ImGui::SetNextItemWidth(184);
+    if (ImGui::BeginCombo("##workspace", activeWorkspace.c_str())) {
+        DrawWorkspaceMenu();
+        ImGui::EndCombo();
     }
     ImGui::End();
     ImGui::PopStyleVar();

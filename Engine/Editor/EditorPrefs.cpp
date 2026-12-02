@@ -40,6 +40,8 @@ EditorPrefs ParseEditorPrefs(const std::string& text) {
         else if (k == "snapEnabled") ReadBool(v, p.snapEnabled);
         else if (k == "snapStep") ReadFloat(v, 0.001f, 1000.0f, p.snapStep);
         else if (k == "angleStep") ReadFloat(v, 0.1f, 180.0f, p.angleStep);
+        else if (k == "uiScale") ReadFloat(v, 0.5f, 3.0f, p.uiScale);
+        else if (k == "workspace") { if (!v.empty() && v.size() <= 64) p.workspace = v; }
         else if (k == "showHierarchy") ReadBool(v, p.showHierarchy);
         else if (k == "showInspector") ReadBool(v, p.showInspector);
         else if (k == "showBrowser") ReadBool(v, p.showBrowser);
@@ -59,6 +61,8 @@ std::string SerializeEditorPrefs(const EditorPrefs& p) {
       << "snapEnabled=" << b(p.snapEnabled) << "\n"
       << "snapStep=" << p.snapStep << "\n"
       << "angleStep=" << p.angleStep << "\n"
+      << "uiScale=" << p.uiScale << "\n"
+      << "workspace=" << p.workspace << "\n"
       << "showHierarchy=" << b(p.showHierarchy) << "\n"
       << "showInspector=" << b(p.showInspector) << "\n"
       << "showBrowser=" << b(p.showBrowser) << "\n"
