@@ -139,6 +139,12 @@ Features (0.3.5):
 
 **Hot reload.** Saving a script while the game is playing or paused reloads it in every object that uses it. The new code runs in the object's live environment: functions are replaced, and variables that already hold data keep their current values. Local variables captured by a replaced function start over. If the new file has a syntax error, the old code keeps running and the error is shown. Nothing reloads in Edit mode.
 
+## Components
+
+**Add Component** opens a searchable list. Typing matches the name or an alias ("sound" finds Audio Source, "sun" finds Light). Hover an entry for a description; a greyed entry says why it cannot be added. **Presets** adds a ready-made set (for example Physics Prop = Mesh Renderer + Box Collider + Rigidbody) and skips components the object already has.
+
+Right-click a component header for Copy Component, Paste Values (same type only), Reset (back to defaults, keeping Enabled) and Remove. **Add Component > Paste Component** adds the copied component to the selected object. Warnings and errors (no collider on a Rigidbody, a Script with no file, a Joint without a Rigidbody) appear at the top of the component. Editing is disabled during play.
+
 ## Console
 
 Toggle with `~`. The console floats by default; drag it by the title bar, resize it from any edge, or dock it into the bottom panel. Ctrl+Shift+P opens the command palette. Scene Editor camera look captures the cursor only while RMB is held over the Viewport; releasing RMB restores it. Gameplay input is live only while the running Game View is hovered and focused, so editing panels do not fire the gun or move the player. Viewport Tools is brought above viewport content and clamped inside the viewport; the Scene/Game tabs stay pinned at the top of the viewport. Commands: help, clear, version, quit, status, scene_list, scene_load, scene_save, object_list, object_create, object_delete, show_fps, r_wireframe, r_vsync, editor_reload. Tab completes, Up/Down recalls history.

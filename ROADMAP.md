@@ -1,5 +1,10 @@
 # Roadmap
 
+## 0.3.6
+
+- Component search, presets, copy/paste, reset and validation.
+- Next: real runtime backing for audio listener, navigation agent, network identity and UI components, then add them.
+
 ## 0.3.5
 
 - Script editor, debugger and hot reload; `Events` bus.

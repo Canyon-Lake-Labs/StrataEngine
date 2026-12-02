@@ -353,3 +353,71 @@ TEST(LuaEventsBusDeliversAndUnsubscribes) {
     CHECK(sys.Vars()["none"].get<double>() == 0);
     fs::RemoveRecursive(dir);
 }
+
+#include "Editor/ComponentTools.h"
+
+TEST(ComponentSearchRanksAndUsesAliases) {
+    auto all = SearchComponentTypes("");
+    CHECK((int)all.size() == (int)ComponentType::Count);
+    auto r = SearchComponentTypes("  LIGHT ");
+    CHECK(!r.empty() && r[0] == ComponentType::Light);
+    auto sound = SearchComponentTypes("sound");
+    CHECK(!sound.empty() && sound[0] == ComponentType::AudioSource);
+    auto col = SearchComponentTypes("collider");
+    bool box = false, mesh = false;
+    for (auto t : col) { box |= t == ComponentType::BoxCollider; mesh |= t == ComponentType::MeshCollider; }
+    CHECK(box && mesh);
+    CHECK(SearchComponentTypes("zzzz").empty());
+}
+
+TEST(ComponentCopyPasteResetAndPreset) {
+    GameObject a(UUID::Generate(), "a"), b(UUID::Generate(), "b");
+    auto* rb = static_cast<Rigidbody*>(a.Add(ComponentType::Rigidbody));
+    rb->mass = 7.0f; rb->enabled = false;
+    Json clip = CopyComponent(*rb);
+    Component* pasted = PasteComponent(b, clip);
+    CHECK(pasted && pasted->Type() == ComponentType::Rigidbody);
+    CHECK_NEAR(static_cast<Rigidbody*>(pasted)->mass, 7.0f, 1e-5f);
+    CHECK(!pasted->enabled);
+    // Paste again replaces values rather than adding a second component.
+    static_cast<Rigidbody*>(pasted)->mass = 1.0f;
+    PasteComponent(b, clip);
+    CHECK(b.components.size() == 1);
+    CHECK_NEAR(static_cast<Rigidbody*>(b.components[0].get())->mass, 7.0f, 1e-5f);
+    CHECK(PasteComponent(b, Json::object()) == nullptr);
+    CHECK(PasteComponent(b, Json{{"type", "Nope"}, {"data", Json::object()}}) == nullptr);
+    // Reset restores defaults but keeps enabled.
+    CHECK(ResetComponent(b, b.components[0].get()));
+    CHECK_NEAR(static_cast<Rigidbody*>(b.components[0].get())->mass, 1.0f, 1e-5f);
+    CHECK(!b.components[0]->enabled);
+    CHECK(b.components[0]->owner == &b);
+    // Presets
+    GameObject c(UUID::Generate(), "c");
+    CHECK(ApplyComponentPreset(c, "physics-prop") == 3);
+    CHECK(ApplyComponentPreset(c, "physics-prop") == 0);
+    CHECK(c.Get(ComponentType::BoxCollider) != nullptr);
+    GameObject s(UUID::Generate(), "sun");
+    ApplyComponentPreset(s, "sun");
+    CHECK(static_cast<LightComponent*>(s.Get(ComponentType::Light))->lightType == LightType::Directional);
+}
+
+TEST(ComponentValidationFindsProblems) {
+    GameObject o(UUID::Generate(), "o");
+    o.Add(ComponentType::Rigidbody);
+    o.Add(ComponentType::Script);
+    auto issues = ValidateComponents(o);
+    bool noCollider = false, noScript = false;
+    for (auto& i : issues) {
+        if (i.type == ComponentType::Rigidbody && !i.error) noCollider = true;
+        if (i.type == ComponentType::Script && i.error) noScript = true;
+    }
+    CHECK(noCollider && noScript);
+    o.Add(ComponentType::BoxCollider);
+    for (auto& i : ValidateComponents(o)) CHECK(!(i.type == ComponentType::Rigidbody));
+    std::string why;
+    GameObject p(UUID::Generate(), "p");
+    p.Add(ComponentType::CharacterController);
+    CHECK(!CanAddComponent(p, ComponentType::Rigidbody, &why) && !why.empty());
+    CHECK(!CanAddComponent(p, ComponentType::CharacterController));
+    CHECK(CanAddComponent(p, ComponentType::AudioSource));
+}

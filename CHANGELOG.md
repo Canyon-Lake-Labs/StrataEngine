@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.6
+
+- Component system:
+  - The Add Component popup has a search box (matches names and aliases such as "sound" or "sun"), tooltips, and explains why a component is disabled (already present, folder, Rigidbody vs CharacterController).
+  - Component presets: Static Prop, Physics Prop, Player, Point Light, Sun, Spot Light, Sound Emitter, Particles.
+  - Right-click a component header: Copy Component, Paste Values, Reset, Remove. Add Component > Paste Component adds a copied component to another object.
+  - Validation shown in the inspector (for example a Rigidbody with no collider, a Script with no file, a Joint without a Rigidbody).
+- Not added: AudioListener, NavigationAgent, NetworkIdentity, UICanvas and UIElement components. The engine has no runtime for them yet. Static Body is Rigidbody with Is Static; the three light kinds are one Light component.
+
 ## 0.3.5
 
 - Script editor:

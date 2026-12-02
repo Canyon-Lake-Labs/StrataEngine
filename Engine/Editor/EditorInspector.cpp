@@ -5,6 +5,7 @@
 #include "Editor/EditorApp.h"
 #include "Assets/WeaponAsset.h"
 #include "Core/Log.h"
+#include "Editor/ComponentTools.h"
 #include <imgui.h>
 #include <misc/cpp/imgui_stdlib.h>
 #include <algorithm>
@@ -130,13 +131,28 @@ void EditorApp::DrawInspector() {
         if (t.parent) ImGui::TextDisabled("Parent: %s", t.parent->name.c_str());
     }
 
+    static Json componentClipboard;   // last copied component (editor-wide)
     Component* remove = nullptr;
+    Component* reset = nullptr;
+    auto issues = ValidateComponents(*o);
     for (auto& cp : o->components) {
         Component* c = cp.get();
         bool keep = true;
         ImGui::PushID(c);
         std::string hdr = std::string(c->TypeName());
-        if (ImGui::CollapsingHeader(hdr.c_str(), &keep, ImGuiTreeNodeFlags_DefaultOpen)) {
+        const bool open = ImGui::CollapsingHeader(hdr.c_str(), &keep, ImGuiTreeNodeFlags_DefaultOpen);
+        if (ImGui::BeginPopupContextItem("compctx")) {
+            if (ImGui::MenuItem("Copy Component")) componentClipboard = CopyComponent(*c);
+            const bool match = componentClipboard.is_object() && componentClipboard.value("type", "") == std::string(c->TypeName());
+            if (ImGui::MenuItem("Paste Values", nullptr, false, match && play == PlayState::Edit)) { PasteComponent(*o, componentClipboard); ed = true; }
+            if (ImGui::MenuItem("Reset", nullptr, false, play == PlayState::Edit)) reset = c;
+            if (ImGui::MenuItem("Remove", nullptr, false, play == PlayState::Edit)) keep = false;
+            ImGui::EndPopup();
+        }
+        if (open) {
+            for (const auto& is : issues)
+                if (is.type == c->Type())
+                    ImGui::TextColored(is.error ? ImVec4(1, .4f, .4f, 1) : ImVec4(1, .8f, .3f, 1), "%s %s", is.error ? "Error:" : "Warning:", is.message.c_str());
             ed |= ImGui::Checkbox("Enabled", &c->enabled);
             switch (c->Type()) {
             case ComponentType::MeshRenderer: {
@@ -575,15 +591,32 @@ void EditorApp::DrawInspector() {
         ImGui::PopID();
         if (!keep) remove = c;
     }
+    if (reset && play == PlayState::Edit) { ResetComponent(*o, reset); ed = true; }
     if (remove && play == PlayState::Edit) { o->Remove(remove); ed = true; }
 
     ImGui::Separator();
     if (ImGui::Button("Add Component", ImVec2(-1, 0))) ImGui::OpenPopup("addcomp");
     if (ImGui::BeginPopup("addcomp")) {
-        for (int i = 0; i < (int)ComponentType::Count; ++i) {
-            auto t = (ComponentType)i;
-            if (ImGui::MenuItem(ComponentTypeName(t), nullptr, false, !o->Get(t))) { o->Add(t); ed = true; }
+        static std::string compQuery;
+        if (ImGui::IsWindowAppearing()) { compQuery.clear(); ImGui::SetKeyboardFocusHere(); }
+        ImGui::SetNextItemWidth(220);
+        ImGui::InputTextWithHint("##compsearch", "Search components...", &compQuery);
+        ImGui::Separator();
+        for (ComponentType t : SearchComponentTypes(compQuery)) {
+            std::string why;
+            const bool can = CanAddComponent(*o, t, &why);
+            if (ImGui::MenuItem(ComponentTypeName(t), nullptr, false, can && play == PlayState::Edit)) { o->Add(t); ed = true; ImGui::CloseCurrentPopup(); }
+            if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+                ImGui::SetTooltip("%s", can ? ComponentDescription(t) : why.c_str());
         }
+        ImGui::Separator();
+        if (ImGui::BeginMenu("Presets")) {
+            for (const auto& pr : ComponentPresets())
+                if (ImGui::MenuItem(pr.title)) { ApplyComponentPreset(*o, pr.id); ed = true; ImGui::CloseCurrentPopup(); }
+            ImGui::EndMenu();
+        }
+        const bool canPaste = componentClipboard.is_object() && play == PlayState::Edit;
+        if (ImGui::MenuItem("Paste Component", nullptr, false, canPaste)) { PasteComponent(*o, componentClipboard); ed = true; ImGui::CloseCurrentPopup(); }
         ImGui::EndPopup();
     }
     if (ed) MarkEdited();
