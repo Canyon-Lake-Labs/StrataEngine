@@ -20,6 +20,8 @@ public:
     void Bind() const;
     unsigned int Id() const { return m_program; }
     bool Valid() const { return m_program != 0; }
+    // Info log of the last Compile() (empty on success).
+    const std::string& Log() const { return m_log; }
 
     void SetInt(const char* name, int v);
     void SetFloat(const char* name, float v);
@@ -31,6 +33,7 @@ public:
 private:
     int Loc(const char* name);
     unsigned int m_program = 0;
+    std::string m_log;
     std::unordered_map<std::string, int> m_locs;
 };
 

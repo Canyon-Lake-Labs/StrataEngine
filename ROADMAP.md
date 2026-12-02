@@ -1,5 +1,10 @@
 # Roadmap
 
+## 0.3.8
+
+- Material assets, variants, presets and previews; shader editor with highlighting, errors and live preview.
+- Next: sample normal/AO/height/opacity maps in the lit shader; visual node editor.
+
 ## 0.3.7
 
 - Frustum culling, tone-map selection, EV exposure, fog/LOD math.

@@ -483,3 +483,77 @@ TEST(PlayerSettingsToneMapperRoundTrip) {
     CHECK(PlayerSettings::FromJson(j).toneMapper == 3);   // clamped
     CHECK(PlayerSettings::FromJson(Json{{"format", "strataplayersettings"}}).toneMapper == 0);   // old files
 }
+
+// ---------------------------------------------------------------- Material & shader editor
+#include "Renderer/MaterialAsset.h"
+#include "Editor/ShaderTools.h"
+
+TEST(MaterialAssetRoundTrip) {
+    MaterialAsset a; a.name = "Mat";
+    a.base.albedo = {0.1f, 0.2f, 0.3f}; a.base.metallic = 0.7f; a.base.normalMap = "n.png";
+    MaterialParams v = a.base; v.roughness = 0.1f;
+    a.AddVariantFrom("Shiny", v);
+    MaterialAsset b = MaterialAssetFromJson(MaterialAssetToJson(a));
+    CHECK(b.name == "Mat");
+    CHECK_NEAR(b.base.albedo.y, 0.2f, 1e-5f);
+    CHECK(b.base.normalMap == "n.png");
+    CHECK(b.variants.size() == 1);
+    CHECK_NEAR(b.Resolve(0).roughness, 0.1f, 1e-5f);
+    CHECK_NEAR(b.Resolve(0).metallic, 0.7f, 1e-5f);   // inherited from base
+    CHECK_NEAR(b.Resolve(-1).roughness, a.base.roughness, 1e-5f);
+}
+
+TEST(MaterialPresetsAndPreview) {
+    CHECK(MaterialPresets().size() >= 10);
+    auto p1 = RenderMaterialPreview(MaterialPresets()[1].params, 32);
+    auto p2 = RenderMaterialPreview(MaterialPresets()[1].params, 32);
+    CHECK(p1.size() == 32u * 32u * 4u);
+    CHECK(p1 == p2);
+    auto p3 = RenderMaterialPreview(MaterialPresets()[2].params, 32);
+    CHECK(p1 != p3);
+}
+
+TEST(MaterialApplyToRenderer) {
+    MaterialParams p; p.albedo = {1, 0, 0}; p.metallic = 0.5f; p.uvScale = 3;
+    Material m; ApplyToMaterial(p, m);
+    CHECK_NEAR(m.albedo.x, 1.0f, 1e-5f);
+    CHECK_NEAR(m.metallic, 0.5f, 1e-5f);
+    CHECK_NEAR(ParamsFromMaterial(m).uvScale, 3.0f, 1e-5f);
+}
+
+TEST(GlslTokenizerAndLint) {
+    std::string src = "#version 330 core\nuniform float uK; // range 0 2\nvoid main() { float x = 1.0; }\n";
+    auto t = TokenizeGlsl(src);
+    CHECK(!t.empty());
+    CHECK(t[0].kind == GlslKind::Preproc);
+    bool sawType = false, sawNum = false;
+    for (auto& k : t) { sawType |= k.kind == GlslKind::Type; sawNum |= k.kind == GlslKind::Number; }
+    CHECK(sawType && sawNum);
+    CHECK(LintGlsl(src).empty());
+    auto bad = LintGlsl("#version 330 core\nvoid main() { \n");
+    CHECK(!bad.empty());
+    bool err = false; for (auto& d : bad) err |= d.error;
+    CHECK(err);
+}
+
+TEST(GlslLogParsing) {
+    auto a = ParseGlslLog("0(12) : error C0000: syntax error");
+    CHECK(a.size() == 1 && a[0].line == 11 && a[0].error);
+    auto b = ParseGlslLog("0:7(5): error: 'x' undeclared");
+    CHECK(b.size() == 1 && b[0].line == 6);
+    auto c = ParseGlslLog("ERROR: 0:3: 'y' : undeclared identifier");
+    CHECK(c.size() == 1 && c[0].line == 2);
+}
+
+TEST(GlslUniformsAndTemplates) {
+    auto u = ExtractUniforms("uniform float uA; // range 0.5 4\nuniform sampler2D tex;\nuniform mat4 m;\nuniform int n;\n");
+    CHECK(u.size() == 2);
+    CHECK(u[0].name == "uA");
+    CHECK_NEAR(u[0].lo, 0.5f, 1e-5f);
+    CHECK_NEAR(u[0].hi, 4.0f, 1e-5f);
+    CHECK(ShaderTemplates().size() >= 5);
+    for (const auto& t : ShaderTemplates()) {
+        for (auto& d : LintGlsl(t.body)) CHECK(!d.error);
+    }
+    CHECK(std::string(ShaderPreviewVertexSource()).find("gl_VertexID") != std::string::npos);
+}

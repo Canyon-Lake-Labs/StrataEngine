@@ -21,7 +21,7 @@ static std::string ToGlsl300Es(const std::string& src) {
 }
 #endif
 
-static unsigned int CompileStage(unsigned int type, const std::string& srcIn, const std::string& name) {
+static unsigned int CompileStage(unsigned int type, const std::string& srcIn, const std::string& name, std::string* outLog) {
 #ifdef __EMSCRIPTEN__
     const std::string src = ToGlsl300Es(srcIn);
 #else
@@ -39,6 +39,7 @@ static unsigned int CompileStage(unsigned int type, const std::string& srcIn, co
         std::vector<char> log((size_t)len + 1, 0);
         glGetShaderInfoLog(s, len, nullptr, log.data());
         STRATA_ERROR("Shader '{}' {} stage failed: {}", name, type == GL_VERTEX_SHADER ? "vertex" : "fragment", log.data());
+        if (outLog) *outLog += log.data();
         glDeleteShader(s);
         return 0;
     }
@@ -50,8 +51,9 @@ Shader::~Shader() {
 }
 
 bool Shader::Compile(const std::string& vs, const std::string& fs, const std::string& name) {
-    unsigned int v = CompileStage(GL_VERTEX_SHADER, vs, name);
-    unsigned int f = CompileStage(GL_FRAGMENT_SHADER, fs, name);
+    m_log.clear();
+    unsigned int v = CompileStage(GL_VERTEX_SHADER, vs, name, &m_log);
+    unsigned int f = CompileStage(GL_FRAGMENT_SHADER, fs, name, &m_log);
     if (!v || !f) {
         if (v) glDeleteShader(v);
         if (f) glDeleteShader(f);
@@ -71,6 +73,7 @@ bool Shader::Compile(const std::string& vs, const std::string& fs, const std::st
         std::vector<char> log((size_t)len + 1, 0);
         glGetProgramInfoLog(p, len, nullptr, log.data());
         STRATA_ERROR("Shader '{}' link failed: {}", name, log.data());
+        m_log += log.data();
         glDeleteProgram(p);
         return false;
     }

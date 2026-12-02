@@ -115,6 +115,7 @@ public:
     bool showFgd = false;
     std::vector<FgdEntity> fgdEntities;
     bool showScriptEditor = false;
+    bool showMaterialEditor = false;
     std::string scriptEditorPath;
     std::string scriptEditorText;
     std::string scriptEditorStatus;
@@ -227,6 +228,7 @@ public:
     void DrawInspector();              // EditorInspector.cpp
     void DrawBrowser();                // EditorBrowser.cpp
     void DrawScriptEditor();           // EditorScriptEditor.cpp
+    void DrawMaterialEditor();         // EditorMaterialEditor.cpp
     bool AnyScriptDirty() const;
     bool SaveAllScripts();
     void OpenScriptEditor(const fs::Path& path);

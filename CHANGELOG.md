@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.8
+
+- Fix: black screen in the editor/web viewport. v0.3.7 placed the tone-map functions in the bloom-bright shader, where `uToneMapper` and `aces` are undefined, so the shader failed to compile. They now live in the post shader. Not verified here (no GL on the build machine); check on a real machine. The v0.3.7 release assets contain the bug.
+- Material & Shader Editor (View menu):
+  - `.strmat` material assets: albedo, metallic, roughness, emission, opacity, AO/normal/height strengths, UV scale/offset, 8 texture slots, 12 presets, variants, live CPU-rendered sphere preview, apply to / load from the selected object.
+  - Shader editor: syntax highlighting, lint, driver compile-error parsing (NVIDIA/Mesa/ANGLE), templates, uniform sliders, live GL fullscreen preview, save/load.
+  - Only albedo, emission, metallic, roughness, UV scale and the albedo map reach the lit shader. Other maps are stored but not sampled. No visual node editor.
+  - See `docs/materials.md`. Logic is unit-tested; the ImGui/GL parts are build-checked only.
+
 ## 0.3.7
 
 - Rendering:

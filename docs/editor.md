@@ -120,6 +120,8 @@ Set chapter number/title/start and the next scene in **Scene → Chapter Setting
 
 ## Game menu
 
+The **Material & Shader Editor** (View menu) edits `.strmat` materials and GLSL shaders; see `docs/materials.md`.
+
 Create **GameObject > Game Menu**. The component can use the **Strata Default Menu** (Resume/Quit) or turn that off and build buttons in the Inspector. Each button has a label, action (`resume`, `quit`, `restart`, `load_scene`, `run_script`) and argument. The same menu renders in the editor Game View and in the standalone `StrataPlayer`. A menu script path can be opened in the Script Editor for custom action code.
 
 ## Script editor

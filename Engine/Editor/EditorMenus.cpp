@@ -240,6 +240,7 @@ void EditorApp::DrawMenuBar() {
         ImGui::MenuItem("Profiler", nullptr, &showProfiler);
         ImGui::MenuItem("Build Log", nullptr, &showBuildLog);
         ImGui::MenuItem("Script Editor", nullptr, &showScriptEditor);
+        ImGui::MenuItem("Material & Shader Editor", nullptr, &showMaterialEditor);
         ImGui::MenuItem("Stats", nullptr, &showStats);
         {
             size_t unread = notes.UnreadCount();
