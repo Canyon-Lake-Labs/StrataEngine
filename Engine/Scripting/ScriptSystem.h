@@ -8,6 +8,7 @@
 #include <vector>
 #include "Core/Json.h"
 #include "AI/Navigation.h"
+#include "UI/UITools.h"
 
 struct lua_State;
 struct lua_Debug;
@@ -81,6 +82,12 @@ public:
     float HudWidth() const { return m_hudW; }
     float HudHeight() const { return m_hudH; }
 
+    // Game UI (.strataui): updated and drawn by DrawScriptHud; widget events reach scripts via Events.emit.
+    UIRuntime& UI() {
+        if (!m_uiSink) { m_uiSink = true; m_ui.SetEmitSink([this](const UIFired& f) { if (m_uiPending.size() < 256) m_uiPending.push_back(f); }); }
+        return m_ui;
+    }
+
     // Debugger: line breakpoints keyed by project-relative script path (1-based lines).
     // A hit records a snapshot and raises BreakHit(); the host pauses the simulation after the frame.
     struct BreakHit {
@@ -96,6 +103,7 @@ public:
     Scene* CurrentScene() const { return m_scene; }
     PhysicsWorld* Physics() const { return m_physics; }
     void Report(const std::string& msg, bool isError);
+    void DispatchUIEvents();
 
 private:
     void Reset();
@@ -126,6 +134,9 @@ private:
     std::string m_sceneRequest;
     bool m_quitRequest = false;
     std::vector<HudCmd> m_hud;
+    UIRuntime m_ui;
+    bool m_uiSink = false;
+    std::vector<UIFired> m_uiPending;
     float m_hudW = 1280, m_hudH = 720;
 };
 

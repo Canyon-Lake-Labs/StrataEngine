@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.11
+
+- UI system (`Engine/UI/UITools.*`, `UIDraw.*`): `.strataui` documents with canvas, panel, container, button, text, image, scroll view, input field, slider, checkbox, dropdown, progress bar and list widgets; anchors/pivots, horizontal/vertical/grid layout groups, responsive breakpoints, themes, fonts, easing animations and event bindings (emit/show/hide/toggle/play). 20 new tests.
+- Lua: `UI.load/setText/getText/setValue/getValue/setChecked/isChecked/setVisible/isVisible/setItems/setSelected/play/fire/pointerOver`; widget `emit` bindings arrive via `Events.on`. Documents draw over the game in play mode and the player.
+- UI Designer window (View > UI Designer): widget palette, hierarchy (reorder/duplicate/delete), inspector, theme/font/animation editors, validation, click-to-select live preview at preset or custom resolutions with an interactive mode. Sample: `Templates/UI/MainMenu.strataui`. Window build-checked only.
+- Not done: custom TTF loading in the draw layer (fonts are metadata + size/bold); drag-to-move/resize handles in the preview.
+
 ## 0.3.10
 
 - Physics (`Engine/Physics/PhysicsTools.*`): layer-masked raycasts, sphere/box casts, overlap queries, material presets, fixed-step interpolation helper and physics debug drawing (View > Physics Debug). Lua: `Scene.sphereCast`, `Scene.overlapSphere`. The character controller already filters by `collisionMask`/layer. 5 new tests.

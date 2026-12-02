@@ -243,6 +243,7 @@ void EditorApp::DrawMenuBar() {
         ImGui::MenuItem("Script Editor", nullptr, &showScriptEditor);
         ImGui::MenuItem("Material & Shader Editor", nullptr, &showMaterialEditor);
         ImGui::MenuItem("Animation", nullptr, &showAnimationEditor);
+        ImGui::MenuItem("UI Designer", nullptr, &showUIDesigner);
         ImGui::MenuItem("Navigation", nullptr, &showNavigation);
         ImGui::MenuItem("Stats", nullptr, &showStats);
         {

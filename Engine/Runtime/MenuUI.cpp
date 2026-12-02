@@ -5,6 +5,7 @@
 #include "Components/Component.h"
 #include "Runtime/Runtime.h"
 #include "Scripting/ScriptSystem.h"
+#include "UI/UIDraw.h"
 #include <imgui.h>
 
 namespace strata {
@@ -85,6 +86,14 @@ void DrawGameMenu(Runtime& runtime, Scene& scene, MenuAction& action) {
 void DrawScriptHud(Runtime& runtime, float ox, float oy, float w, float h) {
     ScriptSystem& sc = runtime.Scripts();
     sc.SetHudViewport(w, h);
+    // Game UI document first (under the immediate-mode HUD).
+    UIRuntime& ui = sc.UI();
+    if (!ui.Doc().root.children.empty()) {
+        ImGuiIO& io = ImGui::GetIO();
+        bool inside = io.MousePos.x >= ox && io.MousePos.y >= oy && io.MousePos.x < ox + w && io.MousePos.y < oy + h;
+        ui.Update(io.DeltaTime, w, h, UIGatherInput(ox, oy, inside, ui.WantsTextInput()));
+        UIDrawToImGui(ImGui::GetForegroundDrawList(), ui.Draws(), ox, oy, w, h);
+    }
     const auto& cmds = sc.Hud();
     if (cmds.empty()) return;
     ImDrawList* dl = ImGui::GetForegroundDrawList();

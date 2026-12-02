@@ -1,5 +1,10 @@
 # Roadmap
 
+## 0.3.11
+
+- Game UI runtime, Lua bindings and UI Designer window.
+- Next: TTF font loading, drag handles in the preview, UI prefabs.
+
 ## 0.3.10
 
 - Physics queries/debug and navigation regions, obstacles, smoothing, nav-mesh rects and editor window.

@@ -260,6 +260,51 @@ int HudBar(lua_State* L) {   // Hud.bar(x, y, w, h, fraction, r, g, b, a)
 int HudWidth(lua_State* L) { lua_pushnumber(L, Sys(L)->HudWidth()); return 1; }
 int HudHeight(lua_State* L) { lua_pushnumber(L, Sys(L)->HudHeight()); return 1; }
 
+// ---- UI (.strataui game UI; see Engine/UI/UITools.h) ----
+int UiLoad(lua_State* L) {   // UI.load(path) -> true, or false, error
+    UIDocument d; std::string err;
+    if (!UILoad(luaL_checkstring(L, 1), d, &err)) { lua_pushboolean(L, 0); lua_pushstring(L, err.c_str()); return 2; }
+    Sys(L)->UI().SetDocument(d);
+    lua_pushboolean(L, 1);
+    return 1;
+}
+int UiSetText(lua_State* L) { lua_pushboolean(L, Sys(L)->UI().SetText(luaL_checkstring(L, 1), luaL_checkstring(L, 2))); return 1; }
+int UiGetText(lua_State* L) {
+    std::string s;
+    if (!Sys(L)->UI().GetText(luaL_checkstring(L, 1), s)) { lua_pushnil(L); return 1; }
+    lua_pushstring(L, s.c_str()); return 1;
+}
+int UiSetValue(lua_State* L) { lua_pushboolean(L, Sys(L)->UI().SetValue(luaL_checkstring(L, 1), (float)luaL_checknumber(L, 2))); return 1; }
+int UiGetValue(lua_State* L) {
+    float v = 0;
+    if (!Sys(L)->UI().GetValue(luaL_checkstring(L, 1), v)) { lua_pushnil(L); return 1; }
+    lua_pushnumber(L, v); return 1;
+}
+int UiSetChecked(lua_State* L) { lua_pushboolean(L, Sys(L)->UI().SetChecked(luaL_checkstring(L, 1), lua_toboolean(L, 2) != 0)); return 1; }
+int UiIsChecked(lua_State* L) {
+    bool c = false;
+    if (!Sys(L)->UI().GetChecked(luaL_checkstring(L, 1), c)) { lua_pushnil(L); return 1; }
+    lua_pushboolean(L, c); return 1;
+}
+int UiSetVisible(lua_State* L) { lua_pushboolean(L, Sys(L)->UI().SetVisible(luaL_checkstring(L, 1), lua_toboolean(L, 2) != 0)); return 1; }
+int UiIsVisible(lua_State* L) { lua_pushboolean(L, Sys(L)->UI().IsVisible(luaL_checkstring(L, 1))); return 1; }
+int UiSetItems(lua_State* L) {   // UI.setItems(id, {"a","b"})
+    luaL_checktype(L, 2, LUA_TTABLE);
+    std::vector<std::string> items;
+    for (int i = 1;; ++i) {
+        lua_rawgeti(L, 2, i);
+        if (lua_isnil(L, -1)) { lua_pop(L, 1); break; }
+        items.push_back(lua_tostring(L, -1) ? lua_tostring(L, -1) : "");
+        lua_pop(L, 1);
+    }
+    lua_pushboolean(L, Sys(L)->UI().SetItems(luaL_checkstring(L, 1), items));
+    return 1;
+}
+int UiSetSelected(lua_State* L) { lua_pushboolean(L, Sys(L)->UI().SetSelected(luaL_checkstring(L, 1), (int)luaL_checkinteger(L, 2) - 1)); return 1; }
+int UiPlay(lua_State* L) { lua_pushboolean(L, Sys(L)->UI().Play(luaL_checkstring(L, 1))); return 1; }
+int UiFire(lua_State* L) { lua_pushboolean(L, Sys(L)->UI().Fire(luaL_checkstring(L, 1), luaL_optstring(L, 2, "click"))); return 1; }
+int UiPointerOver(lua_State* L) { lua_pushboolean(L, Sys(L)->UI().PointerOverUI()); return 1; }
+
 // --- Nav (grid A*). The grid is rebuilt on demand; it lives in the ScriptSystem so it survives Lua resets.
 int NavBuild(lua_State* L) {   // Nav.build(minX,minZ, maxX,maxZ [, cell, floorY, stepHeight, agentHeight])
     Scene* sc = Sys(L)->CurrentScene();
@@ -610,6 +655,12 @@ void RegisterScriptApi(lua_State* L, ScriptSystem* sys) {
     const luaL_Reg hud[] = {{"text", HudText}, {"rect", HudRect}, {"bar", HudBar},
                             {"width", HudWidth}, {"height", HudHeight}, {nullptr, nullptr}};
     SetFuncs(L, "Hud", hud);
+    const luaL_Reg ui[] = {{"load", UiLoad}, {"setText", UiSetText}, {"getText", UiGetText}, {"setValue", UiSetValue},
+                           {"getValue", UiGetValue}, {"setChecked", UiSetChecked}, {"isChecked", UiIsChecked},
+                           {"setVisible", UiSetVisible}, {"isVisible", UiIsVisible}, {"setItems", UiSetItems},
+                           {"setSelected", UiSetSelected}, {"play", UiPlay}, {"fire", UiFire},
+                           {"pointerOver", UiPointerOver}, {nullptr, nullptr}};
+    SetFuncs(L, "UI", ui);
     const luaL_Reg audio[] = {{"setMasterVolume", AudioMaster}, {nullptr, nullptr}};
     SetFuncs(L, "Audio", audio);
 

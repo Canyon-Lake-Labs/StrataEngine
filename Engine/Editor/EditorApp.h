@@ -119,6 +119,7 @@ public:
     bool showScriptEditor = false;
     bool showMaterialEditor = false;
     bool showAnimationEditor = false;
+    bool showUIDesigner = false;
     std::string scriptEditorPath;
     std::string scriptEditorText;
     std::string scriptEditorStatus;
@@ -233,6 +234,7 @@ public:
     void DrawScriptEditor();           // EditorScriptEditor.cpp
     void DrawMaterialEditor();         // EditorMaterialEditor.cpp
     void DrawAnimationEditor();        // EditorAnimation.cpp
+    void DrawUIDesigner();         // EditorUI.cpp
     void DrawNavigation();             // EditorNavigation.cpp
     void DrawNavigationOverlay(class SceneRenderer& renderer);
     bool AnyScriptDirty() const;

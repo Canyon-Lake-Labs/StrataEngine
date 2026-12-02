@@ -325,9 +325,26 @@ void ScriptSystem::Start(Scene& scene) {
     for (auto* o : objs) if (LoadScript(*o)) CallHook(*o, "init", 0, nullptr, 0);
 }
 
+void ScriptSystem::DispatchUIEvents() {
+    if (m_uiPending.empty() || !L) { m_uiPending.clear(); return; }
+    std::vector<UIFired> fired; fired.swap(m_uiPending);
+    for (const auto& f : fired) {
+        lua_getglobal(L, "Events");
+        if (!lua_istable(L, -1)) { lua_pop(L, 1); continue; }
+        lua_getfield(L, -1, "emit"); lua_remove(L, -2);
+        lua_pushstring(L, f.target.c_str());
+        lua_pushstring(L, f.widget.c_str());
+        lua_pushnumber(L, f.value);
+        lua_pushstring(L, f.text.c_str());
+        if (lua_pcall(L, 4, 1, 0) != LUA_OK) { Report(lua_tostring(L, -1), true); }
+        lua_pop(L, 1);
+    }
+}
+
 void ScriptSystem::Update(Scene& scene, float dt) {
     m_scene = &scene;
     m_hud.clear();
+    DispatchUIEvents();
     std::vector<GameObject*> objs;
     for (auto& o : scene.Objects()) if (o->ActiveInHierarchy() && o->Get<ScriptComponent>()) objs.push_back(o.get());
     for (auto* o : objs) if (!o->pendingDestroy) CallHook(*o, "update", 1, nullptr, dt);
