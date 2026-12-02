@@ -44,6 +44,25 @@ void DrawMark(ImDrawList* dl, ImVec2 origin, float size, float alpha) {
     dl->AddTriangleFilled(P(4.54f, 40.95f), P(51.52f, 53.54f), P(57.16f, 32.52f), IM_COL32(0x2F, 0x6F, 0xED, (int)(alpha * 255)));
 }
 
+// Mark with each triangle offset by `sep` (fraction of size, along the red/blue approach axis), rotated
+// by `angle` about the mark's centre and scaled by `scale`; centred on `c`.
+void DrawMarkXf(ImDrawList* dl, ImVec2 c, float size, float scale, float angle, float sep, float alpha) {
+    const float k = size / 84.0f * scale, cs = std::cos(angle), sn = std::sin(angle);
+    const float mx = 42.8f, my = 29.5f;
+    auto P = [&](float x, float y, float ox, float oy) {
+        float dx = (x - mx + ox) * k, dy = (y - my + oy) * k;
+        return ImVec2(c.x + dx * cs - dy * sn, c.y + dx * sn + dy * cs);
+    };
+    const int a = (int)(std::clamp(alpha, 0.0f, 1.0f) * 255);
+    const float off = sep * 84.0f;
+    dl->AddTriangleFilled(P(34.1f, 5.44f, off, -off), P(81.09f, 18.03f, off, -off), P(28.48f, 26.46f, off, -off), IM_COL32(0xE5, 0x48, 0x4D, a));
+    dl->AddTriangleFilled(P(4.54f, 40.95f, -off, off), P(51.52f, 53.54f, -off, off), P(57.16f, 32.52f, -off, off), IM_COL32(0x2F, 0x6F, 0xED, a));
+}
+
+float EaseOut(float t) { t = std::clamp(t, 0.0f, 1.0f); return 1.0f - (1.0f - t) * (1.0f - t) * (1.0f - t); }
+float EaseInOut(float t) { t = std::clamp(t, 0.0f, 1.0f); return t * t * (3.0f - 2.0f * t); }
+float Seg(float t, float a, float b) { return std::clamp((t - a) / (b - a), 0.0f, 1.0f); }
+
 bool AnyKeyOrClick() {
     if (ImGui::IsAnyMouseDown() || ImGui::IsMouseClicked(0) || ImGui::IsMouseClicked(1)) return true;
     for (int k = ImGuiKey_NamedKey_BEGIN; k < ImGuiKey_NamedKey_END; ++k) {
@@ -70,6 +89,8 @@ void PlayerShell::Init(Window* window, const PresentationConfig& cfg, const fs::
 }
 
 void PlayerShell::RefreshSaves() { m_saves = ListSaves(m_savesDir); }
+
+void PlayerShell::BeginEngineIntro() { m_page = Page::EngineIntro; m_time = 0.0f; m_fadeOut = -1.0f; }
 
 void PlayerShell::BeginSplash() { m_page = Page::Splash; m_time = 0.0f; m_fadeOut = -1.0f; }
 
@@ -158,6 +179,7 @@ ShellEvents PlayerShell::Draw(float dt, int w, int h) {
         if (m_fadeOut >= 0.45f) { ev = m_pendingEv; m_fadeOut = -1.0f; }
     } else {
         switch (m_page) {
+            case Page::EngineIntro: DrawEngineIntro(w, h, ev); break;
             case Page::Splash: DrawSplash(dt, w, h, ev); break;
             case Page::Main: DrawMain(dt, w, h, ev); break;
             case Page::LoadGame: case Page::Chapters: case Page::Settings: case Page::Credits:
@@ -188,6 +210,46 @@ void PlayerShell::DrawToastAndFade(float dt, int w, int h) {
                           m_toastError ? IM_COL32(120, 20, 24, 230) : IM_COL32(20, 24, 32, 230), 6.0f * s);
         dl->AddText(ImGui::GetFont(), size, ImVec2(x, y), IM_COL32(255, 255, 255, 255), m_toast.c_str());
     }
+}
+
+// Engine intro (Valve-style): the two triangles of the mark fly together and connect, spin, then the
+// logo zooms out and "STRATA SOURCE" appears with the copyright line at the bottom right.
+void PlayerShell::DrawEngineIntro(int w, int h, ShellEvents& ev) {
+    const float t = m_time, T = kEngineIntroSeconds;
+    const float s = UiScale(w, h), W = (float)w, H = (float)h;
+    ImDrawList* dl = ImGui::GetBackgroundDrawList();
+    dl->AddRectFilled(ImVec2(0, 0), ImVec2(W, H), IM_COL32(0, 0, 0, 255));
+
+    const float fade = std::min(Seg(t, 0.0f, 0.4f), 1.0f - Seg(t, T - 0.6f, T));
+    const float approach = 1.0f - EaseOut(Seg(t, 0.2f, 1.6f));        // 1 = far apart, 0 = connected
+    const float spin = EaseInOut(Seg(t, 1.8f, 3.8f));                 // two full turns, ends upright
+    const float zoom = EaseInOut(Seg(t, 3.8f, 5.0f));                 // big -> small
+    const float size = 96.0f * s;
+    const float scale = (1.0f + 0.9f * spin) * (1.0f - zoom) + 0.9f * zoom;
+    const float cy = H * 0.5f - zoom * H * 0.1f;
+    const ImVec2 c(W * 0.5f, cy);
+
+    // Flash where the triangles meet.
+    float flash = 1.0f - Seg(t, 1.5f, 2.1f);
+    if (t > 1.5f && flash > 0.0f) dl->AddCircleFilled(c, size * 1.4f * (1.0f - flash * 0.5f), IM_COL32(255, 255, 255, (int)(flash * 70 * fade)), 48);
+
+    DrawMarkXf(dl, c, size, scale, spin * 4.0f * 3.14159265f, approach * 1.2f, fade);
+
+    const float ta = EaseInOut(Seg(t, 4.5f, 5.4f)) * fade;
+    if (ta > 0.0f) {
+        if (ImFont* large = LargeUiFont()) ImGui::PushFont(large);
+        TextC(dl, 44.0f * s, W * 0.5f, cy + 70.0f * s, White(ta), "STRATA SOURCE");
+        if (LargeUiFont()) ImGui::PopFont();
+    }
+    const float ca = EaseInOut(Seg(t, 4.8f, 5.6f)) * fade;
+    if (ca > 0.0f) {
+        const char* line = "Copyright (C) All Rights Reserved! Canyon Lake Labs";
+        ImFont* f = ImGui::GetFont();
+        const float fs = 14.0f * s;
+        ImVec2 sz = f->CalcTextSizeA(fs, 1e9f, 0.0f, line);
+        dl->AddText(f, fs, ImVec2(W - sz.x - 24.0f * s, H - sz.y - 18.0f * s), White(ca * 0.7f), line);
+    }
+    if (t >= T || (t > 0.3f && AnyKeyOrClick())) ev.introFinished = true;
 }
 
 void PlayerShell::DrawSplash(float dt, int w, int h, ShellEvents& ev) {

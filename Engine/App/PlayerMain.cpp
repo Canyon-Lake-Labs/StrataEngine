@@ -74,17 +74,18 @@ int main(int argc, char** argv) {
     Log::Initialize();
     std::string path, shotPath;
     int maxFrames = -1;
-    bool noSplash = false, noMenu = false;
+    bool noSplash = false, noMenu = false, noIntro = false;
     for (int i = 1; i < argc; ++i) {
         if (!std::strcmp(argv[i], "--frames") && i + 1 < argc) maxFrames = std::atoi(argv[++i]);
         else if (!std::strcmp(argv[i], "--screenshot") && i + 1 < argc) shotPath = argv[++i];
         else if (!std::strcmp(argv[i], "--no-splash")) noSplash = true;
         else if (!std::strcmp(argv[i], "--no-menu")) noMenu = true;
+        else if (!std::strcmp(argv[i], "--no-intro")) noIntro = true;
         else if (argv[i][0] != '-') path = argv[i];
     }
     if (path.empty()) path = MountBundledPak();
     if (path.empty()) {
-        STRATA_ERROR("usage: StrataPlayer <project.strataproj | scene.strscene> [--frames N] [--no-splash] [--no-menu]");
+        STRATA_ERROR("usage: StrataPlayer <project.strataproj | scene.strscene> [--frames N] [--no-splash] [--no-menu] [--no-intro]");
         return 2;
     }
 
@@ -206,7 +207,16 @@ int main(int argc, char** argv) {
         return std::string(prefix) + " " + FormatSaveTimestamp((int64_t)std::time(nullptr));
     };
 
-    if (useSplash) shell.BeginSplash();
+    // Engine intro (Strata Source) always precedes the project's own splash/menu; --no-intro or a
+    // screenshot/headless frame budget skips it.
+    const bool useIntro = !noIntro && !noSplash && maxFrames < 0 && shotPath.empty();
+    auto afterIntro = [&]() {
+        if (useSplash) shell.BeginSplash();
+        else if (useMenu) shell.BeginMenu();
+        else startGame(scenePath, nullptr);
+    };
+    if (useIntro) shell.BeginEngineIntro();
+    else if (useSplash) shell.BeginSplash();
     else if (useMenu) shell.BeginMenu();
     else startGame(scenePath, nullptr);
 
@@ -235,7 +245,7 @@ int main(int argc, char** argv) {
         int w = window.FramebufferWidth(), h = window.FramebufferHeight();
         if (w > 0 && h > 0) {
             fbo.Resize(w, h);
-            if (shell.CurrentPage() == PlayerShell::Page::Splash) {
+            if (shell.CurrentPage() == PlayerShell::Page::Splash || shell.CurrentPage() == PlayerShell::Page::EngineIntro) {
                 glBindFramebuffer(GL_FRAMEBUFFER, 0);
                 glClearColor(0, 0, 0, 1);
                 glClear(GL_COLOR_BUFFER_BIT);
@@ -284,6 +294,7 @@ int main(int argc, char** argv) {
         ImGui::NewFrame();
         ShellEvents ev = shell.Draw(dt, window.Width(), window.Height());
         if (ev.quit) window.RequestClose();
+        if (ev.introFinished) afterIntro();
         if (ev.splashFinished) {
             if (useMenu) shell.BeginMenu();
             else startGame(scenePath, nullptr);

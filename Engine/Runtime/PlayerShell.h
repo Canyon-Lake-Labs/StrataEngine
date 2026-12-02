@@ -25,6 +25,7 @@ struct ShellEvents {
     bool returnToMenu = false;
     bool saveGame = false;            // pause overlay "Save Game"
     bool splashFinished = false;
+    bool introFinished = false;       // engine intro (Strata Source) done or skipped
 };
 
 // Standalone-player presentation: splash, main menu, load/chapters/settings/credits pages and the
@@ -32,10 +33,11 @@ struct ShellEvents {
 // blocked while a page is open). The menu background is rendered by the caller via SceneRenderer.
 class PlayerShell {
 public:
-    enum class Page { None, Splash, Main, LoadGame, Chapters, Settings, Credits, Pause };
+    enum class Page { None, EngineIntro, Splash, Main, LoadGame, Chapters, Settings, Credits, Pause };
 
     void Init(Window* window, const PresentationConfig& cfg, const fs::Path& savesDir,
               const std::string& projectName, const PlayerSettings& settings, const fs::Path& settingsFile);
+    void BeginEngineIntro();                      // Strata Source intro, shown before the project splash
     void BeginSplash();
     void BeginMenu();
     void BeginPause();
@@ -43,9 +45,10 @@ public:
     void ShowToast(const std::string& text, bool error);
     void RefreshSaves();
 
+    static constexpr float kEngineIntroSeconds = 7.0f;
     Page CurrentPage() const { return m_page; }
     bool Active() const { return m_page != Page::None; }
-    bool MenuBackgroundVisible() const { return m_page != Page::None && m_page != Page::Splash && m_page != Page::Pause; }
+    bool MenuBackgroundVisible() const { return m_page != Page::None && m_page != Page::Splash && m_page != Page::EngineIntro && m_page != Page::Pause; }
     const PlayerSettings& Settings() const { return m_settings; }
     void ApplySettingsToSystems();                // window / audio / input parts
 
@@ -53,6 +56,7 @@ public:
     ShellEvents Draw(float dt, int width, int height);
 
 private:
+    void DrawEngineIntro(int w, int h, ShellEvents& ev);
     void DrawSplash(float dt, int w, int h, ShellEvents& ev);
     void DrawMain(float dt, int w, int h, ShellEvents& ev);
     void DrawSubPage(float dt, int w, int h, ShellEvents& ev);
