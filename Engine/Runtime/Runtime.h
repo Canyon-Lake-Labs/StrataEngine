@@ -65,6 +65,7 @@ public:
 private:
     void SyncAudio();
     void ApplyNoclip(float dt);
+    void UpdateCharacters(float dt);
     void UpdateEffects(float dt);
     void OnCollision(const CollisionEvent& e);
     void FireEntityTrigger(GameObject* trigger, GameObject* activator);
@@ -93,6 +94,7 @@ private:
     bool m_noclipApplied = false;
     bool m_savedGravity = true;
     uint32_t m_savedMask = 0xFFFFFFFFu;
+    CharacterMode m_savedMode = CharacterMode::FirstPerson;
 };
 
 } // namespace strata

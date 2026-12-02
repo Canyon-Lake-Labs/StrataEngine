@@ -17,7 +17,8 @@ class Mesh;
 
 enum class ComponentType {
     MeshRenderer, Camera, Light, Rigidbody, BoxCollider, SphereCollider, AudioSource, Script,
-    Weapon, Menu, EntityIO, Displacement, MeshCollider, Joint, ParticleEmitter, Animator, Count
+    Weapon, Menu, EntityIO, Displacement, MeshCollider, Joint, ParticleEmitter, Animator,
+    CharacterController, Count
 };
 
 class Component {
@@ -447,6 +448,98 @@ public:
     std::string customScriptPath;
     std::vector<MenuButton> buttons;
     std::vector<MenuButton> chapters;
+};
+
+enum class CharacterMode { FirstPerson, ThirdPerson, TopDown, FreeFly, Spectator, Custom, Count };
+const char* CharacterModeName(CharacterMode m);
+
+// Kinematic capsule character driven by CharacterMotor (Physics/CharacterMotor.h).
+// `center` is the capsule center relative to the object's origin (feet at center.y - height/2).
+// Physics treats the owner as a kinematic obstacle; a Rigidbody on it is not simulated.
+class CharacterController : public Component {
+public:
+    ComponentType Type() const override { return ComponentType::CharacterController; }
+    const char* TypeName() const override { return "CharacterController"; }
+    Json ToJson() const override;
+    void FromJson(const Json& j) override;
+    std::unique_ptr<Component> Clone() const override;
+
+    CharacterMode mode = CharacterMode::FirstPerson;
+    bool readInput = true;          // false: scripts drive it through moveInput / RequestJump
+
+    // Movement (m/s, m/s^2).
+    float walkSpeed = 4.5f;
+    float sprintSpeed = 7.5f;
+    float crouchSpeed = 2.2f;
+    float acceleration = 60.0f;
+    float deceleration = 50.0f;
+    float airAcceleration = 12.0f;
+    float groundFriction = 8.0f;
+    float airFriction = 0.1f;
+    float flySpeed = 10.0f;
+
+    // Jumping and falling.
+    float jumpHeight = 1.2f;
+    float gravity = 22.0f;          // m/s^2 downward; independent of the scene gravity
+    float maxFallSpeed = 40.0f;
+    float coyoteTime = 0.12f;
+    float jumpBuffer = 0.12f;
+    float jumpCutMultiplier = 0.5f; // upward speed kept when jump is released early (1 = off)
+    int maxAirJumps = 0;
+
+    // Ground handling.
+    float maxSlope = 50.0f;         // degrees
+    float stepHeight = 0.35f;
+    float snapDistance = 0.3f;
+    float skinWidth = 0.015f;
+
+    // Capsule.
+    float radius = 0.35f;
+    float height = 1.8f;
+    Vec3 center = Vec3(0, 0.9f, 0);
+    uint32_t collisionMask = 0xFFFFFFFFu;
+
+    // Camera.
+    float mouseSensitivity = 0.12f; // degrees per pixel (the player setting scales it again)
+    float minPitch = -85.0f;
+    float maxPitch = 85.0f;
+    float lookSmoothing = 0.0f;     // seconds; 0 = raw
+    float eyeHeight = 1.62f;        // camera height above the origin (first person)
+    Vec3 cameraOffset = Vec3(0.0f, 0.4f, 4.0f);   // third person: (right, up, back)
+    float topDownHeight = 14.0f;
+    std::string cameraName;         // camera to drive; empty = first Camera child, else primary camera
+
+    // Runtime state (not serialized).
+    Vec3 velocity;
+    float yaw = 0, pitch = 0;       // degrees, smoothed
+    float targetYaw = 0, targetPitch = 0;
+    bool grounded = false;
+    Vec3 groundNormal = Vec3(0, 1, 0);
+    float slopeAngle = 0;
+    GameObject* groundObject = nullptr;
+    bool hitWall = false, hitCeiling = false, steppedUp = false, snapped = false;
+    static constexpr int kMaxContacts = 8;
+    int contactCount = 0;
+    Vec3 contactPoints[kMaxContacts];
+    Vec3 contactNormals[kMaxContacts];
+    Vec3 inputDir;                  // world-space wish direction (unit or zero)
+    Vec2 moveInput;                 // x = right, y = forward, each -1..1
+    bool sprintInput = false, crouchInput = false, jumpHeld = false;
+    float verticalInput = 0;        // fly modes: +1 up, -1 down
+    float timeSinceGrounded = 1e3f;
+    float timeSinceJumpPressed = 1e3f;
+    int airJumpsUsed = 0;
+    bool jumping = false;
+    bool initialized = false;
+    float accumulator = 0;
+    float lastStepDt = 0;
+    int lastSubsteps = 0;
+    Vec3 actualVelocity;            // measured position change / frame time
+    Vec3 lastPosition;
+    Vec3 probeStart, probeEnd;      // last ground probe (debug draw)
+
+    void RequestJump() { timeSinceJumpPressed = 0; }
+    void ResetRuntime();
 };
 
 } // namespace strata

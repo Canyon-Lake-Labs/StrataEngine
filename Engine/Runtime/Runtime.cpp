@@ -7,6 +7,7 @@
 #include "Audio/AudioSystem.h"
 #include "Core/FileSystem.h"
 #include "Core/Log.h"
+#include "Physics/CharacterMotor.h"
 #include "Platform/Input.h"
 #include "Scripting/GDScript.h"
 #include <sstream>
@@ -219,13 +220,29 @@ void Runtime::SyncAudio() {
 void Runtime::SetNoclip(bool on) {
     m_cheats.noclip = on;
     if (!on && m_noclipApplied && m_scene) {
-        if (GameObject* p = m_scene->Find("Player"))
-            if (auto* rb = p->Get<Rigidbody>()) {
+        if (GameObject* p = m_scene->Find("Player")) {
+            if (auto* cc = p->Get<CharacterController>()) {
+                cc->mode = m_savedMode;
+                cc->velocity = Vec3(0, 0, 0);
+            } else if (auto* rb = p->Get<Rigidbody>()) {
                 rb->useGravity = m_savedGravity;
                 rb->collisionMask = m_savedMask;
                 rb->velocity = Vec3(0, 0, 0);
             }
+        }
         m_noclipApplied = false;
+    }
+}
+
+// Kinematic character controllers: input, movement and camera, before weapons and
+// physics so both see this frame's player and camera transforms.
+void Runtime::UpdateCharacters(float dt) {
+    for (auto& o : m_scene->Objects()) {
+        auto* cc = o->Get<CharacterController>();
+        if (!cc || !cc->enabled || o->pendingDestroy || !o->ActiveInHierarchy()) continue;
+        if (cc->readInput) CharacterMotor::ReadInput(*cc, dt);
+        CharacterMotor::Update(*m_scene, *cc, dt);
+        CharacterMotor::UpdateCamera(*m_scene, *cc);
     }
 }
 
@@ -236,6 +253,14 @@ void Runtime::ApplyNoclip(float dt) {
     if (!m_cheats.noclip) return;
     if (!m_cheats.enabled) { SetNoclip(false); return; }
     GameObject* p = m_scene->Find("Player");
+    if (auto* cc = p ? p->Get<CharacterController>() : nullptr) {
+        if (!m_noclipApplied) {
+            m_savedMode = cc->mode;
+            m_noclipApplied = true;
+        }
+        cc->mode = CharacterMode::Spectator;
+        return;
+    }
     auto* rb = p ? p->Get<Rigidbody>() : nullptr;
     if (!rb) return;
     if (!m_noclipApplied) {
@@ -271,6 +296,7 @@ void Runtime::Update(float dt, bool stepOnce) {
     if (m_paused && !stepOnce) return;
     float stepDt = stepOnce ? m_scene->settings.fixedTimestep : dt;
     ApplyNoclip(stepDt);
+    UpdateCharacters(stepDt);
     m_weapons.Update(*m_scene, m_physics, stepDt);
     if (stepOnce) m_physics.Step(*m_scene, m_scene->settings.fixedTimestep);
     else m_physics.Update(*m_scene, dt);

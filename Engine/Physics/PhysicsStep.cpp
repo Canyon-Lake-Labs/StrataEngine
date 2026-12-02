@@ -110,7 +110,10 @@ void PhysicsWorld::Step(Scene& scene, float dt) {
             b.restitution = Clamp(b.rb->restitution, 0.0f, 1.0f);
             if (!Finite(b.rb->velocity)) b.rb->velocity = {};
             if (!Finite(b.rb->angularVelocity)) b.rb->angularVelocity = {};
-            if (!b.rb->isStatic && b.rb->mass > 1e-6f && std::isfinite(b.rb->mass)) {
+            // A CharacterController moves its owner kinematically; the body is only an obstacle.
+            auto* cc = o->Get<CharacterController>();
+            bool character = cc && cc->enabled;
+            if (!character && !b.rb->isStatic && b.rb->mass > 1e-6f && std::isfinite(b.rb->mass)) {
                 b.dynamic = true;
                 b.invMass = 1.0f / b.rb->mass;
                 b.lockRot = b.rb->lockRotation;

@@ -11,7 +11,8 @@ namespace strata {
 
 static const char* kNames[] = {"MeshRenderer", "Camera",      "Light",  "Rigidbody",
                                "BoxCollider",  "SphereCollider", "AudioSource", "Script",
-                               "Weapon", "Menu", "Entity I/O", "Displacement", "MeshCollider", "Joint", "ParticleEmitter", "Animator"};
+                               "Weapon", "Menu", "Entity I/O", "Displacement", "MeshCollider", "Joint", "ParticleEmitter", "Animator",
+                               "CharacterController"};
 
 const char* ComponentTypeName(ComponentType t) {
     int i = (int)t;
@@ -42,6 +43,7 @@ std::unique_ptr<Component> CreateComponent(ComponentType t) {
     case ComponentType::Joint: return std::make_unique<Joint>();
     case ComponentType::ParticleEmitter: return std::make_unique<ParticleEmitter>();
     case ComponentType::Animator: return std::make_unique<Animator>();
+    case ComponentType::CharacterController: return std::make_unique<CharacterController>();
     case ComponentType::Count: break;
     }
     return nullptr;
@@ -602,6 +604,87 @@ void MenuComponent::FromJson(const Json& j) {
             chapters.push_back(b);
         }
     }
+}
+
+static const char* kCharacterModes[] = {"FirstPerson", "ThirdPerson", "TopDown", "FreeFly", "Spectator", "Custom"};
+
+const char* CharacterModeName(CharacterMode m) {
+    int i = (int)m;
+    return (i >= 0 && i < (int)CharacterMode::Count) ? kCharacterModes[i] : "FirstPerson";
+}
+
+Json CharacterController::ToJson() const {
+    return Json{{"mode", CharacterModeName(mode)}, {"readInput", readInput},
+                {"walkSpeed", walkSpeed}, {"sprintSpeed", sprintSpeed}, {"crouchSpeed", crouchSpeed},
+                {"acceleration", acceleration}, {"deceleration", deceleration},
+                {"airAcceleration", airAcceleration}, {"groundFriction", groundFriction},
+                {"airFriction", airFriction}, {"flySpeed", flySpeed},
+                {"jumpHeight", jumpHeight}, {"gravity", gravity}, {"maxFallSpeed", maxFallSpeed},
+                {"coyoteTime", coyoteTime}, {"jumpBuffer", jumpBuffer}, {"jumpCut", jumpCutMultiplier},
+                {"maxAirJumps", maxAirJumps}, {"maxSlope", maxSlope}, {"stepHeight", stepHeight},
+                {"snapDistance", snapDistance}, {"skinWidth", skinWidth},
+                {"radius", radius}, {"height", height}, {"center", strata::ToJson(center)},
+                {"collisionMask", collisionMask}, {"mouseSensitivity", mouseSensitivity},
+                {"minPitch", minPitch}, {"maxPitch", maxPitch}, {"lookSmoothing", lookSmoothing},
+                {"eyeHeight", eyeHeight}, {"cameraOffset", strata::ToJson(cameraOffset)},
+                {"topDownHeight", topDownHeight}, {"camera", cameraName}};
+}
+
+void CharacterController::FromJson(const Json& j) {
+    std::string m = GetOr(j, "mode", std::string("FirstPerson"));
+    mode = CharacterMode::FirstPerson;
+    for (int i = 0; i < (int)CharacterMode::Count; ++i)
+        if (m == kCharacterModes[i]) mode = (CharacterMode)i;
+    readInput = GetOr(j, "readInput", true);
+    walkSpeed = std::max(0.0f, GetOr(j, "walkSpeed", 4.5f));
+    sprintSpeed = std::max(0.0f, GetOr(j, "sprintSpeed", 7.5f));
+    crouchSpeed = std::max(0.0f, GetOr(j, "crouchSpeed", 2.2f));
+    acceleration = std::max(0.0f, GetOr(j, "acceleration", 60.0f));
+    deceleration = std::max(0.0f, GetOr(j, "deceleration", 50.0f));
+    airAcceleration = std::max(0.0f, GetOr(j, "airAcceleration", 12.0f));
+    groundFriction = std::max(0.0f, GetOr(j, "groundFriction", 8.0f));
+    airFriction = std::max(0.0f, GetOr(j, "airFriction", 0.1f));
+    flySpeed = std::max(0.0f, GetOr(j, "flySpeed", 10.0f));
+    jumpHeight = std::max(0.0f, GetOr(j, "jumpHeight", 1.2f));
+    gravity = std::max(0.0f, GetOr(j, "gravity", 22.0f));
+    maxFallSpeed = std::max(0.1f, GetOr(j, "maxFallSpeed", 40.0f));
+    coyoteTime = Clamp(GetOr(j, "coyoteTime", 0.12f), 0.0f, 1.0f);
+    jumpBuffer = Clamp(GetOr(j, "jumpBuffer", 0.12f), 0.0f, 1.0f);
+    jumpCutMultiplier = Clamp(GetOr(j, "jumpCut", 0.5f), 0.0f, 1.0f);
+    maxAirJumps = Clamp(GetOr(j, "maxAirJumps", 0), 0, 8);
+    maxSlope = Clamp(GetOr(j, "maxSlope", 50.0f), 0.0f, 89.0f);
+    stepHeight = Clamp(GetOr(j, "stepHeight", 0.35f), 0.0f, 2.0f);
+    snapDistance = Clamp(GetOr(j, "snapDistance", 0.3f), 0.0f, 2.0f);
+    skinWidth = Clamp(GetOr(j, "skinWidth", 0.015f), 0.001f, 0.1f);
+    radius = Clamp(GetOr(j, "radius", 0.35f), 0.05f, 5.0f);
+    height = std::max(radius * 2.0f, GetOr(j, "height", 1.8f));
+    center = GetVec3(j, "center", Vec3(0, height * 0.5f, 0));
+    collisionMask = GetOr(j, "collisionMask", 0xFFFFFFFFu);
+    mouseSensitivity = Clamp(GetOr(j, "mouseSensitivity", 0.12f), 0.001f, 5.0f);
+    minPitch = Clamp(GetOr(j, "minPitch", -85.0f), -89.9f, 0.0f);
+    maxPitch = Clamp(GetOr(j, "maxPitch", 85.0f), 0.0f, 89.9f);
+    lookSmoothing = Clamp(GetOr(j, "lookSmoothing", 0.0f), 0.0f, 1.0f);
+    eyeHeight = GetOr(j, "eyeHeight", 1.62f);
+    cameraOffset = GetVec3(j, "cameraOffset", Vec3(0.0f, 0.4f, 4.0f));
+    topDownHeight = std::max(1.0f, GetOr(j, "topDownHeight", 14.0f));
+    cameraName = GetOr(j, "camera", std::string());
+}
+
+void CharacterController::ResetRuntime() {
+    CharacterController fresh;
+    velocity = Vec3(); yaw = pitch = targetYaw = targetPitch = 0;
+    grounded = false; groundNormal = Vec3(0, 1, 0); slopeAngle = 0; groundObject = nullptr;
+    hitWall = hitCeiling = steppedUp = snapped = false; contactCount = 0;
+    inputDir = Vec3(); moveInput = Vec2(); sprintInput = crouchInput = jumpHeld = false; verticalInput = 0;
+    timeSinceGrounded = fresh.timeSinceGrounded; timeSinceJumpPressed = fresh.timeSinceJumpPressed;
+    airJumpsUsed = 0; jumping = false; initialized = false; accumulator = 0; lastStepDt = 0; lastSubsteps = 0;
+    actualVelocity = lastPosition = probeStart = probeEnd = Vec3();
+}
+
+std::unique_ptr<Component> CharacterController::Clone() const {
+    auto c = std::make_unique<CharacterController>(*this);
+    c->ResetRuntime();
+    return c;
 }
 
 } // namespace strata

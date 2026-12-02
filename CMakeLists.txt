@@ -256,6 +256,7 @@ if(STRATA_BUILD_TESTS)
     Tests/MapTests.cpp
     Tests/PresentationTests.cpp
     Tests/EffectsTests.cpp
+    Tests/CharacterTests.cpp
   )
   target_link_libraries(StrataTests PRIVATE strata_engine)
   target_include_directories(StrataTests PRIVATE Tests)

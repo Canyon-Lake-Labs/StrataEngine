@@ -505,6 +505,63 @@ void EditorApp::DrawInspector() {
                 else std::sort(a->keys.begin(), a->keys.end(), [](const AnimKey& x, const AnimKey& y) { return x.time < y.time; });
                 break;
             }
+            case ComponentType::CharacterController: {
+                auto* cc = static_cast<CharacterController*>(c);
+                int mode = (int)cc->mode;
+                const char* modes[] = {"First Person", "Third Person", "Top Down", "Free Fly", "Spectator", "Custom (script)"};
+                if (ImGui::Combo("Mode", &mode, modes, IM_ARRAYSIZE(modes))) { cc->mode = (CharacterMode)mode; ed = true; }
+                ed |= ImGui::Checkbox("Read Player Input", &cc->readInput);
+                if (ImGui::TreeNodeEx("Movement", ImGuiTreeNodeFlags_DefaultOpen)) {
+                    ed |= ImGui::DragFloat("Walk Speed", &cc->walkSpeed, 0.05f, 0, 50);
+                    ed |= ImGui::DragFloat("Sprint Speed", &cc->sprintSpeed, 0.05f, 0, 80);
+                    ed |= ImGui::DragFloat("Crouch Speed", &cc->crouchSpeed, 0.05f, 0, 50);
+                    ed |= ImGui::DragFloat("Acceleration", &cc->acceleration, 0.5f, 0, 500);
+                    ed |= ImGui::DragFloat("Deceleration", &cc->deceleration, 0.5f, 0, 500);
+                    ed |= ImGui::DragFloat("Air Acceleration", &cc->airAcceleration, 0.25f, 0, 200);
+                    ed |= ImGui::DragFloat("Ground Friction", &cc->groundFriction, 0.1f, 0, 50);
+                    ed |= ImGui::DragFloat("Air Friction", &cc->airFriction, 0.01f, 0, 10);
+                    ed |= ImGui::DragFloat("Fly Speed", &cc->flySpeed, 0.1f, 0, 200);
+                    ImGui::TreePop();
+                }
+                if (ImGui::TreeNodeEx("Jump & Gravity", ImGuiTreeNodeFlags_DefaultOpen)) {
+                    ed |= ImGui::DragFloat("Jump Height", &cc->jumpHeight, 0.02f, 0, 20);
+                    ed |= ImGui::DragFloat("Gravity", &cc->gravity, 0.1f, 0, 200);
+                    ed |= ImGui::DragFloat("Max Fall Speed", &cc->maxFallSpeed, 0.5f, 0.1f, 500);
+                    ed |= ImGui::DragFloat("Coyote Time", &cc->coyoteTime, 0.005f, 0, 1);
+                    ed |= ImGui::DragFloat("Jump Buffer", &cc->jumpBuffer, 0.005f, 0, 1);
+                    ed |= ImGui::SliderFloat("Jump Cut", &cc->jumpCutMultiplier, 0, 1);
+                    ed |= ImGui::SliderInt("Air Jumps", &cc->maxAirJumps, 0, 8);
+                    ImGui::TreePop();
+                }
+                if (ImGui::TreeNodeEx("Ground & Capsule", ImGuiTreeNodeFlags_DefaultOpen)) {
+                    ed |= ImGui::SliderFloat("Max Slope", &cc->maxSlope, 0, 89, "%.0f deg");
+                    ed |= ImGui::DragFloat("Step Height", &cc->stepHeight, 0.01f, 0, 2);
+                    ed |= ImGui::DragFloat("Snap Distance", &cc->snapDistance, 0.01f, 0, 2);
+                    ed |= ImGui::DragFloat("Radius", &cc->radius, 0.01f, 0.05f, 5);
+                    ed |= ImGui::DragFloat("Height", &cc->height, 0.01f, 0.1f, 10);
+                    cc->height = std::max(cc->height, cc->radius * 2.0f);
+                    ed |= DragVec3("Center", cc->center, 0.01f);
+                    if (ImGui::SmallButton("Fit Center To Height")) { cc->center = Vec3(0, cc->height * 0.5f, 0); ed = true; }
+                    ImGui::TreePop();
+                }
+                if (ImGui::TreeNodeEx("Camera", ImGuiTreeNodeFlags_DefaultOpen)) {
+                    ed |= ImGui::DragFloat("Mouse Sensitivity", &cc->mouseSensitivity, 0.002f, 0.001f, 5);
+                    ed |= ImGui::DragFloat("Min Pitch", &cc->minPitch, 0.5f, -89.9f, 0);
+                    ed |= ImGui::DragFloat("Max Pitch", &cc->maxPitch, 0.5f, 0, 89.9f);
+                    ed |= ImGui::DragFloat("Look Smoothing", &cc->lookSmoothing, 0.002f, 0, 1);
+                    ed |= ImGui::DragFloat("Eye Height", &cc->eyeHeight, 0.01f, 0, 10);
+                    ed |= DragVec3("Third Person Offset", cc->cameraOffset, 0.02f);
+                    ed |= ImGui::DragFloat("Top Down Height", &cc->topDownHeight, 0.1f, 1, 200);
+                    ed |= ImGui::InputText("Camera Object", &cc->cameraName);
+                    ImGui::TreePop();
+                }
+                if (play != PlayState::Edit) {
+                    Vec3 hv(cc->velocity.x, 0, cc->velocity.z);
+                    ImGui::TextDisabled("speed %.2f m/s  vy %.2f  %s  slope %.1f", Length(hv), cc->velocity.y,
+                                        cc->grounded ? "grounded" : "air", cc->slopeAngle);
+                }
+                break;
+            }
             case ComponentType::Count:
                 break;
             }
