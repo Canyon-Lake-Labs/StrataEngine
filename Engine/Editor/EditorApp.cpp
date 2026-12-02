@@ -3,6 +3,7 @@
 // Strata Engine - Canyon Lake Labs
 // Editor entry: window/GL/ImGui setup, main loop, dockspace, misc panels, native dialogs.
 #include "Editor/EditorApp.h"
+#include "Editor/EditorPrefs.h"
 #include "Audio/AudioSystem.h"
 #include "Core/Log.h"
 #include "Core/Time.h"
@@ -403,6 +404,7 @@ void EditorApp::Frame() {
         ImGui::End();
     }
 
+    SaveConfig();   // preferences persist as soon as they change (the web build never reaches shutdown)
     ImGui::Render();
     Framebuffer::BindDefault(window.FramebufferWidth(), window.FramebufferHeight());
     glClearColor(0.08f, 0.08f, 0.09f, 1);
@@ -595,16 +597,39 @@ int EditorApp::Run(int argc, char** argv) {
 }
 
 void EditorApp::LoadConfig() {
-    std::string text = fs::ReadText(fs::Join(fs::UserDataDirectory(), "editor.cfg"));
-    size_t p = text.find("arrowLookSpeed=");
-    if (p != std::string::npos) {
-        float v = (float)atof(text.c_str() + p + 15);
-        if (v >= 0.1f && v <= 5.0f) arrowLookSpeed = v;
-    }
+    savedConfig = fs::ReadText(fs::Join(fs::UserDataDirectory(), "editor.cfg"));
+    EditorPrefs p = ParseEditorPrefs(savedConfig);
+    arrowLookSpeed = p.arrowLookSpeed;
+    theme = (ThemeKind)p.theme;
+    for (int i = 0; i < 3; ++i) accent[i] = p.accent[i];
+    hideTooltips = p.hideTooltips;
+    showFps = p.showFps;
+    snapEnabled = p.snapEnabled;
+    snapStep = p.snapStep;
+    angleStep = p.angleStep;
+    showHierarchy = p.showHierarchy;
+    showInspector = p.showInspector;
+    showBrowser = p.showBrowser;
+    showViewportTools = p.showViewportTools;
 }
 
 void EditorApp::SaveConfig() const {
-    fs::WriteText(fs::Join(fs::UserDataDirectory(), "editor.cfg"), "arrowLookSpeed=" + std::to_string(arrowLookSpeed) + "\n");
+    EditorPrefs p;
+    p.arrowLookSpeed = arrowLookSpeed;
+    p.theme = (int)theme;
+    for (int i = 0; i < 3; ++i) p.accent[i] = accent[i];
+    p.hideTooltips = hideTooltips;
+    p.showFps = showFps;
+    p.snapEnabled = snapEnabled;
+    p.snapStep = snapStep;
+    p.angleStep = angleStep;
+    p.showHierarchy = showHierarchy;
+    p.showInspector = showInspector;
+    p.showBrowser = showBrowser;
+    p.showViewportTools = showViewportTools;
+    std::string text = SerializeEditorPrefs(p);
+    if (text == savedConfig) return;
+    if (fs::WriteText(fs::Join(fs::UserDataDirectory(), "editor.cfg"), text)) savedConfig = text;
 }
 
 } // namespace strata

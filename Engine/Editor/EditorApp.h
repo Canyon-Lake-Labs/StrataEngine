@@ -86,7 +86,8 @@ public:
     bool showViewportHelp = true;       // controls hint text in the Viewport
     float arrowLookSpeed = 1.0f;        // arrow-key camera look speed multiplier (saved in editor.cfg)
     void LoadConfig();
-    void SaveConfig() const;
+    void SaveConfig() const;            // writes editor.cfg only when a preference changed
+    mutable std::string savedConfig;    // last text written to / read from editor.cfg
     bool hideTooltips = false;          // hide editor hover tooltips and viewport hints
     bool resetViewportToolsPos = false;
     bool viewportVisible = false, viewportSceneMode = false;   // set by DrawViewport each frame
