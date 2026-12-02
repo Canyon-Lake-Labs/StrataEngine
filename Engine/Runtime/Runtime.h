@@ -45,13 +45,26 @@ public:
     }
     // Set by Lua Game.quit(); the host (player or editor) decides how to honour it.
     bool ConsumeQuitRequest() { bool q = m_quitRequested; m_quitRequested = false; return q; }
+    void RequestQuit() { m_quitRequested = true; }
     Scene* CurrentScene() const { return m_scene; }
+
+    // Developer cheats (console: sv_cheats, noclip, god, notarget). Off until sv_cheats 1.
+    struct Cheats {
+        bool enabled = false;
+        bool noclip = false;
+        bool god = false;
+        bool notarget = false;
+        float noclipSpeed = 8.0f;
+    };
+    Cheats& GetCheats() { return m_cheats; }
+    void SetNoclip(bool on);
 
     // Use key: fire "OnUse" on the interactable object under the crosshair.
     bool Use();
 
 private:
     void SyncAudio();
+    void ApplyNoclip(float dt);
     void UpdateEffects(float dt);
     void OnCollision(const CollisionEvent& e);
     void FireEntityTrigger(GameObject* trigger, GameObject* activator);
@@ -76,6 +89,10 @@ private:
     std::string m_requestedScene;
     bool m_quitRequested = false;
     bool m_paused = false;
+    Cheats m_cheats;
+    bool m_noclipApplied = false;
+    bool m_savedGravity = true;
+    uint32_t m_savedMask = 0xFFFFFFFFu;
 };
 
 } // namespace strata

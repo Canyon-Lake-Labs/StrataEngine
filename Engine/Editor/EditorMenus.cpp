@@ -107,6 +107,8 @@ void EditorApp::DrawMenuBar() {
             if (ImGui::MenuItem("Rifle")) CreateObject("weapon_rifle");
             if (ImGui::MenuItem("Physics Gun")) CreateObject("weapon_physgun");
             if (ImGui::MenuItem("Shotgun")) CreateObject("weapon_shotgun");
+            ImGui::Separator();
+            if (ImGui::MenuItem("Remove All Weapons From Scene")) RemoveAllWeapons();
             ImGui::EndMenu();
         }
         if (ImGui::MenuItem("Game Menu", nullptr, false, e)) CreateObject("game_menu");

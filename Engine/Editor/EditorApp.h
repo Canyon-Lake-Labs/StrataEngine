@@ -153,6 +153,7 @@ public:
     Vec3 PlacementPoint() const;
     void FocusSelection();
     void DeleteSelection();
+    void RemoveAllWeapons();
     void DuplicateSelection();
     void CopySelection();                 // internal scene clipboard (snapshot)
     void PasteClipboard();                // duplicate; never relocates objects

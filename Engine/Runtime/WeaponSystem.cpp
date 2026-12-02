@@ -46,18 +46,21 @@ WeaponComponent* WeaponSystem::FindOnPlayer(Scene& scene, int slot) const {
 }
 
 GameObject* WeaponSystem::ActiveObject(Scene& scene) const {
+    if (!m_enabled) return nullptr;
     WeaponComponent* w = FindOnPlayer(scene, m_activeSlot);
     if (!w) w = FindOnPlayer(scene, -1);
     return w ? w->owner : nullptr;
 }
 
 WeaponComponent* WeaponSystem::Active(Scene& scene) const {
+    if (!m_enabled) return nullptr;
     WeaponComponent* w = FindOnPlayer(scene, m_activeSlot);
     if (!w) w = FindOnPlayer(scene, -1);
     return w;
 }
 
 bool WeaponSystem::BuildViewModel(Scene& scene, const Camera& cam, Mesh*& mesh, Mat4& model, Material& material, float& fov) {
+    if (!m_enabled) return false;
     WeaponComponent* w = FindOnPlayer(scene, m_activeSlot);
     if (!w) w = FindOnPlayer(scene, -1);
     if (!w || !w->enabled) return false;
@@ -179,6 +182,7 @@ void WeaponSystem::AdvanceAnimation(WeaponComponent& w, float dt) {
 }
 
 void WeaponSystem::Update(Scene& scene, PhysicsWorld& physics, float dt) {
+    if (!m_enabled) return;
     for (int i = 0; i < 9; ++i)
         if (Input::IsKeyPressed((Key)((int)Key::Num1 + i))) m_activeSlot = i + 1;
     for (auto& b : m_beams) b.life -= dt;

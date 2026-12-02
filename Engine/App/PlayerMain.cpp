@@ -16,6 +16,7 @@
 #include "Renderer/SceneRenderer.h"
 #include "Runtime/MenuUI.h"
 #include "Runtime/PlayerShell.h"
+#include "Runtime/GameConsole.h"
 #include "Runtime/PlayerSettings.h"
 #include "Runtime/SaveGame.h"
 #include "Runtime/Runtime.h"
@@ -143,6 +144,8 @@ int main(int argc, char** argv) {
     Framebuffer fbo;
     fbo.Create(window.FramebufferWidth(), window.FramebufferHeight());
     Runtime runtime;
+    runtime.Weapons().SetEnabled(hasProject ? project.weaponsEnabled : true);
+    GameConsole console;
     RenderSettings rs;
     rs.grid = false;
     rs.outline = false;
@@ -227,7 +230,8 @@ int main(int argc, char** argv) {
         Time::Tick();
         Input::BeginFrame();
         const float dt = std::min(Time::UnscaledDeltaTime(), 0.1f);
-        Input::SetGameplayBlocked(shell.Active());
+        if (inGame && !shell.Active() && Input::IsKeyPressed(Key::GraveAccent)) console.Toggle();
+        Input::SetGameplayBlocked(shell.Active() || console.Open());
         if (inGame && !shell.Active() && !runtime.MenuOpen() && Input::IsKeyPressed(Key::Escape)) shell.BeginPause();
         if (inGame && !shell.Active() && Input::IsKeyPressed(Key::F5)) writeSave(saveName("Quick Save"));
 
@@ -333,6 +337,10 @@ int main(int argc, char** argv) {
                 if (!runtime.RunScriptFile(action.script, &runError))
                     STRATA_ERROR("Menu script '{}': {}", action.script, runError);
             }
+        }
+        if (inGame && !shell.Active()) {
+            console.Draw(runtime, scene);
+            if (console.ConsumeRestart()) { runtime.Stop(); runtime.Start(scene); }
         }
         ImGui::Render();
         Framebuffer::BindDefault(window.FramebufferWidth(), window.FramebufferHeight());

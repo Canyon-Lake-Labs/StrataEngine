@@ -480,6 +480,19 @@ void EditorApp::DeleteSelection() {
     MarkEdited();
 }
 
+void EditorApp::RemoveAllWeapons() {
+    if (play != PlayState::Edit) return;
+    std::vector<UUID> found;   // ids, not pointers: destroying a parent also destroys its children
+    for (auto& o : scene.Objects())
+        if (o->Get<WeaponComponent>()) found.push_back(o->id);
+    int removed = 0;
+    for (UUID id : found)
+        if (auto* o = scene.FindById(id)) { scene.Destroy(o); ++removed; }
+    scene.ClearSelection();
+    if (removed) MarkEdited();
+    STRATA_INFO("Removed {} weapon object(s) from the scene", removed);
+}
+
 void EditorApp::CopySelection() {
     if (play != PlayState::Edit) return;
     clipboard.clear();
@@ -568,6 +581,7 @@ void EditorApp::Play() {
     gameplayInputActive = false;
     CommitEdits(false);
     playSnapshot = scene.Snapshot();
+    runtime.Weapons().SetEnabled(project.weaponsEnabled);
     runtime.Start(scene);
     runtime.SetPaused(false);
     play = PlayState::Playing;

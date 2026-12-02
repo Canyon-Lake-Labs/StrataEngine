@@ -142,6 +142,8 @@ void Runtime::Start(Scene& scene) {
     m_pendingIO.clear();
     m_requestedScene.clear();
     m_quitRequested = false;
+    m_noclipApplied = false;
+    m_cheats.noclip = false;
     ResolveSceneWeapons(scene);
     for (auto& o : scene.Objects())
         if (auto* io = o->Get<EntityIOComponent>()) io->fired = false;
@@ -214,6 +216,52 @@ void Runtime::SyncAudio() {
             audio.UpdateSource(*a, o->transform.WorldPosition());
 }
 
+void Runtime::SetNoclip(bool on) {
+    m_cheats.noclip = on;
+    if (!on && m_noclipApplied && m_scene) {
+        if (GameObject* p = m_scene->Find("Player"))
+            if (auto* rb = p->Get<Rigidbody>()) {
+                rb->useGravity = m_savedGravity;
+                rb->collisionMask = m_savedMask;
+                rb->velocity = Vec3(0, 0, 0);
+            }
+        m_noclipApplied = false;
+    }
+}
+
+// Flies the Player body along the camera. Runs before physics, so it overrides whatever the
+// controller script set last frame; gravity and collisions are off while it is active.
+void Runtime::ApplyNoclip(float dt) {
+    (void)dt;
+    if (!m_cheats.noclip) return;
+    if (!m_cheats.enabled) { SetNoclip(false); return; }
+    GameObject* p = m_scene->Find("Player");
+    auto* rb = p ? p->Get<Rigidbody>() : nullptr;
+    if (!rb) return;
+    if (!m_noclipApplied) {
+        m_savedGravity = rb->useGravity;
+        m_savedMask = rb->collisionMask;
+        m_noclipApplied = true;
+    }
+    rb->useGravity = false;
+    rb->collisionMask = 0;
+    Vec3 fwd(0, 0, -1);
+    Vec3 right(1, 0, 0);
+    if (GameObject* cam = m_scene->FindPrimaryCamera()) {
+        fwd = SafeNormalize(cam->transform.Forward());
+        right = SafeNormalize(Cross(fwd, Vec3(0, 1, 0)));
+    }
+    Vec3 v(0, 0, 0);
+    if (Input::IsKeyDown(Key::W)) v = v + fwd;
+    if (Input::IsKeyDown(Key::S)) v = v - fwd;
+    if (Input::IsKeyDown(Key::D)) v = v + right;
+    if (Input::IsKeyDown(Key::A)) v = v - right;
+    if (Input::IsKeyDown(Key::Space)) v = v + Vec3(0, 1, 0);
+    if (Input::IsKeyDown(Key::LeftControl)) v = v - Vec3(0, 1, 0);
+    float speed = m_cheats.noclipSpeed * (Input::IsKeyDown(Key::LeftShift) ? 3.0f : 1.0f);
+    rb->velocity = Length(v) > 0.0001f ? SafeNormalize(v) * speed : Vec3(0, 0, 0);
+}
+
 void Runtime::Update(float dt, bool stepOnce) {
     if (!m_scene) return;
     if (m_menuOpen) {
@@ -222,6 +270,7 @@ void Runtime::Update(float dt, bool stepOnce) {
     }
     if (m_paused && !stepOnce) return;
     float stepDt = stepOnce ? m_scene->settings.fixedTimestep : dt;
+    ApplyNoclip(stepDt);
     m_weapons.Update(*m_scene, m_physics, stepDt);
     if (stepOnce) m_physics.Step(*m_scene, m_scene->settings.fixedTimestep);
     else m_physics.Update(*m_scene, dt);

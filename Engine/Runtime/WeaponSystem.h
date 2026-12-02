@@ -27,6 +27,8 @@ struct WeaponBeam {
 class WeaponSystem {
 public:
     void Update(Scene& scene, PhysicsWorld& physics, float dt);
+    void SetEnabled(bool on) { m_enabled = on; m_beams.clear(); }
+    bool Enabled() const { return m_enabled; }
     void SetActiveSlot(int slot) { m_activeSlot = slot < 1 ? 1 : slot; }
     int ActiveSlot() const { return m_activeSlot; }
 
@@ -45,6 +47,7 @@ private:
     Camera PlayerCamera(Scene& scene) const;
 
     std::vector<WeaponBeam> m_beams;
+    bool m_enabled = true;
     int m_activeSlot = 1;
     int m_animSlot = -1;
     int m_animStage = -1;

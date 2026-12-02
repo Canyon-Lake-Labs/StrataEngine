@@ -34,6 +34,7 @@ Json Project::ToJson() const {
     j["engineVersion"] = STRATA_VERSION;
     j["presentation"] = presentation.ToJson();
     j["build"] = build.ToJson();
+    j["weaponsEnabled"] = weaponsEnabled;
     return j;
 }
 
@@ -58,6 +59,7 @@ bool Project::Load(const fs::Path& projFile, Project& out, std::string* error) {
     out.engineVersion = GetOr<std::string>(j, "engineVersion", "");
     if (j.contains("presentation")) out.presentation = PresentationConfig::FromJson(j["presentation"]);
     if (j.contains("build")) out.build = BuildSettings::FromJson(j["build"]);
+    out.weaponsEnabled = j.value("weaponsEnabled", true);
     out.file = fs::Absolute(projFile);
     out.root = out.file.parent_path();
     return true;

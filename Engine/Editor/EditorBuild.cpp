@@ -193,6 +193,9 @@ void EditorApp::DrawProjectSettings() {
             if (!picked.empty()) { b.outputFolder = picked; changed = true; }
         }
     }
+    ImGui::SeparatorText("Gameplay");
+    if (ImGui::Checkbox("Enable weapons", &project.weaponsEnabled)) changed = true;
+    ImGui::TextDisabled("Off: no weapon input, view model, beams or crosshair in Play and in compiled games.");
     ImGui::TextDisabled("Output is a packed game: no engine source, scenes/textures/meshes in a .pak.");
     if (changed) {
         std::string err;

@@ -29,13 +29,15 @@ bool ParseBool(const std::string& s, bool cur) {
 } // namespace
 
 std::vector<std::string> EditorApp::CommandNames() const {
-    return {"clear", "editor_reload", "help", "object_create", "object_delete", "object_list",
+    return {"asset_list", "asset_unused", "clear", "editor_reload", "help", "object_create", "object_delete", "object_list",
             "quit", "r_vsync", "r_wireframe", "scene_list", "scene_load", "scene_save",
             "show_fps", "status", "version"};
 }
 
 const std::vector<CommandInfo>& EditorApp::CommandTable() {
     static const std::vector<CommandInfo> table = {
+        {"asset_list", "[filter]", "List project assets with size and kind", false},
+        {"asset_unused", "", "List assets no scene, script or asset mentions by name", false},
         {"clear", "", "Clear the console log", false},
         {"editor_reload", "", "Drop cached assets; scripts reload on next Play", false},
         {"help", "", "List all console commands", false},
@@ -83,6 +85,36 @@ void EditorApp::ExecCommand(const std::string& line) {
         STRATA_INFO("scene: {} ({} objects){}", scene.name, scene.ObjectCount(), sceneModified ? " [modified]" : "");
         STRATA_INFO("mode: {}", play == PlayState::Edit ? "edit" : play == PlayState::Playing ? "playing" : "paused");
         STRATA_INFO("fps: {:.1f}  draw calls: {}", fps, renderer.DrawCalls());
+    } else if (c == "asset_list" || c == "asset_unused") {
+        if (!inProject) { STRATA_WARN("No project open"); return; }
+        std::vector<fs::DirEntry> files;
+        for (auto& e : fs::ListDirectory(project.AssetsDir(), true))
+            if (!e.isDirectory) files.push_back(e);
+        if (c == "asset_list") {
+            int n = 0;
+            for (auto& f : files) {
+                std::string rel = AssetManager::Get().MakeRelative(f.path);
+                if (t.size() > 1 && rel.find(t[1]) == std::string::npos) continue;
+                STRATA_INFO("  {}  ({} bytes)", rel, f.size); ++n;
+            }
+            STRATA_INFO("{} asset(s)", n);
+        } else {
+            // Cheap reference scan: concatenate every text-like asset and look for each file name.
+            std::string corpus;
+            for (auto& f : files) {
+                std::string ext = fs::Extension(f.path);
+                if (ext == "strscene" || ext == "lua" || ext == "gd" || ext == "json" || ext == "strweapon" || ext == "strmat" || ext == "mtl")
+                    corpus += fs::ReadText(f.path) + "\n";
+            }
+            int n = 0;
+            for (auto& f : files) {
+                std::string name = fs::FileName(f.path);
+                if (corpus.find(name) != std::string::npos) continue;
+                if (ClassifyAsset(f.path) == AssetKind::Scene) continue;
+                STRATA_INFO("  {}", AssetManager::Get().MakeRelative(f.path)); ++n;
+            }
+            STRATA_INFO("{} unreferenced asset(s) (name-based scan; check before deleting)", n);
+        }
     } else if (c == "scene_list") {
         if (!inProject) { STRATA_WARN("No project open"); return; }
         int n = 0;

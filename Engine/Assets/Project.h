@@ -36,6 +36,7 @@ struct Project {
     fs::Path file;                   // full path of the .strataproj
     PresentationConfig presentation; // standalone player splash/menu (editor ignores it)
     BuildSettings build;
+    bool weaponsEnabled = true;      // false: weapons, view model and crosshair are off in play and in the game
 
     fs::Path AssetsDir() const { return root / "Assets"; }
     fs::Path SavesDir() const { return root / "Saves"; }
