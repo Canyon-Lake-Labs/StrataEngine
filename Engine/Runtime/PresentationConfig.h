@@ -17,7 +17,7 @@ struct SplashConfig {
     float fadeOut = 0.8f;
     bool skippable = true;
     std::string engineName = "STRATA ENGINE";
-    std::string tagline = "A Canyon Lake Labs Technology";
+    std::string tagline = "";
     std::string copyright = "Copyright (c) {year} Canyon Lake Labs";
     std::string year = "2026";
 

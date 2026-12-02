@@ -273,7 +273,6 @@ void PlayerShell::DrawSplash(float dt, int w, int h, ShellEvents& ev) {
     if (ImFont* large = LargeUiFont()) ImGui::PushFont(large);
     TextC(dl, 34.0f * s, cx, cy - 8.0f * s, White(a), sc.engineName);
     if (LargeUiFont()) ImGui::PopFont();
-    TextC(dl, 16.0f * s, cx, cy + 42.0f * s, White(a * 0.75f), sc.tagline);
     TextC(dl, 14.0f * s, cx, h - 40.0f * s, White(a * 0.5f), sc.CopyrightLine());
     if (m_time >= sc.Total() || (sc.skippable && m_time > 0.15f && AnyKeyOrClick())) ev.splashFinished = true;
 }
@@ -347,7 +346,7 @@ void PlayerShell::DrawMain(float dt, int w, int h, ShellEvents& ev) {
     }
     if (activate) clicked = m_selected;
     TextL(dl, 12.0f * s, L, H - 26.0f * s, White(0.35f * intro),
-          std::string(m_cfg.splash.engineName) + " " STRATA_VERSION "  -  " + m_cfg.splash.tagline);
+          std::string(m_cfg.splash.engineName) + " " STRATA_VERSION "  -  Copyright (C) All Rights Reserved! Canyon Lake Labs");
 
     if (clicked >= 0) {
         m_selected = clicked;
@@ -561,7 +560,6 @@ void PlayerShell::DrawCredits() {
 #endif
     );
     ImGui::Spacing();
-    ImGui::TextWrapped("%s", sp.tagline.c_str());
     ImGui::TextWrapped("%s", sp.CopyrightLine().c_str());
     ImGui::Spacing();
     ImGui::TextWrapped("Strata Engine includes third-party open-source software (for example GLFW, Dear ImGui, "

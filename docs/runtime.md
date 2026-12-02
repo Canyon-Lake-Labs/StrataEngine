@@ -28,7 +28,7 @@ Configure it with an optional `presentation` object in the project file (all fie
 ```json
 "presentation": {
   "splash": {"enabled": true, "fadeIn": 0.8, "hold": 1.6, "fadeOut": 0.8, "skippable": true,
-             "engineName": "STRATA ENGINE", "tagline": "A Canyon Lake Labs Technology",
+             "engineName": "STRATA ENGINE",
              "copyright": "Copyright (c) {year} Canyon Lake Labs", "year": "2026"},
   "menu": {"startWithMenu": true, "backgroundScene": "Assets/Scenes/menu.strscene", "backgroundCamera": "MenuCamera",
            "title": "My Game", "subtitle": "", "accentColor": "#E8742A", "backgroundColor": "#080A0F",

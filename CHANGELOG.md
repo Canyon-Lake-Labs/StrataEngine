@@ -5,6 +5,7 @@
 - Strata Hub: new Engines tab lists every published release, downloads and installs any version side by side, and can uninstall them.
 - Strata Hub: each project can be opened with a chosen engine version (default: the version the project was saved with).
 - Player: only the engine intro plays; the main menu and pause menu are left-aligned.
+- Removed the "A Canyon Lake Labs Technology" tagline everywhere; the menu footer now shows the copyright line.
 - Fixed Windows builds broken by the `near`/`far` macros.
 
 ## 0.3.1

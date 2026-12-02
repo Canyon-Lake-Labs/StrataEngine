@@ -74,6 +74,7 @@ SplashConfig SplashConfig::FromJson(const Json& j) {
     s.skippable = GetOr(j, "skippable", s.skippable);
     s.engineName = GetOr(j, "engineName", s.engineName);
     s.tagline = GetOr(j, "tagline", s.tagline);
+    if (s.tagline == "A Canyon Lake Labs Technology") s.tagline.clear();
     s.copyright = GetOr(j, "copyright", s.copyright);
     s.year = GetOr(j, "year", s.year);
     s.Sanitize();

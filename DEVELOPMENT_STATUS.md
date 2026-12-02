@@ -33,7 +33,7 @@
 
 ## Standalone player presentation (0.3.0)
 
-- Splash before the menu: original Strata mark, engine name, "A Canyon Lake Labs Technology", configurable copyright/year, fade in/hold/out, skip input, and a disable switch. It is only used by `StrataPlayer`.
+- Splash before the menu: original Strata mark, engine name, configurable copyright/year, fade in/hold/out, skip input, and a disable switch. It is only used by `StrataPlayer`.
 - Main menu rendered over a live scene with a slow camera sway and animated motes: Continue (only when a valid save exists), New Game, Load Game, Chapters (only when configured), Settings, Credits, Quit. Add-ons is absent because there is no add-on system.
 - Continue loads the newest valid save. Load Game lists names/timestamps and supports load/delete with confirmation. New Game loads the project start scene.
 - `.strsave` files under `<project>/Saves/` store the scene document plus Player and primary-camera pose. Not captured: Lua variables, physics internals, audio playback, pending entity I/O.
