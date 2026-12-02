@@ -20,7 +20,7 @@
           "type": "Light"
         }
       ],
-      "id": "c9c1186c7b979a99",
+      "id": "149040a8716ae27e",
       "isFolder": false,
       "layer": 0,
       "name": "Sun",
@@ -105,7 +105,7 @@
           "useGravity": true
         }
       ],
-      "id": "85dbe1fffff6368d",
+      "id": "603a647574eacde6",
       "isFolder": false,
       "layer": 0,
       "name": "Start Platform",
@@ -181,7 +181,7 @@
           "walkSpeed": 4.5
         }
       ],
-      "id": "34f6ad55e48656dd",
+      "id": "1d05a87827bb96cf",
       "isFolder": false,
       "layer": 0,
       "name": "Player",
@@ -247,11 +247,11 @@
           "type": "BoxCollider"
         }
       ],
-      "id": "c9a386a15a9e9678",
+      "id": "b1b3f04f16129d3e",
       "isFolder": false,
       "layer": 0,
       "name": "Body",
-      "parent": "34f6ad55e48656dd",
+      "parent": "1d05a87827bb96cf",
       "position": [
         0.0,
         0.8999999761581421,
@@ -313,11 +313,11 @@
           "type": "BoxCollider"
         }
       ],
-      "id": "27c15fb8e6441656",
+      "id": "fbb97e45474311a7",
       "isFolder": false,
       "layer": 0,
       "name": "Facing",
-      "parent": "34f6ad55e48656dd",
+      "parent": "1d05a87827bb96cf",
       "position": [
         0.0,
         1.5,
@@ -350,7 +350,7 @@
           "type": "Camera"
         }
       ],
-      "id": "3a6b17da436f5670",
+      "id": "fec58a3195266831",
       "isFolder": false,
       "layer": 0,
       "name": "Main Camera",

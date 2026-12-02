@@ -20,7 +20,7 @@
           "type": "Light"
         }
       ],
-      "id": "a1c7347c9c8aa3d9",
+      "id": "c29eecb39fdda009",
       "isFolder": false,
       "layer": 0,
       "name": "Sun",
@@ -57,7 +57,7 @@
           "type": "Camera"
         }
       ],
-      "id": "dd700cf89e021113",
+      "id": "0174090d9f738c7e",
       "isFolder": false,
       "layer": 0,
       "name": "Main Camera",
@@ -142,7 +142,7 @@
           "useGravity": true
         }
       ],
-      "id": "e94be317ec9feabf",
+      "id": "ddd7175c1007d8fe",
       "isFolder": false,
       "layer": 0,
       "name": "Floor",
@@ -227,7 +227,7 @@
           "useGravity": true
         }
       ],
-      "id": "7c7635eb9b601f43",
+      "id": "ff0b8b4606c950dd",
       "isFolder": false,
       "layer": 0,
       "name": "Cube",
@@ -308,7 +308,7 @@
           "useGravity": true
         }
       ],
-      "id": "064c5c494b281b32",
+      "id": "336da2d991158819",
       "isFolder": false,
       "layer": 0,
       "name": "Sphere",
