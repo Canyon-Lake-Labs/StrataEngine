@@ -421,3 +421,65 @@ TEST(ComponentValidationFindsProblems) {
     CHECK(!CanAddComponent(p, ComponentType::CharacterController));
     CHECK(CanAddComponent(p, ComponentType::AudioSource));
 }
+
+#include "Renderer/RenderMath.h"
+#include "Runtime/PlayerSettings.h"
+#include "Renderer/SceneRenderer.h"
+TEST(FrustumCullsSpheresAndBoxes) {
+    Mat4 vp = Mat4::Perspective(1.0f, 1.0f, 0.1f, 100.0f) * Mat4::LookAt({0, 0, 0}, {0, 0, -1}, {0, 1, 0});
+    Frustum f = Frustum::FromMatrix(vp);
+    CHECK(FrustumIntersectsSphere(f, {0, 0, -10}, 1.0f));
+    CHECK(!FrustumIntersectsSphere(f, {0, 0, 10}, 1.0f));      // behind
+    CHECK(!FrustumIntersectsSphere(f, {0, 0, -200}, 1.0f));    // past far
+    CHECK(!FrustumIntersectsSphere(f, {100, 0, -10}, 1.0f));   // far to the side
+    CHECK(f.Intersects(AABB({-1, -1, -11}, {1, 1, -9})));
+    CHECK(!f.Intersects(AABB({50, 50, -11}, {51, 51, -9})));
+    CHECK(FrustumIntersectsTransformedAABB(f, AABB({-1, -1, -1}, {1, 1, 1}), Mat4::TRS({0, 0, -10}, Quat(), {1, 1, 1})));
+    CHECK(FrustumIntersectsTransformedAABB(f, AABB(), Mat4()));   // invalid bounds never cull
+}
+
+TEST(ToneMapAndExposureMath) {
+    for (ToneMapper t : {ToneMapper::ACES, ToneMapper::Reinhard, ToneMapper::Filmic, ToneMapper::Linear}) {
+        CHECK_NEAR(ToneMapChannel(t, 0.0f), 0.0f, 0.01f);
+        CHECK(ToneMapChannel(t, 100.0f) <= 1.0f);
+        CHECK(ToneMapChannel(t, 1.0f) >= ToneMapChannel(t, 0.5f));
+    }
+    CHECK_NEAR(ToneMapChannel(ToneMapper::Reinhard, 1.0f), 0.5f, 1e-5f);
+    CHECK_NEAR(ExposureFromEV(1.0f), 2.0f, 1e-5f);
+    CHECK_NEAR(EVFromExposure(ExposureFromEV(-2.5f)), -2.5f, 1e-4f);
+}
+
+TEST(FogModesAndHeightFog) {
+    CHECK_NEAR(FogFactor(FogMode::Exp, 0.1f, 0.0f), 0.0f, 1e-6f);
+    CHECK(FogFactor(FogMode::Exp, 0.1f, 50.0f) > FogFactor(FogMode::Exp, 0.1f, 10.0f));
+    CHECK_NEAR(FogFactor(FogMode::Linear, 0.01f, 50.0f), 0.5f, 1e-5f);
+    CHECK(FogFactor(FogMode::Linear, 0.01f, 500.0f) <= 1.0f);
+    CHECK(FogFactor(FogMode::Exp2, 0.1f, 2.0f) < FogFactor(FogMode::Exp, 0.1f, 2.0f));   // exp2 is clearer up close
+    // Fog is thinner for a ray that climbs than for a level ray of the same length.
+    CHECK(HeightFogFactor(0.1f, 0.2f, 0.0f, 20.0f, 30.0f) < HeightFogFactor(0.1f, 0.2f, 0.0f, 0.0f, 30.0f));
+    CHECK_NEAR(HeightFogFactor(0.1f, 0.0f, 0.0f, 5.0f, 10.0f), FogFactor(FogMode::Exp, 0.1f, 10.0f), 1e-4f);
+}
+
+TEST(LodSelectionWithHysteresis) {
+    std::vector<float> th = {0.5f, 0.2f, 0.05f};
+    float fov = 1.0f, r = 1.0f;
+    CHECK(SelectLod(2.0f, r, fov, th) == 0);
+    CHECK(SelectLod(40.0f, r, fov, th) > SelectLod(5.0f, r, fov, th));
+    CHECK(SelectLod(1000.0f, r, fov, th) == 2);
+    CHECK(SelectLod(1000.0f, r, fov, th, -1, 0.1f, true) == -1);
+    // At a boundary, the current level is kept inside the hysteresis band.
+    float d = 2.0f * r / (0.2f * 2.0f * std::tan(fov * 0.5f));   // exactly 0.2 screen fraction
+    int a = SelectLod(d * 1.03f, r, fov, th, 1);
+    CHECK(a == 1);
+}
+
+TEST(PlayerSettingsToneMapperRoundTrip) {
+    PlayerSettings s; s.toneMapper = 2;
+    PlayerSettings r = PlayerSettings::FromJson(s.ToJson());
+    CHECK(r.toneMapper == 2);
+    RenderSettings rs; r.ApplyTo(rs);
+    CHECK(rs.toneMapper == 2);
+    Json j = s.ToJson(); j["toneMapper"] = 99;
+    CHECK(PlayerSettings::FromJson(j).toneMapper == 3);   // clamped
+    CHECK(PlayerSettings::FromJson(Json{{"format", "strataplayersettings"}}).toneMapper == 0);   // old files
+}

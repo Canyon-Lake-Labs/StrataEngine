@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Canyon Lake Labs
 // Strata Engine - Canyon Lake Labs
 #include "Renderer/SceneRenderer.h"
+#include "Renderer/RenderMath.h"
 #include "Renderer/RenderShaders.h"
 #include "Renderer/Mesh.h"
 #include "Renderer/Texture.h"
@@ -414,6 +415,7 @@ void SceneRenderer::PostProcess(Framebuffer& target, const RenderSettings& rs) {
     m_post.SetInt("uBloom", 1);
     m_post.SetVec2("uTexel", {1.0f / (float)w, 1.0f / (float)h});
     m_post.SetFloat("uExposure", rs.exposure);
+    m_post.SetInt("uToneMapper", rs.toneMapper);
     m_post.SetFloat("uBloomStrength", rs.bloom ? rs.bloomStrength : 0.0f);
     m_post.SetFloat("uFXAA", rs.fxaa ? 1.0f : 0.0f);
     m_post.SetFloat("uSharpen", rs.sharpen ? 0.35f : 0.0f);
@@ -549,8 +551,14 @@ void SceneRenderer::Render(Scene& scene, const Camera& cam, Framebuffer& target,
             }
         }
     }
+    const Frustum frustum = Frustum::FromMatrix(cam.ViewProjection());
+    m_culled = 0;
     for (auto& d : items) {
         const Material& m = d.material;
+        if (rs.frustumCulling && !rs.wireframe && !FrustumIntersectsTransformedAABB(frustum, d.mesh->Bounds(), d.world)) {
+            ++m_culled;
+            continue;
+        }
         m_lit.SetMat4("uModel", d.world);
         SetMat3(m_lit, "uNormalMat", d.world.NormalMatrix());
         m_lit.SetVec3("uAlbedo", rs.wireframe ? Vec3(0.75f, 0.85f, 1.0f) : m.albedo);

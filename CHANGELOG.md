@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.7
+
+- Rendering:
+  - Frustum culling of lit draws (Viewport > Render Settings > Frustum Culling). Meshes without valid bounds are never culled.
+  - Tone mapping choice: ACES (default), Reinhard, Filmic, Linear. Saved in player settings. Exposure shown in EV stops.
+  - New `Renderer/RenderMath` helpers with tests: fog modes and height fog, LOD selection with hysteresis (not yet wired into shaders or meshes).
+  - `docs/rendering.md` records what is and is not implemented, plus a GI investigation (probes, irradiance volumes, lightmaps, voxel GI).
+- Not added: global illumination, contact shadows, SSR, depth of field, volumetric fog, decals, water, terrain, occlusion culling.
+
 ## 0.3.6
 
 - Component system:

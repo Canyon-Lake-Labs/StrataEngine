@@ -28,12 +28,13 @@ void PlayerSettings::ApplyTo(RenderSettings& rs) const {
     rs.shadows = shadows; rs.bloom = bloom; rs.fxaa = fxaa; rs.ssao = ssao; rs.fog = fog;
     rs.shadowResolution = shadowResolution;
     rs.softShadows = softShadows;
+    rs.toneMapper = std::max(0, std::min(3, toneMapper));
 }
 
 Json PlayerSettings::ToJson() const {
     return Json{{"format", "strataplayersettings"}, {"version", 1}, {"shadows", shadows}, {"bloom", bloom},
                 {"fxaa", fxaa}, {"ssao", ssao}, {"fog", fog}, {"quality", quality},
-                {"shadowResolution", shadowResolution}, {"softShadows", softShadows},
+                {"shadowResolution", shadowResolution}, {"softShadows", softShadows}, {"toneMapper", toneMapper},
                 {"fullscreen", fullscreen}, {"vsync", vsync},
                 {"windowWidth", windowWidth}, {"windowHeight", windowHeight},
                 {"masterVolume", masterVolume}, {"mouseSensitivity", mouseSensitivity}};
@@ -51,6 +52,7 @@ PlayerSettings PlayerSettings::FromJson(const Json& j) {
     s.quality = std::max(-1, std::min(4, s.quality));
     s.shadowResolution = GetOr(j, "shadowResolution", s.shadowResolution);
     s.softShadows = GetOr(j, "softShadows", s.softShadows);
+    s.toneMapper = std::max(0, std::min(3, GetOr(j, "toneMapper", s.toneMapper)));
     s.fullscreen = GetOr(j, "fullscreen", s.fullscreen);
     s.vsync = GetOr(j, "vsync", s.vsync);
     s.windowWidth = GetOr(j, "windowWidth", s.windowWidth);

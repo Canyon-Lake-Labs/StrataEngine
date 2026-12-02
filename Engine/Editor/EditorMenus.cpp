@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Canyon Lake Labs
 // Strata Engine - Canyon Lake Labs
 // Main menu bar, toolbar and keyboard shortcuts.
+#include "Renderer/RenderMath.h"
 #include "Core/UiFont.h"
 #include "Editor/EditorApp.h"
 #include <algorithm>
@@ -115,6 +116,14 @@ void EditorApp::DrawMenuBar() {
             ImGui::EndDisabled();
             ImGui::SetNextItemWidth(100);
             ImGui::DragFloat("Exposure", &rs.exposure, 0.01f, 0.1f, 4.0f, "%.2f");
+            ImGui::SameLine(); ImGui::TextDisabled("(%+.1f EV)", EVFromExposure(rs.exposure));
+            ImGui::SetNextItemWidth(140);
+            if (ImGui::BeginCombo("Tone Mapping", ToneMapperName((ToneMapper)rs.toneMapper))) {
+                for (int i = 0; i <= (int)ToneMapper::Linear; ++i)
+                    if (ImGui::Selectable(ToneMapperName((ToneMapper)i), rs.toneMapper == i)) rs.toneMapper = i;
+                ImGui::EndCombo();
+            }
+            ImGui::MenuItem("Frustum Culling", nullptr, &rs.frustumCulling);
             ImGui::SetNextItemWidth(100);
             ImGui::DragFloat("Bloom Strength", &rs.bloomStrength, 0.01f, 0.0f, 2.0f, "%.2f");
             ImGui::DragInt("Shadow Resolution", &rs.shadowResolution, 256, 256, 4096);

@@ -35,6 +35,8 @@ struct RenderSettings {
     float bloomStrength = 0.30f;
     float ssaoRadius = 0.6f;    // view-space sample radius, world units
     float ssaoStrength = 1.0f;  // 0 = no darkening, 1 = full AO
+    int toneMapper = 0;         // ToneMapper: 0 ACES, 1 Reinhard, 2 Filmic, 3 Linear
+    bool frustumCulling = true; // skip lit draws whose bounds are outside the camera frustum
 };
 
 enum class RenderQuality { VeryLow, Low, Medium, High, Ultra, Custom };
@@ -78,6 +80,7 @@ public:
     static PickHit Pick(Scene& scene, const Ray& ray);
 
     int DrawCalls() const { return m_drawCalls; }
+    int CulledDraws() const { return m_culled; }
 
 private:
     void DrawSky(const Camera& cam, Scene& scene, const Vec3& sunDir, const Vec3& sunColor);
@@ -100,6 +103,7 @@ private:
     struct LineVertex { Vec3 p; Vec3 c; };
     std::vector<LineVertex> m_lines;
     int m_drawCalls = 0;
+    int m_culled = 0;
 };
 
 } // namespace strata

@@ -21,6 +21,7 @@ struct PlayerSettings {
     int quality = 3;               // RenderQuality::High
     int shadowResolution = 2048;
     bool softShadows = true;
+    int toneMapper = 0;            // ToneMapper (0 ACES .. 3 Linear)
     // Window
     bool fullscreen = false;
     bool vsync = true;

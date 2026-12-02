@@ -1,12 +1,13 @@
-# Development Status — 0.3.6
+# Development Status — 0.3.7
 
 ## Working
 
 - Linux build, editor, Hub and standalone player.
 - **Editor UI (0.3.4):** 10 workspace presets plus custom workspaces, persistent preferences, Keyboard Shortcuts window, notification toasts/history, dockable Console/Output/Profiler/Build Log, and a command palette that also runs menu actions. The logic behind these is unit-tested; the windows themselves have not been click-tested on this display-less build machine.
+- **Rendering (0.3.7):** frustum culling, tone-map selection and EV readout. The math is unit-tested; the GL changes compile on native and web but were not visually checked on this display-less build machine. No GI, SSR, DoF, volumetric fog, decals, water, terrain or occlusion culling. See docs/rendering.md.
 - **Component system (0.3.6):** searchable Add Component, presets, copy/paste, reset and validation. The logic is unit-tested; the inspector popups and context menu have not been click-tested on this display-less build machine. No AudioListener, NavigationAgent, NetworkIdentity or UI components yet.
 - **Script editor (0.3.5):** tabs, highlighting, autocomplete, find/replace, go to definition/references, formatting, lint, breakpoints, watches, hot reload and the `Events` bus. The logic, the debugger backend and hot reload are unit-tested. The editor window itself (caret alignment, gutter clicks, popup placement, the break-hit pause, Save during play) has not been click-tested on this display-less build machine and needs checking on Windows/Linux. Fold markers are navigation only. C++ modules are not implemented.
-- `StrataTests`: **190 tests, 0 failed, 0 failed checks**.
+- `StrataTests`: **195 tests, 0 failed, 0 failed checks**.
 - **Character controller (0.3.3):**
   - Native `CharacterController` + `CharacterMotor`: capsule collide-and-slide in substeps of at most 1/120 s, with step-up, ground snap, slope limit, ceiling hits, coyote time, jump buffer, variable jump, air jumps and fall reset.
   - Six modes: First Person, Third Person, Top Down, Free Fly, Spectator, Custom.

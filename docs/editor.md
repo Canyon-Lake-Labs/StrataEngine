@@ -162,3 +162,5 @@ Empty, Basic 3D, First-Person Prototype, Third-Person Prototype, Strata Test Cha
 Implemented: free-fly camera, grid snapping, Block/Entity tools, entity palette, scene/game tabs, PBR/HDR rendering, shadow maps, viewmodels, configurable weapons, physics gun, script editor.
 
 Not yet implemented: true BSP/CSG compilation, displacements, VisGroups, entity I/O graphs, FGD entity schemas, 2D viewport grid editing, model/material asset editors, lightmap baking, physics constraints, and a full Source-compatible entity system. This is a Source-inspired foundation, not a 1:1 Hammer clone.
+
+View > Render Settings also has Tone Mapping (ACES, Reinhard, Filmic, Linear), an EV readout beside Exposure, and Frustum Culling. See docs/rendering.md.

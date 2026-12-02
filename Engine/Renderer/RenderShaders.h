@@ -258,6 +258,16 @@ void main(){
 inline const char* kBrightFS = R"GLSL(#version 330 core
 in vec2 vUV; out vec4 FragColor;
 uniform sampler2D uScene; uniform float uThreshold;
+vec3 filmicCurve(vec3 v){
+    return ((v*(0.15*v+0.05)+0.004)/(v*(0.15*v+0.5)+0.06)) - 0.02/0.3;
+}
+vec3 toneMap(vec3 x){
+    x = max(x, vec3(0.0));
+    if(uToneMapper == 1) return x/(1.0+x);
+    if(uToneMapper == 2) return clamp(filmicCurve(x*2.0)/filmicCurve(vec3(11.2)), 0.0, 1.0);
+    if(uToneMapper == 3) return clamp(x, 0.0, 1.0);
+    return aces(x);
+}
 void main(){
     vec3 c = texture(uScene, vUV).rgb;
     float l = dot(c, vec3(0.2126,0.7152,0.0722));
@@ -341,6 +351,7 @@ uniform sampler2D uScene; uniform sampler2D uBloom; uniform sampler2D uAO;
 uniform vec2 uTexel; uniform float uAOStrength;
 uniform float uExposure; uniform float uBloomStrength;
 uniform float uFXAA; uniform float uVignette; uniform float uSharpen;
+uniform int uToneMapper;
 float luma(vec3 c){ return dot(c, vec3(0.2126,0.7152,0.0722)); }
 vec3 aces(vec3 x){
     return clamp((x*(2.51*x+0.03))/(x*(2.43*x+0.59)+0.14), 0.0, 1.0);
@@ -379,7 +390,7 @@ void main(){
         c *= mix(1.0, ao, uAOStrength);
     }
     c += texture(uBloom, vUV).rgb * uBloomStrength;
-    c = aces(c * uExposure);
+    c = toneMap(c * uExposure);
     c = pow(c, vec3(1.0/2.2));
     float vig = smoothstep(0.95, 0.35, length(vUV-0.5));
     c *= mix(1.0, vig, uVignette);

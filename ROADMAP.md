@@ -1,5 +1,10 @@
 # Roadmap
 
+## 0.3.7
+
+- Frustum culling, tone-map selection, EV exposure, fog/LOD math.
+- Next: wire height fog and LOD into the renderer; light probes as a first GI approximation; contact shadows, SSR, DoF.
+
 ## 0.3.6
 
 - Component search, presets, copy/paste, reset and validation.
