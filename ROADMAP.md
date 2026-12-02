@@ -1,5 +1,10 @@
 # Roadmap
 
+## 0.3.10
+
+- Physics queries/debug and navigation regions, obstacles, smoothing, nav-mesh rects and editor window.
+- Next: wire interpolation into rendering; layer matrix and material UI; joints.
+
 ## 0.3.9
 
 - Animation workspace, state machines, blend spaces, IK, retargeting.

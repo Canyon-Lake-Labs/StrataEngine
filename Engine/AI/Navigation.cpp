@@ -15,7 +15,143 @@ void NavGrid::Init(const Vec3& origin, float cell, int w, int h) {
     m_cell = std::max(cell, 0.05f);
     m_w = std::clamp(w, 0, 1024);
     m_h = std::clamp(h, 0, 1024);
+    m_base.assign((size_t)m_w * m_h, 0);
     m_blocked.assign((size_t)m_w * m_h, 0);
+    m_cost.assign((size_t)m_w * m_h, 1.0f);
+    m_regions.clear();
+    m_obstacles.clear();
+}
+
+void NavGrid::SetBlocked(int x, int z, bool b) {
+    if (!InBounds(x, z)) return;
+    m_base[(size_t)z * m_w + x] = b;
+    Recompute();
+}
+
+void NavGrid::Recompute() {
+    m_blocked = m_base;
+    std::fill(m_cost.begin(), m_cost.end(), 1.0f);
+    auto each = [&](const Vec3& mn, const Vec3& mx, auto fn) {
+        int x0, z0, x1, z1;
+        WorldToCell(mn, x0, z0);
+        WorldToCell(mx, x1, z1);
+        for (int z = std::max(z0, 0); z <= std::min(z1, m_h - 1); ++z)
+            for (int x = std::max(x0, 0); x <= std::min(x1, m_w - 1); ++x) fn((size_t)z * m_w + x);
+    };
+    for (const auto& r : m_regions)
+        each(r.min, r.max, [&](size_t i) { if (r.blocked) m_blocked[i] = 1; else m_cost[i] = std::max(m_cost[i], r.cost); });
+    for (const auto& o : m_obstacles) each(o.min, o.max, [&](size_t i) { m_blocked[i] = 1; });
+}
+
+int NavGrid::AddRegion(const std::string& name, const Vec3& mn, const Vec3& mx, float cost, bool blocked) {
+    NavRegion r;
+    r.id = m_nextId++;
+    r.name = name;
+    r.min = Vec3(std::min(mn.x, mx.x), std::min(mn.y, mx.y), std::min(mn.z, mx.z));
+    r.max = Vec3(std::max(mn.x, mx.x), std::max(mn.y, mx.y), std::max(mn.z, mx.z));
+    r.cost = std::max(cost, 1.0f);
+    r.blocked = blocked;
+    m_regions.push_back(r);
+    Recompute();
+    return r.id;
+}
+
+bool NavGrid::RemoveRegion(int id) {
+    for (size_t i = 0; i < m_regions.size(); ++i)
+        if (m_regions[i].id == id) { m_regions.erase(m_regions.begin() + i); Recompute(); return true; }
+    return false;
+}
+
+int NavGrid::AddObstacle(const Vec3& mn, const Vec3& mx) {
+    NavObstacle o;
+    o.id = m_nextId++;
+    o.min = Vec3(std::min(mn.x, mx.x), std::min(mn.y, mx.y), std::min(mn.z, mx.z));
+    o.max = Vec3(std::max(mn.x, mx.x), std::max(mn.y, mx.y), std::max(mn.z, mx.z));
+    m_obstacles.push_back(o);
+    Recompute();
+    return o.id;
+}
+
+bool NavGrid::RemoveObstacle(int id) {
+    for (size_t i = 0; i < m_obstacles.size(); ++i)
+        if (m_obstacles[i].id == id) { m_obstacles.erase(m_obstacles.begin() + i); Recompute(); return true; }
+    return false;
+}
+
+void NavGrid::ClearDynamic() {
+    m_regions.clear();
+    m_obstacles.clear();
+    Recompute();
+}
+
+bool NavGrid::HasLineOfSight(const Vec3& a, const Vec3& b) const {
+    if (!Valid()) return false;
+    float dx = b.x - a.x, dz = b.z - a.z;
+    float len = std::sqrt(dx * dx + dz * dz);
+    int steps = std::max(1, (int)std::ceil(len / (m_cell * 0.25f)));
+    int px = 0, pz = 0;
+    for (int i = 0; i <= steps; ++i) {
+        float t = (float)i / steps;
+        int x, z;
+        WorldToCell(Vec3(a.x + dx * t, 0, a.z + dz * t), x, z);
+        if (Blocked(x, z)) return false;
+        // Diagonal step between two cells must not squeeze through a blocked corner.
+        if (i > 0 && x != px && z != pz && (Blocked(px, z) || Blocked(x, pz))) return false;
+        px = x; pz = z;
+    }
+    return true;
+}
+
+std::vector<Vec3> NavGrid::SmoothPath(const Vec3& start, const std::vector<Vec3>& path) const {
+    if (path.size() < 2) return path;
+    std::vector<Vec3> out;
+    Vec3 anchor = start;
+    size_t i = 0;
+    while (i < path.size()) {
+        size_t far_ = i;
+        for (size_t j = path.size() - 1; j > i; --j)
+            if (HasLineOfSight(anchor, path[j])) { far_ = j; break; }
+        out.push_back(path[far_]);
+        anchor = path[far_];
+        i = far_ + 1;
+    }
+    return out;
+}
+
+std::vector<NavRect> NavGrid::BuildMesh() const {
+    std::vector<NavRect> out;
+    std::vector<uint8_t> used(m_blocked.size(), 0);
+    for (int z = 0; z < m_h; ++z)
+        for (int x = 0; x < m_w; ++x) {
+            size_t i = (size_t)z * m_w + x;
+            if (m_blocked[i] || used[i]) continue;
+            auto free = [&](int cx, int cz) { return InBounds(cx, cz) && !m_blocked[(size_t)cz * m_w + cx] && !used[(size_t)cz * m_w + cx]; };
+            int w = 1;
+            while (free(x + w, z)) ++w;
+            int h = 1;
+            for (;; ++h) {
+                bool ok = true;
+                for (int k = 0; k < w && ok; ++k) ok = free(x + k, z + h);
+                if (!ok) break;
+            }
+            for (int dz = 0; dz < h; ++dz)
+                for (int dx = 0; dx < w; ++dx) used[(size_t)(z + dz) * m_w + x + dx] = 1;
+            out.push_back({x, z, w, h});
+        }
+    return out;
+}
+
+float NavGrid::PathCost(const Vec3& start, const std::vector<Vec3>& path) const {
+    float c = 0;
+    Vec3 prev = start;
+    for (const auto& p : path) {
+        float dx = p.x - prev.x, dz = p.z - prev.z;
+        int x, z;
+        WorldToCell(p, x, z);
+        c += std::sqrt(dx * dx + dz * dz) / m_cell * Cost(x, z);
+        prev = p;
+    }
+    return c;
 }
 
 void NavGrid::WorldToCell(const Vec3& p, int& x, int& z) const {
@@ -28,15 +164,20 @@ Vec3 NavGrid::CellCenter(int x, int z, float y) const {
 }
 
 void NavGrid::BlockBox(const Vec3& mn, const Vec3& mx) {
+    MarkBase(mn, mx);
+    Recompute();
+}
+
+void NavGrid::MarkBase(const Vec3& mn, const Vec3& mx) {
     int x0, z0, x1, z1;
     WorldToCell(mn, x0, z0);
     WorldToCell(mx, x1, z1);
     for (int z = std::max(z0, 0); z <= std::min(z1, m_h - 1); ++z)
-        for (int x = std::max(x0, 0); x <= std::min(x1, m_w - 1); ++x) SetBlocked(x, z, true);
+        for (int x = std::max(x0, 0); x <= std::min(x1, m_w - 1); ++x) m_base[(size_t)z * m_w + x] = 1;
 }
 
 void NavGrid::BuildFromScene(const Scene& scene, float floorY, float stepHeight, float agentHeight) {
-    std::fill(m_blocked.begin(), m_blocked.end(), (uint8_t)0);
+    std::fill(m_base.begin(), m_base.end(), (uint8_t)0);
     for (auto& up : scene.Objects()) {
         const GameObject& o = *up;
         if (!o.ActiveInHierarchy() || !PhysicsWorld::HasCollider(o)) continue;
@@ -44,8 +185,9 @@ void NavGrid::BuildFromScene(const Scene& scene, float floorY, float stepHeight,
         AABB b = PhysicsWorld::ColliderBounds(o);
         if (b.min.x > b.max.x) continue;
         if (b.max.y < floorY + stepHeight || b.min.y > floorY + agentHeight) continue;
-        BlockBox(b.min, b.max);
+        MarkBase(b.min, b.max);
     }
+    Recompute();
 }
 
 bool NavGrid::NearestFree(int& x, int& z) const {
@@ -93,7 +235,7 @@ std::vector<Vec3> NavGrid::FindPath(const Vec3& from, const Vec3& to) const {
             if (Blocked(nx, nz)) continue;
             if (k >= 4 && (Blocked(cx + dxs[k], cz) || Blocked(cx, cz + dzs[k]))) continue;   // no corner cutting
             int ni = idx(nx, nz);
-            float ng = g[cur] + (k >= 4 ? 1.41421356f : 1.0f);
+            float ng = g[cur] + (k >= 4 ? 1.41421356f : 1.0f) * m_cost[ni];
             if (ng < g[ni]) {
                 g[ni] = ng;
                 parent[ni] = cur;

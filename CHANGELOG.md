@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.10
+
+- Physics (`Engine/Physics/PhysicsTools.*`): layer-masked raycasts, sphere/box casts, overlap queries, material presets, fixed-step interpolation helper and physics debug drawing (View > Physics Debug). Lua: `Scene.sphereCast`, `Scene.overlapSphere`. The character controller already filters by `collisionMask`/layer. 5 new tests.
+- Navigation (`Engine/AI/Navigation.*`): weighted and blocked regions, dynamic obstacles, line of sight, path smoothing, rectangle nav-mesh merge, path cost. Lua: `Nav.smoothPath`, `Nav.hasLineOfSight`, `Nav.addRegion/removeRegion`, `Nav.addObstacle/removeObstacle`. 5 new tests.
+- Navigation window (View > Navigation): bake, regions, obstacles, test path with viewport overlay (grid, blocked cells, regions, mesh rects, path). Build-checked only.
+- Not done: the physics interpolator is not wired into the runtime renderer; no joints editor or layer-matrix UI.
+
 ## 0.3.9
 
 - Animation workspace (View > Animation): timeline with keyframe add/drag/delete, Step/Linear/Smooth interpolation, scrubber and preview controls, events track, root motion, 1D/2D blend spaces, state machines (parameters, conditions, crossfade, exit time, live preview), `.animlib` libraries, and import/apply to the selected Animator.

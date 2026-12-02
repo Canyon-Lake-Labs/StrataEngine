@@ -3,6 +3,7 @@
 // Strata Engine - Canyon Lake Labs
 // 3D viewport: scene render, orbit/pan/zoom camera, picking, transform gizmos.
 #include "Editor/EditorApp.h"
+#include "Physics/PhysicsTools.h"
 #include "Platform/Input.h"
 #include "Core/Log.h"
 #include "Assets/AssetManager.h"
@@ -389,6 +390,13 @@ void EditorApp::DrawViewport() {
     } else {
         renderer.ClearViewModel();
     }
+    if (showPhysicsDebug) {
+        std::vector<DebugLine> dl;
+        PhysicsDebugOptions po; po.velocities = playing;
+        CollectPhysicsDebugLines(scene, po, dl);
+        for (const auto& l : dl) renderer.AddLine(l.a, l.b, l.color);
+    }
+    DrawNavigationOverlay(renderer);
     if (playing) ControllerDebug::QueueLines(scene, renderer, runtime.ControllerDebugAll());
     renderer.Render(scene, camera, viewFbo, r);
     Framebuffer::BindDefault(window.FramebufferWidth(), window.FramebufferHeight());

@@ -75,6 +75,8 @@ public:
     PlayState play = PlayState::Edit;
     ViewTab viewTab = ViewTab::Scene;
     bool viewModelEnabled = true;
+    bool showPhysicsDebug = false;
+    bool showNavigation = false;
     bool inProject = false;
     bool quit = false;
     bool showFps = false;
@@ -231,6 +233,8 @@ public:
     void DrawScriptEditor();           // EditorScriptEditor.cpp
     void DrawMaterialEditor();         // EditorMaterialEditor.cpp
     void DrawAnimationEditor();        // EditorAnimation.cpp
+    void DrawNavigation();             // EditorNavigation.cpp
+    void DrawNavigationOverlay(class SceneRenderer& renderer);
     bool AnyScriptDirty() const;
     bool SaveAllScripts();
     void OpenScriptEditor(const fs::Path& path);

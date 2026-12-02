@@ -3,6 +3,7 @@
 // Strata Engine - Canyon Lake Labs
 #include "TestFramework.h"
 #include "Physics/Physics.h"
+#include "Physics/PhysicsTools.h"
 
 using namespace strata;
 
@@ -569,4 +570,65 @@ TEST(meshcollider_hull_lands_on_box) {
     PhysicsWorld w;
     for (int i = 0; i < 600; ++i) w.Step(s, s.settings.fixedTimestep);
     CHECK_NEAR(prop->transform.position.y, 1.0, 0.08);
+}
+
+static GameObject* MakeWall(Scene& s, Vec3 pos, int layer = 0) {
+    auto* o = s.CreatePrimitive("cube", "Wall");
+    o->transform.position = pos;
+    o->layer = layer;
+    o->Add<Rigidbody>()->isStatic = true;
+    return o;
+}
+
+TEST(physics_masked_raycast_hits_and_respects_layers) {
+    Scene s;
+    auto* w = MakeWall(s, Vec3(0, 0, -5), 3);
+    ShapeHit h;
+    CHECK(PhysicsQuery::RaycastMasked(s, Ray(Vec3(0, 0, 0), Vec3(0, 0, -1)), 50, kAllLayers, h));
+    CHECK(h.object == w);
+    CHECK_NEAR(h.distance, 4.5, 0.01);
+    CHECK_NEAR(h.normal.z, 1.0, 0.01);
+    CHECK(!PhysicsQuery::RaycastMasked(s, Ray(Vec3(0, 0, 0), Vec3(0, 0, -1)), 50, 1u << 0, h));
+}
+
+TEST(physics_spherecast_hits_earlier_than_ray) {
+    Scene s;
+    MakeWall(s, Vec3(1.2f, 0, -5));   // misses a thin ray, catches a fat sphere
+    ShapeHit h;
+    CHECK(!PhysicsQuery::RaycastMasked(s, Ray(Vec3(0, 0, 0), Vec3(0, 0, -1)), 50, kAllLayers, h));
+    CHECK(PhysicsQuery::SphereCast(s, Vec3(0, 0, 0), Vec3(0, 0, -1), 1.0f, 50, kAllLayers, h));
+    CHECK(h.distance > 3.0f && h.distance < 5.0f);
+}
+
+TEST(physics_boxcast_and_overlap) {
+    Scene s;
+    auto* w = MakeWall(s, Vec3(0, 0, -5));
+    ShapeHit h;
+    CHECK(PhysicsQuery::BoxCast(s, Vec3(0, 0, 0), Vec3(0.5f, 0.5f, 0.5f), Vec3(0, 0, -1), 50, kAllLayers, h));
+    CHECK_NEAR(h.distance, 4.0, 0.02);
+    auto in = PhysicsQuery::OverlapSphere(s, Vec3(0, 0, -4), 0.6f);
+    CHECK(in.size() == 1 && in[0] == w);
+    CHECK(PhysicsQuery::OverlapSphere(s, Vec3(0, 20, 0), 1.0f).empty());
+}
+
+TEST(physics_materials_and_interpolation) {
+    Rigidbody rb;
+    CHECK(ApplyPhysicsMaterial(rb, "Ice"));
+    CHECK(rb.friction < 0.1f);
+    CHECK(!ApplyPhysicsMaterial(rb, "Nope"));
+    PhysicsInterpolator in;
+    in.Capture(1, Vec3(0, 0, 0), Quat());
+    in.Capture(1, Vec3(10, 0, 0), Quat());
+    PoseSample p;
+    CHECK(in.Sample(1, 0.5f, p));
+    CHECK_NEAR(p.position.x, 5.0, 1e-4);
+    CHECK(!in.Sample(2, 0.5f, p));
+}
+
+TEST(physics_debug_lines_cover_colliders) {
+    Scene s;
+    MakeWall(s, Vec3(0, 0, 0));
+    std::vector<DebugLine> lines;
+    CollectPhysicsDebugLines(s, PhysicsDebugOptions{}, lines);
+    CHECK(lines.size() >= 12);
 }

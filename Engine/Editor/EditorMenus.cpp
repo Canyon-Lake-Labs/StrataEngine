@@ -131,6 +131,7 @@ void EditorApp::DrawMenuBar() {
             ImGui::DragFloat("Shadow Bias", &rs.shadowBias, 0.00001f, 0.00005f, 0.01f, "%.5f");
             ImGui::DragFloat("Shadow Softness", &rs.shadowSoftness, 0.01f, 0.0f, 1.0f, "%.2f");
             ImGui::MenuItem("Grid", nullptr, &rs.grid);
+            ImGui::MenuItem("Physics Debug", nullptr, &showPhysicsDebug);
             ImGui::MenuItem("Overlays", nullptr, &rs.overlays);
             ImGui::EndMenu();
         }
@@ -242,6 +243,7 @@ void EditorApp::DrawMenuBar() {
         ImGui::MenuItem("Script Editor", nullptr, &showScriptEditor);
         ImGui::MenuItem("Material & Shader Editor", nullptr, &showMaterialEditor);
         ImGui::MenuItem("Animation", nullptr, &showAnimationEditor);
+        ImGui::MenuItem("Navigation", nullptr, &showNavigation);
         ImGui::MenuItem("Stats", nullptr, &showStats);
         {
             size_t unread = notes.UnreadCount();

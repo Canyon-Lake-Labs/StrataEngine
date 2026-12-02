@@ -6,6 +6,7 @@
 #include "Components/Component.h"
 #include "Core/Time.h"
 #include "Physics/Physics.h"
+#include "Physics/PhysicsTools.h"
 #include "Platform/Input.h"
 #include "Scene/Scene.h"
 #include "Scripting/ScriptSystem.h"
@@ -272,8 +273,7 @@ int NavBuild(lua_State* L) {   // Nav.build(minX,minZ, maxX,maxZ [, cell, floorY
                              (float)luaL_optnumber(L, 8, 1.8));
     return 0;
 }
-int NavPath(lua_State* L) {   // Nav.path(fx,fy,fz, tx,ty,tz) -> { {x=,y=,z=}, ... } (empty when unreachable)
-    std::vector<Vec3> pts = Sys(L)->Nav().FindPath(ArgVec3(L, 1), ArgVec3(L, 4));
+int PushPath(lua_State* L, const std::vector<Vec3>& pts) {
     lua_createtable(L, (int)pts.size(), 0);
     for (size_t i = 0; i < pts.size(); ++i) {
         lua_createtable(L, 0, 3);
@@ -282,6 +282,41 @@ int NavPath(lua_State* L) {   // Nav.path(fx,fy,fz, tx,ty,tz) -> { {x=,y=,z=}, .
         lua_pushnumber(L, pts[i].z); lua_setfield(L, -2, "z");
         lua_rawseti(L, -2, (lua_Integer)i + 1);
     }
+    return 1;
+}
+int NavPath(lua_State* L) {   // Nav.path(fx,fy,fz, tx,ty,tz) -> { {x=,y=,z=}, ... } (empty when unreachable)
+    return PushPath(L, Sys(L)->Nav().FindPath(ArgVec3(L, 1), ArgVec3(L, 4)));
+}
+int NavSmoothPath(lua_State* L) {   // Nav.smoothPath(fx,fy,fz, tx,ty,tz): same as path, with straight shortcuts
+    NavGrid& g = Sys(L)->Nav();
+    Vec3 from = ArgVec3(L, 1);
+    return PushPath(L, g.SmoothPath(from, g.FindPath(from, ArgVec3(L, 4))));
+}
+int NavLineOfSight(lua_State* L) {   // Nav.hasLineOfSight(ax,az, bx,bz)
+    NavGrid& g = Sys(L)->Nav();
+    lua_pushboolean(L, g.HasLineOfSight(Vec3((float)luaL_checknumber(L, 1), 0, (float)luaL_checknumber(L, 2)),
+                                        Vec3((float)luaL_checknumber(L, 3), 0, (float)luaL_checknumber(L, 4))));
+    return 1;
+}
+int NavAddRegion(lua_State* L) {   // Nav.addRegion(name, minX,minZ, maxX,maxZ, cost [, blocked]) -> id
+    Vec3 a((float)luaL_checknumber(L, 2), -1e4f, (float)luaL_checknumber(L, 3));
+    Vec3 b((float)luaL_checknumber(L, 4), 1e4f, (float)luaL_checknumber(L, 5));
+    lua_pushinteger(L, Sys(L)->Nav().AddRegion(luaL_checkstring(L, 1), a, b, (float)luaL_optnumber(L, 6, 1.0),
+                                               lua_toboolean(L, 7) != 0));
+    return 1;
+}
+int NavRemoveRegion(lua_State* L) {   // Nav.removeRegion(id) -> bool
+    lua_pushboolean(L, Sys(L)->Nav().RemoveRegion((int)luaL_checkinteger(L, 1)));
+    return 1;
+}
+int NavAddObstacle(lua_State* L) {   // Nav.addObstacle(minX,minZ, maxX,maxZ) -> id
+    Vec3 a((float)luaL_checknumber(L, 1), -1e4f, (float)luaL_checknumber(L, 2));
+    Vec3 b((float)luaL_checknumber(L, 3), 1e4f, (float)luaL_checknumber(L, 4));
+    lua_pushinteger(L, Sys(L)->Nav().AddObstacle(a, b));
+    return 1;
+}
+int NavRemoveObstacle(lua_State* L) {   // Nav.removeObstacle(id) -> bool
+    lua_pushboolean(L, Sys(L)->Nav().RemoveObstacle((int)luaL_checkinteger(L, 1)));
     return 1;
 }
 int NavBlocked(lua_State* L) {   // Nav.isBlocked(x, z)
@@ -481,6 +516,35 @@ int SceneLookRay(lua_State* L) {   // Scene.lookRay([maxDist]) -> object, distan
     return 5;
 }
 
+int PushShapeHit(lua_State* L, const ShapeHit& h) {
+    PushObject(L, h.object);
+    lua_pushnumber(L, h.distance);
+    RetVec3(L, h.point);
+    RetVec3(L, h.normal);
+    return 8;
+}
+int SceneSphereCast(lua_State* L) {   // Scene.sphereCast(ox,oy,oz, dx,dy,dz, radius [,maxDist [,layerMask]]) -> object, distance, x,y,z, nx,ny,nz | nil
+    Scene* sc = Sys(L)->CurrentScene();
+    if (!sc) { lua_pushnil(L); return 1; }
+    ShapeHit h;
+    uint32_t mask = (uint32_t)luaL_optinteger(L, 9, (lua_Integer)kAllLayers);
+    if (!PhysicsQuery::SphereCast(*sc, ArgVec3(L, 1), ArgVec3(L, 4), (float)luaL_checknumber(L, 7),
+                                  (float)luaL_optnumber(L, 8, 1000.0), mask, h)) { lua_pushnil(L); return 1; }
+    return PushShapeHit(L, h);
+}
+int SceneOverlapSphere(lua_State* L) {   // Scene.overlapSphere(x,y,z, radius [,layerMask]) -> table of objects
+    lua_newtable(L);
+    Scene* sc = Sys(L)->CurrentScene();
+    if (!sc) return 1;
+    uint32_t mask = (uint32_t)luaL_optinteger(L, 5, (lua_Integer)kAllLayers);
+    int i = 1;
+    for (GameObject* o : PhysicsQuery::OverlapSphere(*sc, ArgVec3(L, 1), (float)luaL_checknumber(L, 4), mask)) {
+        PushObject(L, o);
+        lua_rawseti(L, -2, i++);
+    }
+    return 1;
+}
+
 void SetFuncs(lua_State* L, const char* table, const luaL_Reg* regs) {
     lua_newtable(L);
     luaL_setfuncs(L, regs, 0);
@@ -527,9 +591,11 @@ void RegisterScriptApi(lua_State* L, ScriptSystem* sys) {
     SetFuncs(L, "Input", input);
     const luaL_Reg time[] = {{"delta", TimeDelta}, {"elapsed", TimeElapsed}, {nullptr, nullptr}};
     SetFuncs(L, "Time", time);
-    const luaL_Reg scene[] = {{"find", SceneFind}, {"create", SceneCreate}, {"raycast", SceneRaycast}, {"lookRay", SceneLookRay}, {nullptr, nullptr}};
+    const luaL_Reg scene[] = {{"find", SceneFind}, {"create", SceneCreate}, {"raycast", SceneRaycast}, {"lookRay", SceneLookRay}, {"sphereCast", SceneSphereCast}, {"overlapSphere", SceneOverlapSphere}, {nullptr, nullptr}};
     SetFuncs(L, "Scene", scene);
-    const luaL_Reg nav[] = {{"build", NavBuild}, {"path", NavPath}, {"isBlocked", NavBlocked}, {"setBlocked", NavSetBlocked}, {nullptr, nullptr}};
+    const luaL_Reg nav[] = {{"build", NavBuild}, {"path", NavPath}, {"isBlocked", NavBlocked}, {"setBlocked", NavSetBlocked},
+        {"smoothPath", NavSmoothPath}, {"hasLineOfSight", NavLineOfSight}, {"addRegion", NavAddRegion},
+        {"removeRegion", NavRemoveRegion}, {"addObstacle", NavAddObstacle}, {"removeObstacle", NavRemoveObstacle}, {nullptr, nullptr}};
     SetFuncs(L, "Nav", nav);
     const luaL_Reg menu[] = {{"setDefault", MenuSetDefault}, {"setTitle", MenuSetTitle},
                              {"setSubtitle", MenuSetSubtitle}, {"clear", MenuClear},
