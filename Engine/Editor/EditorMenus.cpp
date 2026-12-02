@@ -16,6 +16,7 @@ void EditorApp::HandleShortcuts() {
     bool ctrl = io.KeyCtrl, shift = io.KeyShift;
     if (ctrl && shift && ImGui::IsKeyPressed(ImGuiKey_P, false)) { OpenCommandPalette(); return; }
     if (io.WantTextInput) return;
+    if (ctrl && ImGui::IsKeyPressed(ImGuiKey_Comma, false)) showPreferences = true;
     bool editing = play == PlayState::Edit;
     if (ctrl && ImGui::IsKeyPressed(ImGuiKey_S, false)) SaveScene();
     if (ctrl && ImGui::IsKeyPressed(ImGuiKey_N, false) && inProject) NewScene();
@@ -66,9 +67,93 @@ void EditorApp::DrawMenuBar() {
         if (ImGui::MenuItem("Copy", "Ctrl+C", false, editing && scene.PrimarySelection())) CopySelection();
         if (ImGui::MenuItem("Paste", "Ctrl+V", false, editing && hasClipboard)) PasteClipboard();
         if (ImGui::MenuItem("Delete", "Del", false, editing && scene.PrimarySelection())) DeleteSelection();
+        ImGui::Separator();
+        if (ImGui::MenuItem("Carve Selection", nullptr, false, editing && scene.Selection().size() >= 2)) CarveSelection();
+        ImGui::Separator();
+        if (ImGui::MenuItem("Preferences...", "Ctrl+,")) showPreferences = true;
         ImGui::EndMenu();
     }
-    if (ImGui::BeginMenu("Assets")) {
+    if (ImGui::BeginMenu("View")) {
+        if (ImGui::BeginMenu("Theme")) {
+            bool ch = false;
+            if (ImGui::MenuItem("Dark", nullptr, theme == ThemeKind::Dark)) { theme = ThemeKind::Dark; ch = true; }
+            if (ImGui::MenuItem("Light", nullptr, theme == ThemeKind::Light)) { theme = ThemeKind::Light; ch = true; }
+            if (ImGui::MenuItem("Industrial", nullptr, theme == ThemeKind::Industrial)) { theme = ThemeKind::Industrial; ch = true; }
+            if (ch) ApplyTheme();
+            ImGui::EndMenu();
+        }
+        bool boldItalic = UiFontBoldItalic();
+        ImGui::BeginDisabled(!UiFontHasBoldItalic());
+        if (ImGui::MenuItem("Bold Italic UI Font", nullptr, boldItalic)) SetUiFontBoldItalic(!boldItalic);
+        ImGui::EndDisabled();
+        if (!hideTooltips && !UiFontHasBoldItalic() && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+            ImGui::SetTooltip("Arial Bold Italic is not installed on this system.");
+        if (ImGui::MenuItem("Hide Tooltips", nullptr, &hideTooltips) && hideTooltips)
+            showViewportHelp = false;
+        ImGui::MenuItem("Show FPS", nullptr, &showFps);
+        ImGui::Separator();
+        if (ImGui::BeginMenu("Quality")) {
+            if (ImGui::MenuItem("Very Low")) ApplyRenderQuality(rs, RenderQuality::VeryLow);
+            if (ImGui::MenuItem("Low")) ApplyRenderQuality(rs, RenderQuality::Low);
+            if (ImGui::MenuItem("Medium")) ApplyRenderQuality(rs, RenderQuality::Medium);
+            if (ImGui::MenuItem("High")) ApplyRenderQuality(rs, RenderQuality::High);
+            if (ImGui::MenuItem("Ultra")) ApplyRenderQuality(rs, RenderQuality::Ultra);
+            if (ImGui::MenuItem("Custom")) ApplyRenderQuality(rs, RenderQuality::Custom);
+            ImGui::EndMenu();
+        }
+        if (ImGui::BeginMenu("Render Settings")) {
+            ImGui::MenuItem("Shadows", nullptr, &rs.shadows);
+            ImGui::MenuItem("Sky", nullptr, &rs.sky);
+            ImGui::MenuItem("Bloom", nullptr, &rs.bloom);
+            ImGui::MenuItem("FXAA", nullptr, &rs.fxaa);
+            ImGui::MenuItem("Sharpen", nullptr, &rs.sharpen);
+            ImGui::MenuItem("Fog", nullptr, &rs.fog);
+            ImGui::MenuItem("SSAO", nullptr, &rs.ssao);
+            ImGui::BeginDisabled(!rs.ssao);
+            ImGui::SetNextItemWidth(100);
+            ImGui::DragFloat("SSAO Strength", &rs.ssaoStrength, 0.01f, 0.0f, 1.0f, "%.2f");
+            ImGui::EndDisabled();
+            ImGui::SetNextItemWidth(100);
+            ImGui::DragFloat("Exposure", &rs.exposure, 0.01f, 0.1f, 4.0f, "%.2f");
+            ImGui::SetNextItemWidth(100);
+            ImGui::DragFloat("Bloom Strength", &rs.bloomStrength, 0.01f, 0.0f, 2.0f, "%.2f");
+            ImGui::DragInt("Shadow Resolution", &rs.shadowResolution, 256, 256, 4096);
+            ImGui::Checkbox("Soft Shadows", &rs.softShadows);
+            ImGui::DragFloat("Shadow Bias", &rs.shadowBias, 0.00001f, 0.00005f, 0.01f, "%.5f");
+            ImGui::DragFloat("Shadow Softness", &rs.shadowSoftness, 0.01f, 0.0f, 1.0f, "%.2f");
+            ImGui::MenuItem("Grid", nullptr, &rs.grid);
+            ImGui::MenuItem("Overlays", nullptr, &rs.overlays);
+            ImGui::EndMenu();
+        }
+        if (ImGui::BeginMenu("Visibility Groups")) {
+            auto groups = scene.AllVisgroups();
+            if (groups.empty()) ImGui::TextDisabled("No visgroups yet.");
+            for (const auto& g : groups) {
+                bool hidden = scene.HiddenVisgroups().count(g) != 0;
+                if (ImGui::MenuItem(g.c_str(), nullptr, !hidden)) scene.SetVisgroupHidden(g, !hidden);
+            }
+            ImGui::Separator();
+            if (ImGui::MenuItem("Show All")) {
+                for (const auto& g : scene.AllVisgroups()) scene.SetVisgroupHidden(g, false);
+            }
+            ImGui::EndMenu();
+        }
+        if (ImGui::BeginMenu("Debug Views")) {
+            ImGui::MenuItem("Wireframe", nullptr, &rs.wireframe);
+            ImGui::MenuItem("Debug Overlays", nullptr, &rs.overlays);
+            bool ccDebug = runtime.ControllerDebugAll();
+            if (ImGui::MenuItem("Controller Debug (all)", nullptr, &ccDebug)) runtime.SetControllerDebugAll(ccDebug);
+            ImGui::MenuItem("Selection Outline", nullptr, &rs.outline);
+            bool vs = window.GetVSync();
+            if (ImGui::MenuItem("VSync", nullptr, &vs)) window.SetVSync(vs);
+            ImGui::EndMenu();
+        }
+        ImGui::Separator();
+        if (ImGui::MenuItem("Command Palette...", "Ctrl+Shift+P")) OpenCommandPalette();
+        ImGui::EndMenu();
+    }
+    if (ImGui::BeginMenu("Project")) {
+        bool canBuild = inProject && editing;
         if (ImGui::MenuItem("Import Asset...", nullptr, false, inProject)) {
             std::string f = NativeDialog(false, false, "Import asset");
             if (!f.empty()) {
@@ -78,9 +163,17 @@ void EditorApp::DrawMenuBar() {
             }
         }
         if (ImGui::MenuItem("Reload Scripts", nullptr, false, inProject)) ExecCommand("editor_reload");
-        ImGui::Separator();
         if (ImGui::MenuItem("New GDScript...", nullptr, false, inProject)) CreateScriptAsset(true);
         if (ImGui::MenuItem("New Lua Script...", nullptr, false, inProject)) CreateScriptAsset(false);
+        ImGui::Separator();
+        ImGui::MenuItem("Chapter Settings", nullptr, &showChapterSettings);
+        ImGui::MenuItem("Physics Settings", nullptr, &showPhysicsSettings);
+        if (ImGui::MenuItem("Project Settings...", nullptr, false, inProject)) showProjectSettings = true;
+        ImGui::Separator();
+        if (ImGui::MenuItem("Build & Run", nullptr, false, canBuild)) BuildAndRun();
+        if (ImGui::MenuItem("Export Standalone...", nullptr, false, canBuild)) ExportStandaloneBuild(true);
+        if (ImGui::MenuItem("Compile Game...", nullptr, false, canBuild)) CompileGameBuild(true);
+        ImGui::TextDisabled("Default folder: <project>/Build/<name>");
         ImGui::EndMenu();
     }
     if (ImGui::BeginMenu("GameObject")) {
@@ -127,77 +220,6 @@ void EditorApp::DrawMenuBar() {
         }
         ImGui::EndMenu();
     }
-    if (ImGui::BeginMenu("Scene")) {
-        ImGui::MenuItem("Chapter Settings", nullptr, &showChapterSettings);
-        ImGui::MenuItem("Physics Settings", nullptr, &showPhysicsSettings);
-        ImGui::MenuItem("Shadows", nullptr, &rs.shadows);
-        ImGui::MenuItem("Sky", nullptr, &rs.sky);
-        ImGui::MenuItem("Bloom", nullptr, &rs.bloom);
-        ImGui::MenuItem("FXAA", nullptr, &rs.fxaa);
-        ImGui::MenuItem("Fog", nullptr, &rs.fog);
-        ImGui::SetNextItemWidth(100);
-        ImGui::DragFloat("Exposure", &rs.exposure, 0.01f, 0.1f, 4.0f, "%.2f");
-        ImGui::SetNextItemWidth(100);
-        ImGui::DragFloat("Bloom Strength", &rs.bloomStrength, 0.01f, 0.0f, 2.0f, "%.2f");
-        ImGui::EndMenu();
-    }
-    if (ImGui::BeginMenu("VisGroups")) {
-        auto groups = scene.AllVisgroups();
-        if (groups.empty()) ImGui::TextDisabled("No visgroups yet.");
-        for (const auto& g : groups) {
-            bool hidden = scene.HiddenVisgroups().count(g) != 0;
-            if (ImGui::MenuItem(g.c_str(), nullptr, !hidden)) {
-                scene.SetVisgroupHidden(g, !hidden);
-            }
-        }
-        ImGui::Separator();
-        if (ImGui::MenuItem("Show All")) {
-            for (const auto& g : scene.AllVisgroups()) scene.SetVisgroupHidden(g, false);
-        }
-        ImGui::EndMenu();
-    }
-    if (ImGui::BeginMenu("View")) {
-        bool boldItalic = UiFontBoldItalic();
-        ImGui::BeginDisabled(!UiFontHasBoldItalic());
-        if (ImGui::MenuItem("Bold Italic UI Font", nullptr, boldItalic)) SetUiFontBoldItalic(!boldItalic);
-        ImGui::EndDisabled();
-        if (!hideTooltips && !UiFontHasBoldItalic() && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
-            ImGui::SetTooltip("Arial Bold Italic is not installed on this system.");
-        if (ImGui::MenuItem("Hide Tooltips", nullptr, &hideTooltips) && hideTooltips)
-            showViewportHelp = false;
-        ImGui::Separator();
-        if (ImGui::BeginMenu("Quality")) {
-            if (ImGui::MenuItem("Very Low")) ApplyRenderQuality(rs, RenderQuality::VeryLow);
-            if (ImGui::MenuItem("Low")) ApplyRenderQuality(rs, RenderQuality::Low);
-            if (ImGui::MenuItem("Medium")) ApplyRenderQuality(rs, RenderQuality::Medium);
-            if (ImGui::MenuItem("High")) ApplyRenderQuality(rs, RenderQuality::High);
-            if (ImGui::MenuItem("Ultra")) ApplyRenderQuality(rs, RenderQuality::Ultra);
-            if (ImGui::MenuItem("Custom")) ApplyRenderQuality(rs, RenderQuality::Custom);
-            ImGui::EndMenu();
-        }
-        if (ImGui::BeginMenu("Render Settings")) {
-            ImGui::MenuItem("Shadows", nullptr, &rs.shadows);
-            ImGui::MenuItem("Bloom", nullptr, &rs.bloom);
-            ImGui::MenuItem("FXAA", nullptr, &rs.fxaa);
-            ImGui::MenuItem("Sharpen", nullptr, &rs.sharpen);
-            ImGui::MenuItem("Fog", nullptr, &rs.fog);
-            ImGui::MenuItem("SSAO", nullptr, &rs.ssao);
-            ImGui::BeginDisabled(!rs.ssao);
-            ImGui::SetNextItemWidth(100);
-            ImGui::DragFloat("SSAO Strength", &rs.ssaoStrength, 0.01f, 0.0f, 1.0f, "%.2f");
-            ImGui::EndDisabled();
-            ImGui::DragInt("Shadow Resolution", &rs.shadowResolution, 256, 256, 4096);
-            ImGui::Checkbox("Soft Shadows", &rs.softShadows);
-            ImGui::DragFloat("Shadow Bias", &rs.shadowBias, 0.00001f, 0.00005f, 0.01f, "%.5f");
-            ImGui::DragFloat("Shadow Softness", &rs.shadowSoftness, 0.01f, 0.0f, 1.0f, "%.2f");
-            ImGui::MenuItem("Grid", nullptr, &rs.grid);
-            ImGui::MenuItem("Overlays", nullptr, &rs.overlays);
-            ImGui::EndMenu();
-        }
-        ImGui::Separator();
-        if (ImGui::MenuItem("Command Palette...", "Ctrl+Shift+P")) OpenCommandPalette();
-        ImGui::EndMenu();
-    }
     if (ImGui::BeginMenu("Window")) {
         if (ImGui::BeginMenu("Workspace")) { DrawWorkspaceMenu(); ImGui::EndMenu(); }
         ImGui::Separator();
@@ -216,44 +238,10 @@ void EditorApp::DrawMenuBar() {
             resetViewportToolsPos = true;
         ImGui::EndMenu();
     }
-    if (ImGui::BeginMenu("Tools")) {
-        if (ImGui::MenuItem("Carve Selection", nullptr, false, editing && scene.Selection().size() >= 2)) CarveSelection();
-        ImGui::Separator();
-        if (ImGui::BeginMenu("Theme")) {
-            bool ch = false;
-            if (ImGui::MenuItem("Dark", nullptr, theme == ThemeKind::Dark)) { theme = ThemeKind::Dark; ch = true; }
-            if (ImGui::MenuItem("Light", nullptr, theme == ThemeKind::Light)) { theme = ThemeKind::Light; ch = true; }
-            if (ImGui::MenuItem("Industrial", nullptr, theme == ThemeKind::Industrial)) { theme = ThemeKind::Industrial; ch = true; }
-            ImGui::Separator();
-            if (ImGui::ColorEdit3("Accent", accent, ImGuiColorEditFlags_NoInputs)) ch = true;
-            if (ch) ApplyTheme();
-            ImGui::EndMenu();
-        }
-        ImGui::MenuItem("Show FPS", nullptr, &showFps);
-        ImGui::EndMenu();
-    }
-    if (ImGui::BeginMenu("Build")) {
-        bool canBuild = inProject && play == PlayState::Edit;
-        if (ImGui::MenuItem("Export Standalone...", nullptr, false, canBuild)) ExportStandaloneBuild(true);
-        if (ImGui::MenuItem("Compile Game...", nullptr, false, canBuild)) CompileGameBuild(true);
-        if (ImGui::MenuItem("Build & Run", nullptr, false, canBuild)) BuildAndRun();
-        ImGui::Separator();
-        if (ImGui::MenuItem("Project Settings...", nullptr, false, inProject)) showProjectSettings = true;
-        ImGui::Separator();
-        ImGui::TextDisabled("Default folder: <project>/Build/<name>");
-        ImGui::EndMenu();
-    }
-    if (ImGui::BeginMenu("Debug")) {
-        ImGui::MenuItem("Wireframe", nullptr, &rs.wireframe);
-        ImGui::MenuItem("Debug Overlays", nullptr, &rs.overlays);
-        bool ccDebug = runtime.ControllerDebugAll();
-        if (ImGui::MenuItem("Controller Debug (all)", nullptr, &ccDebug)) runtime.SetControllerDebugAll(ccDebug);
-        ImGui::MenuItem("Selection Outline", nullptr, &rs.outline);
-        bool vs = window.GetVSync();
-        if (ImGui::MenuItem("VSync", nullptr, &vs)) window.SetVSync(vs);
-        ImGui::EndMenu();
-    }
     if (ImGui::BeginMenu("Help")) {
+        if (ImGui::MenuItem("Keyboard Shortcuts...")) showShortcuts = true;
+        if (ImGui::MenuItem("Command Palette...", "Ctrl+Shift+P")) OpenCommandPalette();
+        ImGui::Separator();
         if (ImGui::MenuItem("Check for Updates...")) showUpdater = true;
         if (ImGui::MenuItem("About Strata Engine")) showAbout = true;
         ImGui::EndMenu();

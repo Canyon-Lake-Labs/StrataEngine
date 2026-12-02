@@ -131,6 +131,10 @@ public:
     bool showNotifications = false;
     void InstallNotifications();
     void DrawNotifications();          // toasts + history window
+    bool showPreferences = false, showShortcuts = false;
+    char shortcutFilterBuf[64] = "";
+    void DrawPreferences();            // EditorPreferencesUI.cpp
+    void DrawShortcuts();
 
     // --- Undo/redo (scene snapshots)
     std::string committed;

@@ -99,3 +99,24 @@ TEST(EditorPrefsUiScaleAndWorkspace) {
     CHECK_NEAR(bad.uiScale, 1.0f, 1e-6f);
     CHECK(bad.workspace == "General");
 }
+
+#include "Editor/EditorShortcuts.h"
+
+TEST(ShortcutTableIsSearchable) {
+    const auto& t = EditorShortcuts();
+    CHECK(t.size() > 15);
+    for (const auto& s : t) CHECK(s.category && s.keys && s.action && *s.keys && *s.action);
+    int undo = 0, ctrlS = 0;
+    for (const auto& s : t) { if (ShortcutMatches(s, "UNDO")) ++undo; if (ShortcutMatches(s, "ctrl+s")) ++ctrlS; }
+    CHECK(undo == 1);
+    CHECK(ctrlS >= 1);
+    CHECK(ShortcutMatches(t[0], ""));
+    CHECK(!ShortcutMatches(t[0], "zzzz-no-such"));
+}
+
+TEST(ShortcutKeysAreUnique) {
+    const auto& t = EditorShortcuts();
+    for (size_t i = 0; i < t.size(); ++i)
+        for (size_t j = i + 1; j < t.size(); ++j)
+            CHECK(std::string(t[i].keys) != std::string(t[j].keys));
+}

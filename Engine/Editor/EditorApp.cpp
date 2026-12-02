@@ -406,6 +406,8 @@ void EditorApp::Frame() {
     DrawCommandPalette();
     DrawScriptEditor();
     DrawMisc();
+    DrawPreferences();
+    DrawShortcuts();
     DrawClosePrompt();
     }
     if (showFps) {
