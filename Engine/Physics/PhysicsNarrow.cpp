@@ -29,13 +29,13 @@ void Reduce(const ContactPoint* in, int count, const Vec3& n, ManifoldW& m) {
     int deepest = 0;
     for (int i = 1; i < count; ++i) if (in[i].sep < in[deepest].sep) deepest = i;
     sel[0] = deepest; used[deepest] = true;
-    int far = -1; float best = -1;
+    int farIdx = -1; float best = -1;
     for (int i = 0; i < count; ++i) {
         if (used[i]) continue;
         float d = LengthSq(in[i].p - in[sel[0]].p);
-        if (d > best) { best = d; far = i; }
+        if (d > best) { best = d; farIdx = i; }
     }
-    sel[1] = far; used[far] = true;
+    sel[1] = farIdx; used[farIdx] = true;
     Vec3 e = in[sel[1]].p - in[sel[0]].p;
     int pos = -1, neg = -1; float bp = 0, bn = 0;
     for (int i = 0; i < count; ++i) {

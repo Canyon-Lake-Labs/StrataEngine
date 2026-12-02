@@ -80,8 +80,8 @@ void EditorApp::DrawMockBuild() {
 
     DrawViewport();
     // Small exit control, shown for a few seconds and whenever the pointer nears the top edge.
-    bool near = io.MousePos.y < 60 || t < 4.0;
-    if (near) {
+    bool nearTop = io.MousePos.y < 60 || t < 4.0;
+    if (nearTop) {
         ImGui::SetNextWindowPos(ImVec2(vp->Pos.x + vp->Size.x - 12, vp->Pos.y + 12), ImGuiCond_Always, ImVec2(1, 0));
         ImGui::SetNextWindowBgAlpha(0.55f);
         ImGui::Begin("##mockexit", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize |
