@@ -112,7 +112,8 @@ int main(int argc, char** argv) {
 
     // Presentation: only projects carry splash/menu config. A bare .strscene launches straight into the game.
     PresentationConfig pres = hasProject ? project.presentation : PresentationConfig();
-    const bool useSplash = hasProject && pres.splash.enabled && !noSplash;
+    // The project splash is gone; only the engine intro animation plays before the menu.
+    const bool useSplash = false;
     const bool useMenu = hasProject && pres.menu.startWithMenu && !noMenu;
     pres.menu.startWithMenu = useMenu;   // the pause overlay shows "Main Menu" only when a menu exists
     std::string menuScenePath = scenePath;

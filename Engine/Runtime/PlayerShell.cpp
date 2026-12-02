@@ -36,6 +36,14 @@ float TextC(ImDrawList* dl, float size, float cx, float y, ImU32 col, const std:
     return sz.x;
 }
 
+// Left-aligned text; returns its width.
+float TextL(ImDrawList* dl, float size, float x, float y, ImU32 col, const std::string& s) {
+    ImFont* f = ImGui::GetFont();
+    ImVec2 sz = f->CalcTextSizeA(size, 1e9f, 0.0f, s.c_str());
+    dl->AddText(f, size, ImVec2(x, y), col, s.c_str());
+    return sz.x;
+}
+
 // The Strata mark (strata-mark.svg, 84x84 viewBox): two triangles. Drawn procedurally so no asset is needed.
 void DrawMark(ImDrawList* dl, ImVec2 origin, float size, float alpha) {
     float k = size / 84.0f;
@@ -274,7 +282,7 @@ void PlayerShell::DrawMain(float dt, int w, int h, ShellEvents& ev) {
     (void)dt;
     ImDrawList* dl = ImGui::GetBackgroundDrawList();
     float s = UiScale(w, h), W = (float)w, H = (float)h;
-    float cx = W * 0.5f;
+    float L = W * 0.08f;  // left margin of the menu column
     // Darken edges so text stays readable over any scene.
     dl->AddRectFilledMultiColor(ImVec2(0, 0), ImVec2(W, H), IM_COL32(0, 0, 0, 150), IM_COL32(0, 0, 0, 150), IM_COL32(0, 0, 0, 40), IM_COL32(0, 0, 0, 40));
     dl->AddRectFilledMultiColor(ImVec2(0, H * 0.55f), ImVec2(W, H), IM_COL32(0, 0, 0, 0), IM_COL32(0, 0, 0, 0), Col(m_bg, 0.85f), Col(m_bg, 0.85f));
@@ -294,15 +302,15 @@ void PlayerShell::DrawMain(float dt, int w, int h, ShellEvents& ev) {
     float mark = 84.0f * s, pulse = 1.0f + 0.015f * std::sin(m_clock * 1.6f);
     float top = H * 0.10f;
     float ms = mark * pulse;
-    DrawMark(dl, ImVec2(cx - ms * 0.5f, top - (ms - mark) * 0.5f), ms, intro);
+    DrawMark(dl, ImVec2(L, top - (ms - mark) * 0.5f), ms, intro);
     float ty = top + mark + 8.0f * s;
     const std::string title = m_cfg.menu.title.empty() ? m_projectName : m_cfg.menu.title;
     if (ImFont* large = LargeUiFont()) ImGui::PushFont(large);
-    TextC(dl, 38.0f * s, cx, ty, White(intro), title);
+    TextL(dl, 38.0f * s, L, ty, White(intro), title);
     if (LargeUiFont()) ImGui::PopFont();
-    if (!m_cfg.menu.subtitle.empty()) TextC(dl, 16.0f * s, cx, ty + 54.0f * s, Col(m_accent, intro * 0.95f), m_cfg.menu.subtitle);
+    if (!m_cfg.menu.subtitle.empty()) TextL(dl, 16.0f * s, L, ty + 54.0f * s, Col(m_accent, intro * 0.95f), m_cfg.menu.subtitle);
     float ruleY = ty + 82.0f * s, ruleW = 180.0f * s * intro;
-    dl->AddLine(ImVec2(cx - ruleW, ruleY), ImVec2(cx + ruleW, ruleY), Col(m_accent, 0.6f), 2.0f);
+    dl->AddLine(ImVec2(L, ruleY), ImVec2(L + ruleW * 2.0f, ruleY), Col(m_accent, 0.6f), 2.0f);
 
     auto entries = VisibleMenuEntries(m_cfg.menu, NewestValidSave(m_saves) != nullptr,
                                       !m_cfg.menu.chapters.empty());
@@ -320,7 +328,7 @@ void PlayerShell::DrawMain(float dt, int w, int h, ShellEvents& ev) {
     int clicked = -1;
     for (int i = 0; i < (int)entries.size(); ++i) {
         float slide = std::clamp((m_time - 0.25f - i * 0.05f) / 0.35f, 0.0f, 1.0f);
-        float a = slide, x0 = cx - bw * 0.5f + (1.0f - slide) * 40.0f * s, y = y0 + i * (bh + gap);
+        float a = slide, x0 = L - (1.0f - slide) * 40.0f * s, y = y0 + i * (bh + gap);
         ImVec2 p0(x0, y), p1(x0 + bw, y + bh);
         bool hover = mouse.x >= p0.x && mouse.x <= p1.x && mouse.y >= p0.y && mouse.y <= p1.y && slide > 0.9f;
         if (hover && mouseMoved) m_selected = i;
@@ -333,12 +341,12 @@ void PlayerShell::DrawMain(float dt, int w, int h, ShellEvents& ev) {
         ImFont* f = ImGui::GetFont();
         float size = 18.0f * s;
         ImVec2 tsz = f->CalcTextSizeA(size, 1e9f, 0.0f, label.c_str());
-        dl->AddText(f, size, ImVec2(cx - tsz.x * 0.5f + (sel ? 4.0f * s : 0.0f), y + (bh - tsz.y) * 0.5f),
+        dl->AddText(f, size, ImVec2(x0 + 18.0f * s + (sel ? 4.0f * s : 0.0f), y + (bh - tsz.y) * 0.5f),
                     sel ? White(a) : White(a * 0.62f), label.c_str());
         if (hover && ImGui::IsMouseClicked(0)) clicked = i;
     }
     if (activate) clicked = m_selected;
-    TextC(dl, 12.0f * s, cx, H - 26.0f * s, White(0.35f * intro),
+    TextL(dl, 12.0f * s, L, H - 26.0f * s, White(0.35f * intro),
           std::string(m_cfg.splash.engineName) + " " STRATA_VERSION "  -  " + m_cfg.splash.tagline);
 
     if (clicked >= 0) {
