@@ -94,12 +94,29 @@ void EditorApp::DrawMockBuild() {
     if (play == PlayState::Edit) mockBuild = 0;   // scene requested a stop
 }
 
+// Mirrors log output into the Build Log panel while an export/compile/build runs.
+struct BuildCapture {
+    BuildLog& log;
+    int sink = -1;
+    bool owner;
+    BuildCapture(BuildLog& l, const char* title) : log(l), owner(l.Begin(title)) {
+        if (owner) sink = Log::AddSink([&l](const LogEntry& e) { l.Add((int)e.level, e.message); });
+    }
+    ~BuildCapture() {
+        if (!owner) return;
+        Log::RemoveSink(sink);
+        log.End();
+    }
+};
+
 bool EditorApp::ExportStandaloneBuild(bool chooseFolder, std::string* exportedPlayer) {
 #ifdef __EMSCRIPTEN__
     (void)chooseFolder; (void)exportedPlayer;
     StartMockBuild();
     return false;
 #endif
+    BuildCapture capture(buildLog, "Export Standalone");
+    showBuildLog = true;
     if (!inProject) { STRATA_ERROR("Export failed: no project is open"); return false; }
     if (sceneModified) STRATA_WARN("Scene has unsaved changes; the export contains the last saved scene");
 
@@ -131,6 +148,8 @@ bool EditorApp::CompileGameBuild(bool chooseFolder) {
     StartMockBuild();
     return false;
 #endif
+    BuildCapture capture(buildLog, "Compile Game");
+    showBuildLog = true;
     if (!inProject) { STRATA_ERROR("Compile failed: no project is open"); return false; }
     if (sceneModified) STRATA_WARN("Scene has unsaved changes; the build contains the last saved scene");
 
@@ -211,6 +230,7 @@ void EditorApp::BuildAndRun() {
     StartMockBuild();
     return;
 #endif
+    BuildCapture capture(buildLog, "Build & Run");
     std::string player;
     if (!ExportStandaloneBuild(false, &player)) { STRATA_ERROR("Build & Run aborted: export did not succeed"); return; }
 #if defined(_WIN32)

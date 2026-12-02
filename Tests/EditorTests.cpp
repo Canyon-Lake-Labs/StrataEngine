@@ -120,3 +120,39 @@ TEST(ShortcutKeysAreUnique) {
         for (size_t j = i + 1; j < t.size(); ++j)
             CHECK(std::string(t[i].keys) != std::string(t[j].keys));
 }
+
+#include "Editor/EditorProfiler.h"
+#include "Editor/EditorBuildLog.h"
+
+TEST(FrameProfilerAveragesAndWraps) {
+    FrameProfiler p;
+    CHECK(p.Frames() == 0 && p.Average(PhaseTotal) == 0.0f);
+    p.Record(PhaseRuntime, 1.0f); p.Record(PhaseRuntime, 1.0f); p.Record(PhaseViewport, 3.0f);
+    p.EndFrame();
+    CHECK_NEAR(p.Last(PhaseRuntime), 2.0f, 1e-5f);
+    CHECK_NEAR(p.Last(PhaseTotal), 5.0f, 1e-5f);
+    for (int i = 0; i < 1000; ++i) { p.Record(PhasePanels, (float)(i % 10)); p.EndFrame(); }
+    CHECK(p.Frames() == FrameProfiler::kHistory);
+    CHECK_NEAR(p.Max(PhasePanels), 9.0f, 1e-5f);
+    CHECK_NEAR(p.Last(PhasePanels), 9.0f, 1e-5f);      // i = 999
+    float buf[8];
+    CHECK(p.Copy(PhasePanels, buf, 8) == 8);
+    CHECK_NEAR(buf[7], 9.0f, 1e-5f);
+    CHECK_NEAR(buf[0], 2.0f, 1e-5f);                   // i = 992
+}
+
+TEST(BuildLogSessionsNestAndTrackFailure) {
+    BuildLog b;
+    b.Add(2, "ignored: no session");
+    CHECK(b.Lines().empty());
+    CHECK(b.Begin("Export"));
+    CHECK(!b.Begin("inner"));                          // nested join
+    b.Add(2, "packing"); b.Add(4, "boom");
+    b.End();
+    CHECK(!b.Active() && b.Failed() && b.Lines().size() == 2 && b.Title() == "Export");
+    CHECK(b.Begin("Compile"));
+    CHECK(b.Lines().empty() && !b.Failed());
+    b.End();
+    b.Clear();
+    CHECK(b.Title().empty());
+}

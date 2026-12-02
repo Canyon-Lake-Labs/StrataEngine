@@ -245,7 +245,7 @@ void EditorApp::DrawCommandPalette() {
 
 void EditorApp::DrawConsole() {
     if (!console.open) return;
-    // A normal floating window: draggable, resizable, never docked. Position and
+    // Floats by default (~ toggles it) but can be docked into the bottom panel. Position and
     // size only seed the first use; after that the user (and the ini) own them.
     ImGuiViewport* vp = ImGui::GetMainViewport();
     ImVec2 initSize(vp->WorkSize.x * 0.62f, vp->WorkSize.y * 0.42f);
@@ -258,8 +258,8 @@ void EditorApp::DrawConsole() {
     ImGui::PushStyleColor(ImGuiCol_ChildBg, ImVec4(0.02f, 0.03f, 0.02f, 0.90f));
     ImGui::PushStyleColor(ImGuiCol_TitleBg, ImVec4(0.12f, 0.13f, 0.10f, 1.0f));
     ImGui::PushStyleColor(ImGuiCol_TitleBgActive, ImVec4(0.20f, 0.22f, 0.15f, 1.0f));
-    ImGuiWindowFlags fl = ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoDocking;
-    bool visible = ImGui::Begin("Console  (~ to close)", &console.open, fl);
+    ImGuiWindowFlags fl = ImGuiWindowFlags_NoCollapse;
+    bool visible = ImGui::Begin("Console", &console.open, fl);
     ImGui::PopStyleColor(4);
     if (!visible) { ImGui::End(); return; }
 

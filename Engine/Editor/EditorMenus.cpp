@@ -227,6 +227,9 @@ void EditorApp::DrawMenuBar() {
         ImGui::MenuItem("Inspector", nullptr, &showInspector);
         ImGui::MenuItem("Project Browser", nullptr, &showBrowser);
         if (ImGui::MenuItem("Console", "`", console.open)) console.open = !console.open;
+        ImGui::MenuItem("Output", nullptr, &showOutput);
+        ImGui::MenuItem("Profiler", nullptr, &showProfiler);
+        ImGui::MenuItem("Build Log", nullptr, &showBuildLog);
         ImGui::MenuItem("Script Editor", nullptr, &showScriptEditor);
         ImGui::MenuItem("Stats", nullptr, &showStats);
         {

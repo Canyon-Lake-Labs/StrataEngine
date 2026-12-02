@@ -6,7 +6,9 @@
 #include "Assets/AssetManager.h"
 #include "Assets/Project.h"
 #include "Core/Updater.h"
+#include "Editor/EditorBuildLog.h"
 #include "Editor/EditorNotifications.h"
+#include "Editor/EditorProfiler.h"
 #include "Map/Fgd.h"
 #include "Platform/Window.h"
 #include "Renderer/Camera.h"
@@ -133,6 +135,15 @@ public:
     void DrawNotifications();          // toasts + history window
     bool showPreferences = false, showShortcuts = false;
     char shortcutFilterBuf[64] = "";
+    // Bottom panels (EditorPanels.cpp): all dockable, toggled from Window.
+    bool showOutput = false, showProfiler = false, showBuildLog = false;
+    FrameProfiler profiler;
+    BuildLog buildLog;
+    bool outputShowInfo = true, outputShowWarn = true, outputShowError = true, outputAutoScroll = true;
+    std::string outputFilter;
+    void DrawOutput();
+    void DrawProfiler();
+    void DrawBuildLog();
     void DrawPreferences();            // EditorPreferencesUI.cpp
     void DrawShortcuts();
 

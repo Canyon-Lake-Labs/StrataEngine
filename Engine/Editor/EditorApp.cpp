@@ -3,6 +3,7 @@
 // Strata Engine - Canyon Lake Labs
 // Editor entry: window/GL/ImGui setup, main loop, dockspace, misc panels, native dialogs.
 #include "Editor/EditorApp.h"
+#include <chrono>
 #include "Editor/EditorPrefs.h"
 #include "Editor/EditorWorkspace.h"
 #include "Audio/AudioSystem.h"
@@ -163,6 +164,10 @@ void EditorApp::SetupDockspace() {
         ImGui::DockBuilderDockWindow("Hierarchy", left);
         ImGui::DockBuilderDockWindow("Inspector", right);
         ImGui::DockBuilderDockWindow("Project Browser", bottom);
+        ImGui::DockBuilderDockWindow("Console", bottom);
+        ImGui::DockBuilderDockWindow("Output", bottom);
+        ImGui::DockBuilderDockWindow("Profiler", bottom);
+        ImGui::DockBuilderDockWindow("Build Log", bottom);
         ImGui::DockBuilderDockWindow("Viewport", main);
         ImGui::DockBuilderFinish(id);
     }
@@ -373,7 +378,7 @@ void EditorApp::Frame() {
     if (lookCaptured && (!viewportVisible || play != PlayState::Edit)) SetLookCapture(false);
 
     if (play == PlayState::Playing) {
-        runtime.Update(dt);
+        { ProfileScope ps(profiler, PhaseRuntime); runtime.Update(dt); }
         if (runtime.ConsumeQuitRequest()) { if (mockBuild == 2) StopMockBuild(); else Stop(); }
         std::string nextScene;
         if (runtime.ConsumeRequestedScene(nextScene)) {
@@ -395,12 +400,17 @@ void EditorApp::Frame() {
         DrawToolbar();
         SetupDockspace();
         viewportVisible = false;
-        DrawViewport();
+        { ProfileScope ps(profiler, PhaseViewport); DrawViewport(); }
+        auto panelsStart = std::chrono::steady_clock::now();
         DrawViewportTools();
         DrawHierarchy();
         DrawInspector();
         DrawBrowser();
+        DrawOutput();
+        DrawProfiler();
+        DrawBuildLog();
         if (play == PlayState::Edit) CommitEdits(ImGui::IsMouseDown(0));
+        profiler.Record(PhasePanels, std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - panelsStart).count());
     }
     DrawConsole();
     DrawCommandPalette();
@@ -421,11 +431,15 @@ void EditorApp::Frame() {
 
     DrawNotifications();
     SaveConfig();   // preferences persist as soon as they change (the web build never reaches shutdown)
-    ImGui::Render();
-    Framebuffer::BindDefault(window.FramebufferWidth(), window.FramebufferHeight());
-    glClearColor(0.08f, 0.08f, 0.09f, 1);
-    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-    ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
+    {
+        ProfileScope ps(profiler, PhaseRender);
+        ImGui::Render();
+        Framebuffer::BindDefault(window.FramebufferWidth(), window.FramebufferHeight());
+        glClearColor(0.08f, 0.08f, 0.09f, 1);
+        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+        ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
+    }
+    profiler.EndFrame();
 }
 
 // Reads back the window framebuffer (real pixels) and writes a PNG.
