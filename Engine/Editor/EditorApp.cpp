@@ -399,6 +399,7 @@ void EditorApp::Frame() {
         DrawHierarchy();
         DrawInspector();
         DrawBrowser();
+        DrawAssetBrowser();
         DrawOutput();
         DrawProfiler();
         DrawBuildLog();

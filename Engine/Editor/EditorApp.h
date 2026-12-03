@@ -17,6 +17,7 @@
 #include "Renderer/SceneRenderer.h"
 #include "Runtime/Runtime.h"
 #include "Scene/Scene.h"
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -110,6 +111,7 @@ public:
 
     // --- Panels
     bool showHierarchy = true, showInspector = true, showBrowser = true, showProjectSettings = false;
+    bool showAssets = false;
     bool showAbout = false, showPhysicsSettings = false, showStats = false, showChapterSettings = false;
     bool showUpdater = false;
     UpdateInfo updateInfo;
@@ -231,6 +233,7 @@ public:
     void DrawHierarchy();              // EditorHierarchy.cpp
     void DrawInspector();              // EditorInspector.cpp
     void DrawBrowser();                // EditorBrowser.cpp
+    void DrawAssetBrowser();           // EditorAssets.cpp
     void DrawScriptEditor();           // EditorScriptEditor.cpp
     void DrawMaterialEditor();         // EditorMaterialEditor.cpp
     void DrawAnimationEditor();        // EditorAnimation.cpp
@@ -269,6 +272,8 @@ private:
     int m_pmTemplate = 1;
     std::string m_pmError;
     std::string m_browserDir;      // project-relative folder shown in the browser
+    struct AssetBrowserState;
+    std::shared_ptr<AssetBrowserState> m_assets;   // EditorAssets.cpp
     friend struct EditorAccess;
 };
 

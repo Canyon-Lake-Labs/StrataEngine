@@ -1,5 +1,14 @@
 # Roadmap
 
+## 0.3.12
+
+- **Asset Browser** window (Window menu): folder navigation, search, type and favorites filters, grid/list with texture thumbnails, drag source `STRATA_ASSET`, recents, favorites, tags and notes via `.meta` sidecars.
+- Per-type import settings with reimport and changed-since-import detection.
+- Model inspection for OBJ, glTF and GLB: meshes, materials, textures, skeletons, animations, bounds.
+- Dependency and used-by tracking; validation, duplicate, missing-reference and unused-asset reports.
+- Batch and folder import without overwriting existing files.
+- 10 new unit tests (251 total).
+
 ## 0.3.11
 
 - Game UI runtime, Lua bindings and UI Designer window.

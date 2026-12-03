@@ -89,7 +89,7 @@ AssetKind ClassifyAsset(const fs::Path& p) {
     if (e == "strscene") return AssetKind::Scene;
     if (e == "strprefab") return AssetKind::Prefab;
     if (e == "strweapon") return AssetKind::Weapon;
-    if (e == "obj") return AssetKind::Mesh;
+    if (e == "obj" || e == "gltf" || e == "glb") return AssetKind::Mesh;
     if (e == "png" || e == "jpg" || e == "jpeg" || e == "tga" || e == "bmp") return AssetKind::Texture;
     if (e == "wav" || e == "mp3" || e == "ogg") return AssetKind::Audio;
     if (e == "lua" || e == "gd" || e == "gds") return AssetKind::Script;

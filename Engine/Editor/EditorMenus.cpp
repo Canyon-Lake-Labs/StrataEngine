@@ -236,6 +236,7 @@ void EditorApp::DrawMenuBar() {
         ImGui::MenuItem("Hierarchy", nullptr, &showHierarchy);
         ImGui::MenuItem("Inspector", nullptr, &showInspector);
         ImGui::MenuItem("Project Browser", nullptr, &showBrowser);
+        ImGui::MenuItem("Asset Browser", nullptr, &showAssets);
         if (ImGui::MenuItem("Console", "`", console.open)) console.open = !console.open;
         ImGui::MenuItem("Output", nullptr, &showOutput);
         ImGui::MenuItem("Profiler", nullptr, &showProfiler);

@@ -187,6 +187,7 @@ void EditorApp::RunAction(const std::string& id) {
     else if (id == "window.hierarchy") showHierarchy = !showHierarchy;
     else if (id == "window.inspector") showInspector = !showInspector;
     else if (id == "window.browser") showBrowser = !showBrowser;
+    else if (id == "window.assets") showAssets = !showAssets;
     else if (id == "window.console") console.open = !console.open;
     else if (id == "window.output") showOutput = !showOutput;
     else if (id == "window.profiler") showProfiler = !showProfiler;

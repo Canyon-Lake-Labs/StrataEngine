@@ -1,6 +1,6 @@
 # Strata SDK
 
-**Not built yet.** This is the SDK plan. The current engine (0.3.11) already has templates, Lua scripting, standalone export, Compile Game packaging and a native character controller that games can configure without code.
+**Not built yet.** This is the SDK plan. The current engine (0.3.12) already has templates, Lua scripting, standalone export, Compile Game packaging and a native character controller that games can configure without code.
 
 ## Planned contents
 

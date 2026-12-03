@@ -29,6 +29,7 @@ const std::vector<EditorAction>& EditorActions() {
         {"window.hierarchy",   "Toggle Hierarchy Panel",     "Window", ""},
         {"window.inspector",   "Toggle Inspector Panel",     "Window", ""},
         {"window.browser",     "Toggle Project Browser",     "Window", ""},
+        {"window.assets",      "Toggle Asset Browser",       "Window", ""},
         {"window.console",     "Toggle Console",             "Window", "~"},
         {"window.output",      "Toggle Output Panel",        "Window", ""},
         {"window.profiler",    "Toggle Profiler Panel",      "Window", ""},
