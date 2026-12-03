@@ -1,10 +1,11 @@
-# Development Status — 0.3.12
+# Development Status — 0.3.13
 
 ## Working
 
 - Linux build, editor, Hub and standalone player.
 - **Editor UI (0.3.4):** 10 workspace presets plus custom workspaces, persistent preferences, Keyboard Shortcuts window, notification toasts/history, dockable Console/Output/Profiler/Build Log, and a command palette that also runs menu actions. The logic behind these is unit-tested; the windows themselves have not been click-tested on this display-less build machine.
 - **UI (0.3.11):** `.strataui` widgets, layouts, breakpoints, themes, animations, events, Lua `UI` API, UI Designer window with live preview. Logic and Lua events unit-tested; window and GL drawing build-checked only; custom TTFs not loaded.
+- **Debugger & Profiler (0.3.13):** call stacks at breakpoints, script exception log with tracebacks, perf counters (draw calls, triangles, texture/process memory, asset loads), per-script/physics/scripts timers, Scene Inspector, loopback HTTP/JSON remote inspection. Logic and the loopback server round trip are unit-tested; ImGui windows and the GPU timer query are build-checked only (GPU time unavailable on WebGL; outline pass triangles not counted).
 - **Asset Browser (0.3.12):** folder tree, search, type/favorite filters, grid/list with texture thumbnails, inspector with per-type import settings and reimport, model inspection (meshes/materials/textures/skins/animations for OBJ/glTF/GLB), dependencies, validate/duplicate/missing/unused reports, batch import, recents, delete. Logic unit-tested; window and thumbnails build-checked only.
 - **Physics/Navigation (0.3.10):** masked ray/shape casts, overlaps, material presets, debug draw; nav regions, obstacles, smoothing, mesh rects, Navigation window. Logic unit-tested; window and overlay build-checked only; interpolator not wired into the renderer.
 - **Animation (0.3.9):** timeline/keyframes/events, blend spaces, state machines with live preview, IK, retargeting, `.animlib` libraries; logic unit-tested, window build-checked only; not wired to mesh skinning. See docs/animation.md.
@@ -12,7 +13,7 @@
 - **Rendering (0.3.7):** frustum culling, tone-map selection and EV readout. The math is unit-tested; the GL changes compile on native and web but were not visually checked on this display-less build machine. No GI, SSR, DoF, volumetric fog, decals, water, terrain or occlusion culling. See docs/rendering.md.
 - **Component system (0.3.6):** searchable Add Component, presets, copy/paste, reset and validation. The logic is unit-tested; the inspector popups and context menu have not been click-tested on this display-less build machine. No AudioListener, NavigationAgent, NetworkIdentity or UI components yet.
 - **Script editor (0.3.5):** tabs, highlighting, autocomplete, find/replace, go to definition/references, formatting, lint, breakpoints, watches, hot reload and the `Events` bus. The logic, the debugger backend and hot reload are unit-tested. The editor window itself (caret alignment, gutter clicks, popup placement, the break-hit pause, Save during play) has not been click-tested on this display-less build machine and needs checking on Windows/Linux. Fold markers are navigation only. C++ modules are not implemented.
-- `StrataTests`: **251 tests, 0 failed, 0 failed checks**.
+- `StrataTests`: **260 tests, 0 failed, 0 failed checks**.
 - **Character controller (0.3.3):**
   - Native `CharacterController` + `CharacterMotor`: capsule collide-and-slide in substeps of at most 1/120 s, with step-up, ground snap, slope limit, ceiling hits, coyote time, jump buffer, variable jump, air jumps and fall reset.
   - Six modes: First Person, Third Person, Top Down, Free Fly, Spectator, Custom.

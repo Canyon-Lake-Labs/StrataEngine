@@ -1,5 +1,9 @@
 # Roadmap
 
+## 0.3.13
+
+- Debugger and profiler: call stacks, exception log, perf counters and timers, Scene Inspector, remote runtime inspection (done).
+
 ## 0.3.12
 
 - **Asset Browser** window (Window menu): folder navigation, search, type and favorites filters, grid/list with texture thumbnails, drag source `STRATA_ASSET`, recents, favorites, tags and notes via `.meta` sidecars.

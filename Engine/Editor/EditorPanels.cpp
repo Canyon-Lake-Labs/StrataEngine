@@ -4,6 +4,7 @@
 // Dockable bottom panels: Output, Profiler, Build Log.
 #include "Editor/EditorApp.h"
 #include "Core/Log.h"
+#include "Core/DebugTools.h"
 #include <imgui.h>
 #include <misc/cpp/imgui_stdlib.h>
 #include <cstdio>
@@ -79,7 +80,36 @@ void EditorApp::DrawProfiler() {
     char overlay[48];
     std::snprintf(overlay, sizeof overlay, "%.2f ms", profiler.Last(PhaseTotal));
     ImGui::PlotLines("##frametime", buf, (int)n, 0, overlay, 0.0f, top > 1.0f ? top * 1.1f : 1.0f,
-                     {ImGui::GetContentRegionAvail().x, ImGui::GetContentRegionAvail().y > 60 ? ImGui::GetContentRegionAvail().y : 60});
+                     {ImGui::GetContentRegionAvail().x, 70});
+
+    ImGui::SeparatorText("Renderer / memory");
+    const PerfCounters& pc = Perf();
+    ImGui::Text("Draw calls: %d   Triangles: %lld", pc.drawCalls, (long long)pc.triangles);
+    ImGui::Text("Textures: %d (%s GPU est.)   Process memory: %s", pc.textureCount,
+                FormatBytes(pc.textureBytes).c_str(), FormatBytes(ProcessMemoryBytes()).c_str());
+    if (pc.gpuMs >= 0) ImGui::Text("GPU frame: %.2f ms", pc.gpuMs);
+    else ImGui::TextDisabled("GPU frame: n/a (timer queries unsupported here, e.g. WebGL)");
+    ImGui::Text("Asset loads: %d, %.1f ms total", pc.assetLoads, pc.assetLoadMsTotal);
+
+    ImGui::SeparatorText("Runtime timers (ms/frame)");
+    if (ImGui::BeginTable("##timers", 4, ImGuiTableFlags_RowBg | ImGuiTableFlags_SizingStretchProp)) {
+        ImGui::TableSetupColumn("Timer"); ImGui::TableSetupColumn("Last");
+        ImGui::TableSetupColumn("Avg");   ImGui::TableSetupColumn("p95");
+        ImGui::TableHeadersRow();
+        for (const auto& [name, ser] : Timers().All()) {
+            ImGui::TableNextRow();
+            ImGui::TableNextColumn(); ImGui::TextUnformatted(name.c_str());
+            ImGui::TableNextColumn(); ImGui::Text("%.3f", ser.Last());
+            ImGui::TableNextColumn(); ImGui::Text("%.3f", ser.Average());
+            ImGui::TableNextColumn(); ImGui::Text("%.3f", ser.Percentile(0.95f));
+        }
+        ImGui::EndTable();
+    }
+    if (const Series* ph = Timers().Find("physics")) {
+        static float pb[Series::kCap];
+        int n2 = ph->Copy(pb, Series::kCap);
+        ImGui::PlotLines("physics", pb, n2, 0, nullptr, 0.0f, FLT_MAX, {0, 40});
+    }
     ImGui::End();
 }
 

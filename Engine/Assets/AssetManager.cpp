@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-CLL-Derivative-AfterLicense-1.0
 // Copyright (c) 2026 Canyon Lake Labs
 // Strata Engine - Canyon Lake Labs
+#include "Core/DebugTools.h"
+#include <chrono>
 #include "Assets/AssetManager.h"
 #include "Assets/ObjLoader.h"
 #include "Assets/GltfLoader.h"
@@ -82,6 +84,9 @@ Texture* AssetManager::GetTexture(const std::string& ref) {
     if (it != m_textures.end()) return it->second.get();
     auto tex = std::make_unique<Texture>();
     if (m_gpu) {
+        TimerScope loadTimer("asset:load");
+        auto t0 = std::chrono::steady_clock::now();
+        struct Done { std::chrono::steady_clock::time_point t0; ~Done() { auto& c = Perf(); ++c.assetLoads; c.assetLoadMsTotal += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count(); } } done{t0};
         if (!tex->LoadFromFile(Resolve(ref).string())) {
             if (!m_failed[ref]) { m_failed[ref] = true; STRATA_ERROR("texture '{}' failed to load; using checker", ref); }
             tex->CreateChecker();

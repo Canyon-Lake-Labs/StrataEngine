@@ -94,6 +94,8 @@ public:
         std::string script; int line = 0;
         std::vector<std::pair<std::string, std::string>> locals;
         std::vector<std::pair<std::string, std::string>> watches;
+        struct Frame { std::string func, script; int line = 0; };
+        std::vector<Frame> stack;   // innermost first
     };
     void SetBreakpoints(const std::vector<std::pair<std::string, int>>& bps);
     void SetWatches(const std::vector<std::string>& exprs) { m_watches = exprs; }

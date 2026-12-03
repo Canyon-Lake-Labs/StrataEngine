@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: LicenseRef-CLL-Derivative-AfterLicense-1.0
 # Copyright (c) 2026 Canyon Lake Labs
 cmake_minimum_required(VERSION 3.20)
-project(StrataEngine VERSION 0.3.12 LANGUAGES C CXX)
+project(StrataEngine VERSION 0.3.13 LANGUAGES C CXX)
 
 # Strata Engine - Canyon Lake Labs
 # Cross-platform (Windows / Linux) native game engine and editor.
@@ -262,6 +262,7 @@ if(STRATA_BUILD_TESTS)
     Tests/CharacterTests.cpp
     Tests/EditorTests.cpp
     Tests/AssetToolsTests.cpp
+    Tests/DebugToolsTests.cpp
     Tests/UITests.cpp
   )
   target_link_libraries(StrataTests PRIVATE strata_engine)

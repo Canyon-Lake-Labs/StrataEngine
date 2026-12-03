@@ -3,6 +3,7 @@
 // Strata Engine - Canyon Lake Labs
 #include "Renderer/Texture.h"
 #include "Core/Log.h"
+#include "Core/DebugTools.h"
 #include "Core/FileSystem.h"
 #include <glad/gl.h>
 
@@ -26,12 +27,16 @@ bool DecodeImageFile(const std::string& path, std::vector<uint8_t>& rgba, int& w
     return true;
 }
 
+// RGBA8 plus a full mip chain.
+static int64_t GpuBytes(int w, int h) { return (int64_t)w * h * 4 * 4 / 3; }
+
 Texture::~Texture() {
+    if (m_id) { Perf().textureBytes -= GpuBytes(m_w, m_h); --Perf().textureCount; }
     if (m_id) glDeleteTextures(1, &m_id);
 }
 
 bool Texture::LoadFromMemory(const uint8_t* rgba, int w, int h) {
-    if (m_id) glDeleteTextures(1, &m_id);
+    if (m_id) { Perf().textureBytes -= GpuBytes(m_w, m_h); --Perf().textureCount; glDeleteTextures(1, &m_id); }
     glGenTextures(1, &m_id);
     glBindTexture(GL_TEXTURE_2D, m_id);
     glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
@@ -42,6 +47,7 @@ bool Texture::LoadFromMemory(const uint8_t* rgba, int w, int h) {
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
     m_w = w; m_h = h;
+    Perf().textureBytes += GpuBytes(w, h); ++Perf().textureCount;
     return true;
 }
 

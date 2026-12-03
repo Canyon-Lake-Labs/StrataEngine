@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.13
+
+- **Profiler** window now shows draw calls, triangles, estimated texture memory, process memory, GPU frame time (n/a where timer queries are unsupported, e.g. WebGL), asset-load totals, and per-frame timers for physics, scripts and each script file, with a physics graph.
+- **Script debugger:** breakpoint hits now show the full call stack; runtime script errors are collected in an exception log with Lua tracebacks and repeat counts.
+- **Scene Inspector** window: object tree with filter, selected-object details, components and raw data.
+- **Remote runtime inspection:** optional read-only HTTP/JSON server on loopback (`/stats`, `/errors`, `/scene`, `/object/<id>`), started from the Scene Inspector. Not available in the web build.
+- 9 new unit tests (260 total).
+
 ## 0.3.12
 
 - **Asset Browser** window (Window menu): folder navigation, search, type and favorites filters, grid/list with texture thumbnails, drag source `STRATA_ASSET`, recents, favorites, tags and notes via `.meta` sidecars.

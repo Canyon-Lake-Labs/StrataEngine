@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-CLL-Derivative-AfterLicense-1.0
 // Copyright (c) 2026 Canyon Lake Labs
 // Strata Engine - Canyon Lake Labs
+#include "Core/DebugTools.h"
 #include "Runtime/Runtime.h"
 #include "Assets/AssetManager.h"
 #include "Assets/WeaponAsset.h"
@@ -301,9 +302,15 @@ void Runtime::Update(float dt, bool stepOnce) {
     ApplyNoclip(stepDt);
     UpdateCharacters(stepDt);
     m_weapons.Update(*m_scene, m_physics, stepDt);
-    if (stepOnce) m_physics.Step(*m_scene, m_scene->settings.fixedTimestep);
-    else m_physics.Update(*m_scene, dt);
-    m_scripts.Update(*m_scene, stepOnce ? m_scene->settings.fixedTimestep : dt);
+    {
+        TimerScope ts("physics");
+        if (stepOnce) m_physics.Step(*m_scene, m_scene->settings.fixedTimestep);
+        else m_physics.Update(*m_scene, dt);
+    }
+    {
+        TimerScope ts("scripts");
+        m_scripts.Update(*m_scene, stepOnce ? m_scene->settings.fixedTimestep : dt);
+    }
     {
         std::string next;
         if (m_scripts.TakeSceneRequest(next)) m_requestedScene = next;

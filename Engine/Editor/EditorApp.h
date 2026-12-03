@@ -5,6 +5,7 @@
 
 #include "Assets/AssetManager.h"
 #include "Assets/Project.h"
+#include "Core/DebugTools.h"
 #include "Core/Updater.h"
 #include "Editor/EditorBuildLog.h"
 #include "Editor/EditorNotifications.h"
@@ -146,12 +147,18 @@ public:
     char shortcutFilterBuf[64] = "";
     // Bottom panels (EditorPanels.cpp): all dockable, toggled from Window.
     bool showOutput = false, showProfiler = false, showBuildLog = false;
+    bool showSceneInspector = false;
+    DebugServer debugServer;
+    int debugPort = 9229;
+    std::string inspectFilter;
     FrameProfiler profiler;
     BuildLog buildLog;
     bool outputShowInfo = true, outputShowWarn = true, outputShowError = true, outputAutoScroll = true;
     std::string outputFilter;
     void DrawOutput();
     void DrawProfiler();
+    void DrawSceneInspector();
+    void PollDebugServer();
     void DrawBuildLog();
     void DrawPreferences();            // EditorPreferencesUI.cpp
     void DrawShortcuts();

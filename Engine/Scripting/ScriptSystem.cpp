@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Canyon Lake Labs
 // Strata Engine - Canyon Lake Labs
 #include "Scripting/ScriptSystem.h"
+#include "Core/DebugTools.h"
 #include "Assets/AssetManager.h"
 #include "Components/Component.h"
 #include "Core/FileSystem.h"
@@ -120,6 +121,16 @@ void ScriptSystem::OnLine(lua_Debug* ar) {
     if (!hit) return;
 
     m_hit = BreakHit{}; m_hit.script = chunk; m_hit.line = ar->currentline;
+    for (int lv = 0; lv < 32; ++lv) {
+        lua_Debug fr;
+        if (!lua_getstack(L, lv, &fr)) break;
+        lua_getinfo(L, "nSl", &fr);
+        BreakHit::Frame f;
+        f.func = fr.name ? fr.name : (fr.what && fr.what[0] == 'm' ? "<main>" : "?");
+        f.script = fr.source && fr.source[0] == '@' ? fr.source + 1 : fr.short_src;
+        f.line = fr.currentline;
+        m_hit.stack.push_back(f);
+    }
     // Locals of the paused function; they also form the scope for watch expressions.
     lua_newtable(L);                       // scope
     for (int i = 1;; ++i) {
@@ -295,6 +306,20 @@ int ScriptSystem::ReloadScript(const std::string& scriptPath) {
     return count;
 }
 
+namespace {
+// pcall message handler: keeps the message and appends a Lua traceback for the exception log.
+int TracebackHandler(lua_State* L) {
+    const char* m = lua_tostring(L, 1);
+    luaL_traceback(L, L, m ? m : "error", 1);
+    return 1;
+}
+void SplitTraceback(const std::string& full, std::string& msg, std::string& tb) {
+    size_t i = full.find("\nstack traceback:");
+    if (i == std::string::npos) { msg = full; tb.clear(); return; }
+    msg = full.substr(0, i); tb = full.substr(i + 1);
+}
+} // namespace
+
 void ScriptSystem::CallHook(GameObject& obj, const char* fn, int extraArgs, GameObject* other, float dt) {
     auto* sc = obj.Get<ScriptComponent>();
     if (!sc || sc->failed || sc->runtimeEnvRef < 0 || !sc->enabled) return;
@@ -305,11 +330,23 @@ void ScriptSystem::CallHook(GameObject& obj, const char* fn, int extraArgs, Game
     if (extraArgs == 1) lua_pushnumber(L, dt);
     else if (extraArgs == 2 && other) PushObject(L, other);
     else extraArgs = 0;
-    if (lua_pcall(L, 1 + (extraArgs ? 1 : 0), 0, 0) != LUA_OK) {
-        std::string e = lua_tostring(L, -1) ? lua_tostring(L, -1) : "error";
+    int nargs = 1 + (extraArgs ? 1 : 0);
+    int base = lua_gettop(L) - nargs - 1;   // function index
+    lua_pushcfunction(L, TracebackHandler);
+    lua_insert(L, base);
+    int rc;
+    {
+        TimerScope ts("script:" + sc->scriptPath);
+        rc = lua_pcall(L, nargs, 0, base);
+    }
+    lua_remove(L, base);
+    if (rc != LUA_OK) {
+        std::string e, tb;
+        SplitTraceback(lua_tostring(L, -1) ? lua_tostring(L, -1) : "error", e, tb);
         lua_pop(L, 1);
         sc->failed = true;
         sc->lastError = e;
+        Exceptions().Add(obj.name + "." + fn, e, tb);
         Report(obj.name + "." + fn + ": " + e, true);
     }
     lua_pop(L, 1);   // env

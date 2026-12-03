@@ -33,6 +33,7 @@ const std::vector<EditorAction>& EditorActions() {
         {"window.console",     "Toggle Console",             "Window", "~"},
         {"window.output",      "Toggle Output Panel",        "Window", ""},
         {"window.profiler",    "Toggle Profiler Panel",      "Window", ""},
+        {"window.sceneinspector", "Toggle Scene Inspector",    "Window", ""},
         {"window.buildlog",    "Toggle Build Log Panel",     "Window", ""},
         {"window.notifications","Toggle Notifications",      "Window", ""},
         {"window.preferences", "Open Preferences",           "Window", ""},

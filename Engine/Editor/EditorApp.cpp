@@ -402,6 +402,7 @@ void EditorApp::Frame() {
         DrawAssetBrowser();
         DrawOutput();
         DrawProfiler();
+        DrawSceneInspector();
         DrawBuildLog();
         if (play == PlayState::Edit) CommitEdits(ImGui::IsMouseDown(0));
         profiler.Record(PhasePanels, std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - panelsStart).count());
@@ -438,6 +439,9 @@ void EditorApp::Frame() {
         ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
     }
     profiler.EndFrame();
+    Perf().drawCalls = renderer.DrawCalls();
+    Timers().EndFrame();
+    PollDebugServer();
 }
 
 // Reads back the window framebuffer (real pixels) and writes a PNG.

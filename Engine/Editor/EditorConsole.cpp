@@ -191,6 +191,7 @@ void EditorApp::RunAction(const std::string& id) {
     else if (id == "window.console") console.open = !console.open;
     else if (id == "window.output") showOutput = !showOutput;
     else if (id == "window.profiler") showProfiler = !showProfiler;
+    else if (id == "window.sceneinspector") showSceneInspector = !showSceneInspector;
     else if (id == "window.buildlog") showBuildLog = !showBuildLog;
     else if (id == "window.notifications") showNotifications = !showNotifications;
     else if (id == "window.preferences") showPreferences = true;

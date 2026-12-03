@@ -240,6 +240,7 @@ void EditorApp::DrawMenuBar() {
         if (ImGui::MenuItem("Console", "`", console.open)) console.open = !console.open;
         ImGui::MenuItem("Output", nullptr, &showOutput);
         ImGui::MenuItem("Profiler", nullptr, &showProfiler);
+        ImGui::MenuItem("Scene Inspector", nullptr, &showSceneInspector);
         ImGui::MenuItem("Build Log", nullptr, &showBuildLog);
         ImGui::MenuItem("Script Editor", nullptr, &showScriptEditor);
         ImGui::MenuItem("Material & Shader Editor", nullptr, &showMaterialEditor);

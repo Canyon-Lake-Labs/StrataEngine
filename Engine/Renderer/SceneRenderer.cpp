@@ -9,6 +9,7 @@
 #include "Assets/AssetManager.h"
 #include "Scene/Scene.h"
 #include "Core/Log.h"
+#include "Core/DebugTools.h"
 #include <glad/gl.h>
 #include <algorithm>
 #include <cmath>
@@ -215,7 +216,7 @@ void SceneRenderer::ShadowPass(Scene& scene, const Vec3& lightPos, const Vec3& l
         if (d.doubleSided) glDisable(GL_CULL_FACE);
         d.mesh->Draw();
         if (d.doubleSided) glEnable(GL_CULL_FACE);
-        ++m_drawCalls;
+        ++m_drawCalls; Perf().triangles += (int64_t)d.mesh->Indices().size() / 3;
     }
     glDisable(GL_POLYGON_OFFSET_FILL);
 }
@@ -431,9 +432,49 @@ void SceneRenderer::PostProcess(Framebuffer& target, const RenderSettings& rs) {
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
 }
 
+namespace {
+// GL_TIME_ELAPSED around Render(); results are read a frame late so the CPU never stalls.
+// Unsupported on WebGL, where Perf().gpuMs stays -1.
+struct GpuTimer {
+#ifndef __EMSCRIPTEN__
+    unsigned q[2] = {0, 0};
+    int cur = 0;
+    bool primed[2] = {false, false}, active = false;
+    GpuTimer() {
+        if (GLAD_GL_VERSION_3_3 || GLAD_GL_ARB_timer_query) { glGenQueries(2, q); active = q[0] && q[1]; }
+    }
+    void Begin() {
+        if (!active) return;
+        int prev = 1 - cur;
+        if (primed[prev]) {
+            GLuint avail = 0; glGetQueryObjectuiv(q[prev], GL_QUERY_RESULT_AVAILABLE, &avail);
+            if (avail) { GLuint64 ns = 0; glGetQueryObjectui64v(q[prev], GL_QUERY_RESULT, &ns); Perf().gpuMs = (float)(ns / 1e6); }
+        }
+        glBeginQuery(GL_TIME_ELAPSED, q[cur]);
+    }
+    void End() {
+        if (!active) return;
+        glEndQuery(GL_TIME_ELAPSED);
+        primed[cur] = true; cur = 1 - cur;
+    }
+#else
+    void Begin() {}
+    void End() {}
+#endif
+};
+struct GpuScope {
+    GpuTimer& t;
+    explicit GpuScope(GpuTimer& g) : t(g) { t.Begin(); }
+    ~GpuScope() { t.End(); }
+};
+} // namespace
+
 void SceneRenderer::Render(Scene& scene, const Camera& cam, Framebuffer& target, const RenderSettings& rs) {
     if (!m_ready) return;
+    static GpuTimer gpuTimer;
+    GpuScope gpuScope(gpuTimer);
     m_drawCalls = 0;
+    Perf().BeginFrame();
 #ifdef __EMSCRIPTEN__
     // ImGui leaves the previous frame's viewport texture bound; WebGL rejects draws into a
     // framebuffer whose attachment is still bound to a texture unit.
@@ -578,7 +619,7 @@ void SceneRenderer::Render(Scene& scene, const Camera& cam, Framebuffer& target,
         if (toggleCull) glDisable(GL_CULL_FACE);
         d.mesh->Draw();
         if (toggleCull) glEnable(GL_CULL_FACE);
-        ++m_drawCalls;
+        ++m_drawCalls; Perf().triangles += (int64_t)d.mesh->Indices().size() / 3;
     }
     glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
     glEnable(GL_CULL_FACE);

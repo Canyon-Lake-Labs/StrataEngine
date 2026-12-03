@@ -4,6 +4,7 @@
 // Script editor side panels: find/replace bar, problems and references, debugger.
 #include "Editor/ScriptEditorUI.h"
 #include "Assets/AssetManager.h"
+#include "Core/DebugTools.h"
 #include <algorithm>
 #include <cstdio>
 #include <imgui.h>
@@ -153,7 +154,24 @@ void DrawDebugPanel(EditorApp& app) {
         ImGui::BeginChild("##dbglocals", ImVec2(0, 70), true);
         for (auto& l : u.hit.locals) ImGui::Text("%s = %s", l.first.c_str(), l.second.c_str());
         ImGui::EndChild();
+        ImGui::Text("Call stack");
+        ImGui::BeginChild("##dbgstack", ImVec2(0, 70), true);
+        for (size_t i = 0; i < u.hit.stack.size(); ++i) {
+            const auto& f = u.hit.stack[i];
+            ImGui::Text("#%d %s  %s:%d", (int)i, f.func.empty() ? "(main chunk)" : f.func.c_str(), f.script.c_str(), f.line);
+        }
+        ImGui::EndChild();
         if (ImGui::Button("Resume") && app.play == PlayState::Paused) { u.hasHit = false; app.Play(); }
+    }
+    if (!Exceptions().All().empty()) {
+        ImGui::Text("Runtime exceptions (%d)", (int)Exceptions().All().size());
+        ImGui::SameLine(); if (ImGui::SmallButton("Clear##exc")) Exceptions().Clear();
+        ImGui::BeginChild("##dbgexc", ImVec2(0, 90), true);
+        for (auto it = Exceptions().All().rbegin(); it != Exceptions().All().rend(); ++it) {
+            std::string head = it->source + ": " + it->message + (it->count > 1 ? "  (x" + std::to_string(it->count) + ")" : "");
+            if (ImGui::TreeNode(head.c_str())) { ImGui::TextUnformatted(it->traceback.c_str()); ImGui::TreePop(); }
+        }
+        ImGui::EndChild();
     }
     int total = 0; for (auto& t : u.tabs) total += (int)t.breakpoints.size();
     ImGui::TextDisabled("%d breakpoint(s) across %d tab(s)", total, (int)u.tabs.size());

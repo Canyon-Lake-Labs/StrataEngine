@@ -5,7 +5,7 @@
     "output": "executable",
     "outputFolder": ""
   },
-  "engineVersion": "0.3.12",
+  "engineVersion": "0.3.13",
   "format": "strataproj",
   "name": "basic",
   "presentation": {
